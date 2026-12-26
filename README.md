@@ -47,6 +47,10 @@ dati dell'app, tra un riavvio e l'altro.
   (pulsante ed Esc); rinominando un personaggio si aggiornano subito anche
   iniziale e nome sul ritratto (oltre a lista e pedina); allineamento
   di etichette e valori nella sezione mostri sistemato.
+- **Debugging intensivo**: pedine ancorate alle coordinate della mappa
+  durante spostamento, zoom e ridimensionamento; pedine visibili nella
+  vista giocatori senza segreti né punti vita esatti dei mostri; barra
+  Danno/Cura/condizioni funzionante anche nei pannelli staccati.
 
 ## Correzione della 1.1.2
 
