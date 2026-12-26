@@ -11,10 +11,13 @@
 //! - la seconda finestra "Vista giocatori" (`#player`), aperta quando il
 //!   frontend chiama `window.open` con quell'hash;
 //! - le finestre pannello staccate (`#panel=mappa|schede|dadi|iniziativa|
-//!   mostri|sessione|incantesimi`), native e sincronizzate con la
+//!   mostri|sessione|incantesimi|diario`), native e sincronizzate con la
 //!   principale;
 //! - il dialogo nativo "Salva con nome" per gli export del frontend e
-//!   l'apertura dei link esterni nel browser di sistema.
+//!   l'apertura dei link esterni nel browser di sistema;
+//! - gli aggiornamenti da GitHub Releases (`update.rs`): controllo
+//!   all'avvio e manuale, download dell'installer con progresso e
+//!   apertura solo su richiesta esplicita dell'utente.
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
@@ -29,6 +32,8 @@ use tauri::webview::{NewWindowFeatures, NewWindowResponse};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
+
+mod update;
 
 /// Estensione dei file campagna.
 const CAMPAIGN_EXT: &str = "braciere";
@@ -298,6 +303,95 @@ const INIT_SCRIPT: &str = r##"
   }
   // Secondo avviso di sicurezza: idempotente lato Rust.
   setTimeout(notifyReady, 2000);
+
+  // Controllo aggiornamenti all'avvio (solo finestra principale, una
+  // volta per sessione, con ritardo per non competere con l'avvio).
+  // Il ponte NON mostra banner: espone l'esito al frontend, che decide
+  // come presentarlo («È disponibile Braciere X.Y.Z» con note, oppure
+  // errore discreto se offline). Contratto:
+  // - window.__braciereUpdateCheck: Promise<UpdateInfo> (rigetta con
+  //   il messaggio di errore in italiano);
+  // - window.__braciereUpdateCheckResult: {ok:true, info} oppure
+  //   {ok:false, error}, presente dopo la conclusione;
+  // - evento window "braciere:update-check" con detail = result.
+  // Il controllo manuale resta invoke("check_for_updates") e non è
+  // soggetto alla guardia di sessione. Download/apertura installer:
+  // invoke("download_update", {version, name, url, size}) con eventi
+  // Tauri "braciere://update-progress", poi
+  // invoke("open_downloaded_update", {path}) solo su clic esplicito.
+  try {
+    const labelInternals =
+      window.__TAURI_INTERNALS__ ||
+      (window.parent && window.parent.__TAURI_INTERNALS__);
+    const windowLabel =
+      (labelInternals &&
+        labelInternals.metadata &&
+        ((labelInternals.metadata.currentWebview &&
+          labelInternals.metadata.currentWebview.label) ||
+          (labelInternals.metadata.currentWindow &&
+            labelInternals.metadata.currentWindow.label))) ||
+      null;
+    const isMainWindow = windowLabel
+      ? windowLabel === "main"
+      : location.hash !== "#player" &&
+        !location.hash.startsWith("#panel=");
+    if (isMainWindow && !window.__braciereUpdateCheck) {
+      const errText = (err) =>
+        err && err.message ? err.message : String(err || "errore sconosciuto");
+      const publishResult = (result) => {
+        window.__braciereUpdateCheckResult = result;
+        try {
+          sessionStorage.setItem(
+            "braciere-update-check-v1",
+            JSON.stringify(result)
+          );
+        } catch (e) {}
+        try {
+          window.dispatchEvent(
+            new CustomEvent("braciere:update-check", { detail: result })
+          );
+        } catch (e) {}
+      };
+      let storedResult = null;
+      try {
+        const raw = sessionStorage.getItem("braciere-update-check-v1");
+        if (raw) storedResult = JSON.parse(raw);
+      } catch (e) {}
+      if (storedResult && typeof storedResult.ok === "boolean") {
+        window.__braciereUpdateCheckResult = storedResult;
+        window.__braciereUpdateCheck = storedResult.ok
+          ? Promise.resolve(storedResult.info)
+          : Promise.reject(storedResult.error);
+      } else {
+        window.__braciereUpdateCheck = new Promise((resolve, reject) => {
+          setTimeout(() => {
+            const inv = invoke();
+            if (!inv) {
+              const error =
+                "Controllo aggiornamenti non disponibile: ponte nativo assente.";
+              publishResult({ ok: false, error });
+              reject(error);
+              return;
+            }
+            inv("check_for_updates").then(
+              (info) => {
+                publishResult({ ok: true, info });
+                resolve(info);
+              },
+              (err) => {
+                const error = errText(err);
+                publishResult({ ok: false, error });
+                reject(error);
+              }
+            );
+          }, 4000);
+        });
+      }
+      // Nessuna unhandled rejection se il frontend osserva più tardi:
+      // la promise resta comunque rigettata per chi la attende.
+      window.__braciereUpdateCheck.catch(() => {});
+    }
+  } catch (e) {}
 
   // Ponte di sincronizzazione DM -> vista giocatori. Le webview native
   // non si scambiano in modo affidabile eventi `storage` e
@@ -770,10 +864,10 @@ const INIT_SCRIPT: &str = r##"
       }
       const panelMatch = internal
         ? hash.match(
-            /^#panel=(mappa|schede|mostri|dadi|iniziativa|sessione|incantesimi)$/
+            /^#panel=(mappa|schede|mostri|dadi|iniziativa|sessione|incantesimi|diario)$/
           ) ||
           String(name || "").match(
-            /^braciere-panel-(mappa|schede|mostri|dadi|iniziativa|sessione|incantesimi)$/
+            /^braciere-panel-(mappa|schede|mostri|dadi|iniziativa|sessione|incantesimi|diario)$/
           )
         : null;
       if (panelMatch) {
@@ -2109,9 +2203,9 @@ fn create_or_focus_player(app: &AppHandle) -> Result<(), String> {
 }
 
 /// Pannelli staccabili in finestre native separate (1.2.0, incantesimi
-/// dalla 1.3.1: prima il frontend lo staccava e il guscio lo rifiutava
-/// in silenzio).
-const PANELS: [&str; 7] = [
+/// dalla 1.3.1, diario dalla 1.5.0: prima il frontend li staccava e il
+/// guscio li rifiutava in silenzio).
+const PANELS: [&str; 8] = [
     "mappa",
     "schede",
     "mostri",
@@ -2119,6 +2213,7 @@ const PANELS: [&str; 7] = [
     "iniziativa",
     "sessione",
     "incantesimi",
+    "diario",
 ];
 
 fn panel_title(panel: &str) -> &'static str {
@@ -2129,6 +2224,7 @@ fn panel_title(panel: &str) -> &'static str {
         "dadi" => "Braciere — Dadi",
         "iniziativa" => "Braciere — Iniziativa",
         "incantesimi" => "Braciere — Compendio incantesimi",
+        "diario" => "Braciere — Diario e generatori",
         _ => "Braciere — Sessione",
     }
 }
@@ -2136,7 +2232,7 @@ fn panel_title(panel: &str) -> &'static str {
 fn panel_size(panel: &str) -> (f64, f64) {
     match panel {
         "mappa" => (1280.0, 820.0),
-        "mostri" | "sessione" | "incantesimi" => (620.0, 860.0),
+        "mostri" | "sessione" | "incantesimi" | "diario" => (620.0, 860.0),
         "iniziativa" => (560.0, 760.0),
         _ => (560.0, 860.0),
     }
@@ -2930,7 +3026,10 @@ pub fn run() {
             relay_window_message,
             close_player_window,
             save_file,
-            open_external
+            open_external,
+            update::check_for_updates,
+            update::download_update,
+            update::open_downloaded_update
         ])
         .setup(|app| {
             // Capability minima della vista giocatori (sola lettura),
@@ -3054,7 +3153,7 @@ mod tests {
 
     #[test]
     fn pannello_incantesimi_noto_e_mutabile() {
-        assert_eq!(PANELS.len(), 7);
+        assert_eq!(PANELS.len(), 8);
         assert!(PANELS.contains(&"incantesimi"));
         assert_eq!(
             panel_title("incantesimi"),
@@ -3062,6 +3161,10 @@ mod tests {
         );
         assert_eq!(panel_size("incantesimi"), (620.0, 860.0));
         assert!(label_can_mutate("panel-incantesimi"));
+        assert!(PANELS.contains(&"diario"));
+        assert_eq!(panel_title("diario"), "Braciere — Diario e generatori");
+        assert_eq!(panel_size("diario"), (620.0, 860.0));
+        assert!(label_can_mutate("panel-diario"));
         assert!(label_can_mutate("main"));
         assert!(!label_can_mutate("player"));
         assert!(!label_can_mutate("panel-archivio"));
@@ -3087,6 +3190,7 @@ mod tests {
         assert!(valid_message_target("main"));
         assert!(valid_message_target("panel-mappa"));
         assert!(valid_message_target("panel-incantesimi"));
+        assert!(valid_message_target("panel-diario"));
         assert!(!valid_message_target("panel-archivio"));
         assert!(!valid_message_target(""));
         assert!(!valid_message_target("player2"));

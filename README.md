@@ -15,7 +15,41 @@ iframe `dist/index.html`): l'app funziona
 sotto) e i salvataggi locali restano sul dispositivo, nella cartella
 dati dell'app, tra un riavvio e l'altro.
 
-**Versione: 1.4.0** · Identifier dell'app: `local.mauro.braciere`
+**Versione: 1.5.0** · Identifier dell'app: `local.mauro.braciere`
+
+## Novità della 1.5.0
+
+- **Aggiornamenti dall'app**: all'avvio (e su richiesta) Braciere
+  controlla GitHub Releases e segnala «È disponibile Braciere X.Y.Z»
+  con le note di release. Un clic scarica l'installer giusto per il
+  tuo sistema nella cartella Download (con progresso), un secondo
+  clic esplicito lo apre: mai aggiornamenti di sorpresa, mai senza
+  consenso. Offline o con GitHub irraggiungibile compare un messaggio
+  chiaro e l'app resta utilizzabile; campagne e impostazioni non
+  vengono toccate. Dettagli e contratto per l'interfaccia nella
+  sezione «Aggiornamenti» qui sotto. Limite onesto: è il percorso
+  «controlla → scarica in Download → apri installer tu», senza firma
+  dell'editore; l'updater firmato Tauri (installazione in-app con
+  verifica Ed25519) è predisposto ma **non attivo**: richiede una
+  chiave privata custodita solo come secret GitHub Actions e un
+  workflow che firmi gli artefatti, passi da fare dal browser —
+  patch esatta in
+  [`docs/aggiornamenti-firmati.md`](docs/aggiornamenti-firmati.md).
+- **Diario di campagna (tasto 9)**: nuova sezione **Diario** —
+  scorciatoie **1–9** (1–8 invariate, 9 = Diario) — con voci per
+  sessione (titolo, data/ora, testo, tag, personaggi, luoghi),
+  ricerca, modifica/eliminazione e **recap di sessione** componibile
+  dal diario (copia, scarica `.md`/`.txt`, testo modificabile prima
+  di mandarlo al gruppo). Le voci viaggiano con la campagna (copia
+  locale e file `.braciere`, con migrazione degli stati vecchi) e
+  sono **solo del DM: mai nella vista né nella sessione giocatori**.
+  Il diario si stacca anche in finestra nativa separata
+  («Braciere — Diario e generatori», da Archivio → Finestre
+  staccabili), sincronizzata come gli altri pannelli.
+- **Generatori rapidi** (nella sezione Diario): PNG, bottino per
+  fascia di livello, dicerie, ganci di missione e luoghi, con
+  opzioni per tipo e azioni rigenera / copia / aggiungi al diario /
+  aggiungi alle note di sessione.
 
 ## Novità della 1.4.0
 
@@ -407,7 +441,7 @@ sistemi e carica gli installer come **artifact** della run:
 1. Crea un repository GitHub e carica il contenuto di questa cartella
    (la cartella `.github/` deve stare alla radice del repository).
 2. Vai su **Actions → Build Braciere → Run workflow**
-   (oppure crea un tag `v1.4.0` e fai push: parte da sola).
+   (oppure crea un tag `v1.5.0` e fai push: parte da sola).
 3. A fine run, scarica gli artifact `Braciere-macOS universal`,
    `Braciere-Windows` e `Braciere-Linux`: dentro trovi `.dmg`, `.msi` /
    `-setup.exe`, `.deb` / `.AppImage`.
@@ -439,39 +473,97 @@ ugualmente, ma al primo avvio i sistemi operativi avvisano:
 Per un uso personale o tra amici gli avvisi sono solo un clic in più; la
 firma ha senso se Braciere verrà distribuito pubblicamente.
 
-## Aggiornamenti automatici (predisposti, da attivare)
+## Aggiornamenti
 
-L'updater di Tauri **non è ancora attivo**: richiede un posto pubblico dove
-ospitare le release (es. GitHub Releases) e una coppia di chiavi di firma
-degli aggiornamenti. La chiave privata non deve mai finire nel sorgente:
-va custodita nei secret della pipeline.
+Dalla 1.5.0 l'app desktop controlla da sé se esiste una versione più
+recente su GitHub Releases (`RoblixPew/braciere`) e aiuta a
+installarla, **sempre con il consenso dell'utente**:
 
-Quando vorrai attivarlo, i passi sono:
+1. **Controllo all'avvio e manuale.** Il guscio Rust interroga l'API
+   pubblica GitHub (`/repos/RoblixPew/braciere/releases/latest`,
+   nessun token né account) pochi secondi dopo l'avvio della finestra
+   principale, una volta per sessione; l'interfaccia può ripetere il
+   controllo in qualsiasi momento. Se l'API è in rate-limit anonimo
+   (60 richieste/ora per IP) il guscio ripiega sul redirect di
+   `github.com/RoblixPew/braciere/releases/latest`, che rivela
+   l'ultima versione senza consumare quota: in quel caso note e
+   download diretto non sono disponibili e l'app rimanda alla pagina
+   della release.
+2. **Avviso con note.** Se c'è una versione più recente, l'interfaccia
+   mostra «È disponibile Braciere X.Y.Z» con le note di release. Se
+   l'app è aggiornata non compare nessun avviso invadente. Offline o
+   con GitHub irraggiungibile, il controllo restituisce un messaggio
+   d'errore in italiano e l'app resta pienamente utilizzabile.
+3. **Download su clic.** L'installer della piattaforma corrente
+   (Windows `-setup.exe`, macOS `.dmg` universal, Linux `.AppImage`
+   se l'app gira da AppImage altrimenti `.deb`) viene scaricato nella
+   cartella **Download** con barra di progresso e verifica della
+   dimensione attesa. Sono accettati solo URL della release ufficiale
+   `https://github.com/RoblixPew/braciere/releases/download/...`,
+   validati in modo stretto nel guscio Rust.
+4. **Apertura su clic separato.** L'installer scaricato si apre solo
+   con un secondo clic esplicito: niente esecuzione silenziosa.
+   L'AppImage viene reso eseguibile e avviato; `.dmg`/`.exe`/`.deb`
+   si aprono con il gestore del sistema operativo. Gli installer
+   restano **non firmati** (avvisi Gatekeeper/SmartScreen come sopra)
+   e campagne, backup e impostazioni nella cartella dati non vengono
+   toccati dall'aggiornamento.
 
-1. Genera le chiavi una sola volta, in locale:
-   `tauri signer generate -w ~/.tauri/braciere.key`
-   (la chiave privata resta sul tuo computer; la pubblica va in
-   `tauri.conf.json`).
-2. Aggiungi la dipendenza `tauri-plugin-updater = "2"` e registrala in
-   `src-tauri/src/lib.rs`, poi in `tauri.conf.json`:
-   ```json
-   "bundle": { "createUpdaterArtifacts": true },
-   "plugins": {
-     "updater": {
-       "pubkey": "<chiave pubblica generata>",
-       "endpoints": [
-         "https://github.com/<utente>/<repo>/releases/latest/download/latest.json"
-       ]
-     }
-   }
-   ```
-3. Nella pipeline, esponi `TAURI_SIGNING_PRIVATE_KEY` (e l'eventuale
-   password) come **secret** del repository: la build firmerà gli artifact
-   di aggiornamento e produrrà il `latest.json` da allegare alla release.
+### Contratto per l'interfaccia (comandi nativi)
 
-Finché questi passi non sono fatti, gli aggiornamenti si installano a mano
-scaricando il nuovo installer: campagne, backup e impostazioni restano
-nella cartella dati e non vengono toccati.
+Payload JSON camelCase; gli errori sono stringhe in italiano pronte
+da mostrare. La vista giocatori (sola lettura) non può invocare
+nessuno di questi comandi.
+
+- **Controllo all'avvio** (già lanciato dal ponte del guscio, solo
+  finestra principale, ~4 s dopo il caricamento, una volta per
+  sessione): `window.__braciereUpdateCheck` è una
+  `Promise<UpdateInfo>`; a conclusione compaiono anche
+  `window.__braciereUpdateCheckResult` (`{ok:true, info}` oppure
+  `{ok:false, error}`) e l'evento window `braciere:update-check` con
+  `detail` uguale al risultato. L'interfaccia **non** deve lanciare
+  un secondo controllo all'avvio: usa questi.
+- **Controllo manuale**: `invoke("check_for_updates")` →
+  `UpdateInfo { available, currentVersion, version, name, notes,
+  releaseUrl, publishedAt, asset, platform, arch, source, message }`
+  dove `asset` è `{ name, url, size, kind }` oppure `null` (fallback
+  rate-limit o nessun installer adatto: rimandare a `releaseUrl`,
+  apribile con il comando esistente `open_external`). `source` è
+  `github-api` oppure `github-redirect`. `message` è il riassunto in
+  italiano già pronto.
+- **Download**: `invoke("download_update", { version, name, url,
+  size })` con i valori di `UpdateInfo.version` e `UpdateInfo.asset`;
+  progresso tramite evento Tauri `braciere://update-progress`
+  (`{ phase:"download", downloaded, total, percent }`, percent
+  0–100) ascoltato con `__TAURI__.event.listen`. Restituisce
+  `{ path, name, version, size, reused, message }`; `reused:true` se
+  l'installer era già in Download con la dimensione attesa.
+- **Apertura**: `invoke("open_downloaded_update", { path })` solo su
+  clic esplicito; restituisce `{ path, message }`. Il guscio accetta
+  solo installer Braciere della piattaforma corrente presenti nella
+  cartella Download (o nella temporanea di riserva).
+
+La rete degli aggiornamenti gira **nel guscio Rust**, non nella
+webview: per questo la CSP non è stata allargata (niente
+`api.github.com` in `connect-src`) e non servono nuove capability
+(i comandi custom non passano dall'ACL dei plugin, come gli altri
+comandi del guscio).
+
+### Updater firmato Tauri (passo successivo, predisposto)
+
+L'updater ufficiale `tauri-plugin-updater` — download, verifica
+firma Ed25519 e installazione in-app — richiede una chiave privata
+di firma custodita **solo** come secret GitHub Actions e un workflow
+che firmi gli artefatti e generi `latest.json` a ogni release.
+Finché chiave e workflow non sono predisposti, il percorso qui sopra
+è il fallback completo: integrità da HTTPS verso GitHub + dimensione
+attesa, senza firma dell'editore. La patch esatta (config, Cargo,
+capability, workflow, `latest.json`) e i passi per generare e
+custodire le chiavi sono in
+[`docs/aggiornamenti-firmati.md`](docs/aggiornamenti-firmati.md).
+Anche con l'updater firmato attivo, questo fallback resta utile per
+chi installa da `.deb`/`.msi` (l'updater Tauri su Linux copre solo
+AppImage).
 
 ## Note
 
