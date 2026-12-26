@@ -2234,8 +2234,81 @@ fn panel_size(panel: &str) -> (f64, f64) {
         "mappa" => (1280.0, 820.0),
         "mostri" | "sessione" | "incantesimi" | "diario" => (620.0, 860.0),
         "iniziativa" => (560.0, 760.0),
+        // 1.5.1: finestra Dadi compatta di default (solo l'essenziale
+        // per tirare, editor colori chiuso), liberamente
+        // ridimensionabile e con dimensione ricordata.
+        "dadi" => (480.0, 720.0),
         _ => (560.0, 860.0),
     }
+}
+
+fn panel_min_size(panel: &str) -> (f64, f64) {
+    match panel {
+        "dadi" => (380.0, 520.0),
+        _ => (420.0, 480.0),
+    }
+}
+
+/// Dimensioni finestra pannello ricordate tra un'apertura e l'altra
+/// (`panel-sizes.json` nella cartella dati): Mauro può ingrandire la
+/// finestra Dadi (o un altro pannello) e la ritrova com'era.
+fn clamp_panel_size(width: f64, height: f64) -> (f64, f64) {
+    let w = if width.is_finite() { width } else { 560.0 };
+    let h = if height.is_finite() { height } else { 760.0 };
+    (w.clamp(360.0, 2400.0), h.clamp(420.0, 1800.0))
+}
+
+fn panel_sizes_path(data_dir: &Path) -> PathBuf {
+    data_dir.join("panel-sizes.json")
+}
+
+fn load_panel_sizes_from(data_dir: &Path) -> HashMap<String, (f64, f64)> {
+    let mut out = HashMap::new();
+    let Ok(text) = std::fs::read_to_string(panel_sizes_path(data_dir)) else {
+        return out;
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return out;
+    };
+    let Some(obj) = value.as_object() else {
+        return out;
+    };
+    for (panel, size) in obj {
+        if !PANELS.contains(&panel.as_str()) {
+            continue;
+        }
+        let Some(pair) = size.as_array() else {
+            continue;
+        };
+        let (Some(w), Some(h)) = (
+            pair.first().and_then(|v| v.as_f64()),
+            pair.get(1).and_then(|v| v.as_f64()),
+        ) else {
+            continue;
+        };
+        out.insert(panel.clone(), clamp_panel_size(w, h));
+    }
+    out
+}
+
+fn save_panel_size_to(data_dir: &Path, panel: &str, width: f64, height: f64) -> Result<(), String> {
+    if !PANELS.contains(&panel) {
+        return Err(format!("Pannello sconosciuto: {panel}"));
+    }
+    let mut sizes = load_panel_sizes_from(data_dir);
+    sizes.insert(panel.to_string(), clamp_panel_size(width, height));
+    let serializable: HashMap<&str, [f64; 2]> = sizes
+        .iter()
+        .map(|(k, (w, h))| (k.as_str(), [*w, *h]))
+        .collect();
+    let text = serde_json::to_string_pretty(&serializable)
+        .map_err(|e| format!("Dimensioni finestre non salvabili: {e}"))?;
+    write_atomic(&panel_sizes_path(data_dir), text.as_bytes())
+}
+
+fn stored_panel_size(app: &AppHandle, panel: &str) -> Option<(f64, f64)> {
+    let dir = app_data_dir(app).ok()?;
+    load_panel_sizes_from(&dir).get(panel).copied()
 }
 
 fn panel_window_builder<'a>(
@@ -2252,7 +2325,8 @@ fn panel_window_builder<'a>(
     if let Some(features) = features {
         builder = builder.window_features(features);
     }
-    let (w, h) = panel_size(panel);
+    let (w, h) = stored_panel_size(app, panel).unwrap_or_else(|| panel_size(panel));
+    let (min_w, min_h) = panel_min_size(panel);
     let hash_script = format!(
         "try {{ if (location.hash !== '#panel={panel}') {{ history.replaceState(null, '', '#panel={panel}'); }} }} catch (e) {{}}"
     );
@@ -2262,7 +2336,7 @@ fn panel_window_builder<'a>(
     builder
         .title(panel_title(panel))
         .inner_size(w, h)
-        .min_inner_size(420.0, 480.0)
+        .min_inner_size(min_w, min_h)
         .initialization_script(format!("{hash_script}\n{}", init_script()))
         .on_navigation(navigation_handler(app.clone()))
         .on_new_window(new_window_handler(app.clone(), format!("panel-{panel}")))
@@ -2633,6 +2707,50 @@ async fn close_panel_window(
             .map_err(|e| format!("Impossibile chiudere il pannello {panel}: {e}"))?;
     }
     Ok(())
+}
+
+/// Solo la finestra pannello stessa può ricordare/ridimensionare sé
+/// stessa (mai la vista giocatori, mai un altro pannello).
+fn ensure_own_panel(window: &WebviewWindow, panel: &str) -> Result<(), String> {
+    ensure_can_mutate(window, "il ridimensionamento delle finestre")?;
+    if !PANELS.contains(&panel) {
+        return Err(format!("Pannello sconosciuto: {panel}"));
+    }
+    if window.label() != format!("panel-{panel}") {
+        return Err("Solo la finestra del pannello può cambiarne le dimensioni.".to_string());
+    }
+    Ok(())
+}
+
+/// Ricorda la dimensione scelta da Mauro per una finestra pannello.
+#[tauri::command]
+async fn remember_panel_size(
+    app: AppHandle,
+    window: WebviewWindow,
+    panel: String,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
+    ensure_own_panel(&window, &panel)?;
+    let dir = app_data_dir(&app)?;
+    save_panel_size_to(&dir, &panel, width, height)
+}
+
+/// Ridimensiona la finestra pannello stessa (1.5.1: aprendo
+/// «Personalizza finitura» la finestra Dadi cresce per dare spazio
+/// all'editor, chiudendolo torna alla misura precedente).
+#[tauri::command]
+async fn resize_panel_window(
+    window: WebviewWindow,
+    panel: String,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
+    ensure_own_panel(&window, &panel)?;
+    let (w, h) = clamp_panel_size(width, height);
+    window
+        .set_size(tauri::LogicalSize::new(w, h))
+        .map_err(|e| format!("Impossibile ridimensionare la finestra {panel}: {e}"))
 }
 
 #[derive(Clone, Serialize)]
@@ -3020,6 +3138,8 @@ pub fn run() {
             open_player_window,
             open_panel_window,
             close_panel_window,
+            remember_panel_size,
+            resize_panel_window,
             relay_storage,
             request_storage_sync,
             relay_broadcast,
@@ -3145,7 +3265,9 @@ mod tests {
         for panel in PANELS {
             assert!(panel_title(panel).starts_with("Braciere"));
             let (w, h) = panel_size(panel);
-            assert!(w >= 500.0 && h >= 700.0);
+            assert!(w >= 460.0 && h >= 700.0);
+            let (min_w, min_h) = panel_min_size(panel);
+            assert!(min_w < w && min_h < h);
         }
         assert!(PANELS.contains(&"mappa"));
         assert!(!PANELS.contains(&"archivio"));
@@ -3168,6 +3290,35 @@ mod tests {
         assert!(label_can_mutate("main"));
         assert!(!label_can_mutate("player"));
         assert!(!label_can_mutate("panel-archivio"));
+    }
+
+    #[test]
+    fn finestra_dadi_compatta_e_dimensioni_ricordate() {
+        assert_eq!(panel_size("dadi"), (480.0, 720.0));
+        assert_eq!(panel_min_size("dadi"), (380.0, 520.0));
+        assert_eq!(clamp_panel_size(100.0, 99999.0), (360.0, 1800.0));
+        assert_eq!(clamp_panel_size(f64::NAN, f64::INFINITY), (560.0, 760.0));
+        let dir = temp_dir("panel-sizes");
+        assert!(load_panel_sizes_from(&dir).is_empty());
+        save_panel_size_to(&dir, "dadi", 640.0, 900.0).expect("salva dimensione");
+        save_panel_size_to(&dir, "schede", 700.0, 800.0).expect("salva altra");
+        let loaded = load_panel_sizes_from(&dir);
+        assert_eq!(loaded.get("dadi"), Some(&(640.0, 900.0)));
+        assert_eq!(loaded.get("schede"), Some(&(700.0, 800.0)));
+        assert!(save_panel_size_to(&dir, "archivio", 1.0, 1.0).is_err());
+        // File corrotto o pannelli sconosciuti: ignorati, mai panic.
+        std::fs::write(
+            panel_sizes_path(&dir),
+            "{\"dadi\":[500,700],\"archivio\":[1,1],\"schede\":\"x\"}",
+        )
+        .expect("scrive file misto");
+        let loaded = load_panel_sizes_from(&dir);
+        assert_eq!(loaded.get("dadi"), Some(&(500.0, 700.0)));
+        assert!(!loaded.contains_key("archivio"));
+        assert!(!loaded.contains_key("schede"));
+        std::fs::write(panel_sizes_path(&dir), "non-json").expect("scrive corrotto");
+        assert!(load_panel_sizes_from(&dir).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

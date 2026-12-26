@@ -15,7 +15,31 @@ iframe `dist/index.html`): l'app funziona
 sotto) e i salvataggi locali restano sul dispositivo, nella cartella
 dati dell'app, tra un riavvio e l'altro.
 
-**Versione: 1.5.0** · Identifier dell'app: `local.mauro.braciere`
+**Versione: 1.5.1** · Identifier dell'app: `local.mauro.braciere`
+
+## Novità della 1.5.1
+
+- **Finestra Dadi compatta**: la finestra Dadi staccata si apre
+  piccola (480×720) con solo l'essenziale per tirare — vassoio più
+  grande, tiri rapidi d4–d100, vantaggio/svantaggio, formula e
+  cronologia. L'editor colori/finiture è chiuso dietro il pulsante
+  «Personalizza finitura» (le finiture rapide restano in una riga
+  scorrevole) e non ruba più spazio; stessa logica nella sezione
+  Dadi principale e su telefono, con la guida al lancio collassata
+  in «Come si lanciano i dadi».
+- **Finestra ingrandibile e ricordata**: la finestra Dadi (e gli
+  altri pannelli) si ridimensiona liberamente e la dimensione scelta
+  viene ricordata alla riapertura. Aprendo «Personalizza finitura»
+  la finestra cresce per dare spazio vero all'editor e chiudendolo
+  torna alla misura precedente, se non l'hai ridimensionata tu.
+- **Dadi più calmi in finestra piccola**: nel pannello Dadi staccato
+  e su telefono il vassoio fisico è il 15% più largo/profondo, la
+  velocità iniziale del lancio scala con la larghezza del palco
+  (minimo −12%) e la parete restituisce un filo meno: i dadi
+  sbattono meno sulle pareti (misurato headless: urti parete −8%
+  d20, −6% impatto 5d6, distribuzioni uniformi). Fisica vera
+  intatta — nessun risultato predeciso, valore letto a dado fermo —
+  e finestra principale desktop invariata.
 
 ## Novità della 1.5.0
 
