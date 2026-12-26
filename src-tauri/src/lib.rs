@@ -11,11 +11,12 @@
 //! - la seconda finestra "Vista giocatori" (`#player`), aperta quando il
 //!   frontend chiama `window.open` con quell'hash;
 //! - le finestre pannello staccate (`#panel=mappa|schede|dadi|iniziativa|
-//!   mostri|sessione`), native e sincronizzate con la principale;
+//!   mostri|sessione|incantesimi`), native e sincronizzate con la
+//!   principale;
 //! - il dialogo nativo "Salva con nome" per gli export del frontend e
 //!   l'apertura dei link esterni nel browser di sistema.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -64,6 +65,26 @@ const PLAYER_VISIBLE_KEYS: [&str; 2] = [
 /// Evento emesso verso il frontend quando l'app viene aperta con un file
 /// `.braciere` (doppio clic). Payload: `{ name, contents }`.
 const OPEN_CAMPAIGN_EVENT: &str = "braciere://open-campaign";
+/// Canali BroadcastChannel che il ponte può inoltrare tra finestre.
+/// `braciere-pannelli` trasporta lo stato DM completo tra principale e
+/// pannelli staccati: non deve mai raggiungere la vista giocatori.
+/// `braciere-giocatori` trasporta snapshot/richieste della vista
+/// giocatori e può raggiungerla.
+const BROADCAST_CHANNELS: [&str; 2] = ["braciere-pannelli", "braciere-giocatori"];
+/// Capability separata e minima della vista giocatori (sola lettura):
+/// può solo ascoltare gli eventi Tauri che il guscio le invia. Niente
+/// `core:default` (finestra/webview/app). I comandi custom del guscio
+/// non passano dall'ACL dei plugin: `frontend_ready` e
+/// `request_storage_sync` restano invocabili, e i comandi che mutano
+/// stato sono comunque rifiutati da `ensure_can_mutate`. Registrata a
+/// runtime in `setup` così resta in questo file (unico sorgente del
+/// guscio) invece che in un secondo file capability.
+const PLAYER_CAPABILITY: &str = r#"{
+  "identifier": "player",
+  "description": "Vista giocatori in sola lettura: solo ascolto eventi",
+  "windows": ["player"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}"#;
 
 /// Script iniettato nelle webview prima del caricamento della pagina.
 ///
@@ -83,11 +104,35 @@ const INIT_SCRIPT: &str = r##"
   // ponte dentro l'iframe appena il suo documento è disponibile.
   if (window.top === window) {
     let injectedDocument = null;
+    let watchedFrame = null;
+    let injectTimer = null;
+    const stopInjectPolling = () => {
+      if (injectTimer !== null) {
+        clearInterval(injectTimer);
+        injectTimer = null;
+      }
+    };
     const injectBridge = () => {
       const frame = document.querySelector("iframe");
       if (!frame || !frame.contentWindow || !frame.contentDocument) return;
+      if (frame !== watchedFrame) {
+        watchedFrame = frame;
+        // Reiniezione a ogni ricaricamento dell'iframe (nuovo documento),
+        // senza polling permanente: il timer si ferma alla prima
+        // iniezione riuscita e riparte solo se serve.
+        frame.addEventListener("load", () => {
+          injectedDocument = null;
+          injectBridge();
+          if (!injectedDocument && injectTimer === null) {
+            injectTimer = setInterval(injectBridge, 50);
+          }
+        });
+      }
       const doc = frame.contentDocument;
-      if (doc === injectedDocument) return;
+      if (doc === injectedDocument) {
+        stopInjectPolling();
+        return;
+      }
       // Solo sul documento vero del frontend, non su about:blank.
       if (!frame.contentWindow.location.pathname.endsWith("braciere.html")) return;
       try {
@@ -96,10 +141,11 @@ const INIT_SCRIPT: &str = r##"
         (doc.head || doc.documentElement).appendChild(script);
         if (frame.contentWindow.__braciereBridgeDocument === doc) {
           injectedDocument = doc;
+          stopInjectPolling();
         }
       } catch (e) {}
     };
-    setInterval(injectBridge, 50);
+    injectTimer = setInterval(injectBridge, 50);
     return;
   }
   if (window.__braciereBridgeDocument === document) return;
@@ -256,13 +302,73 @@ const INIT_SCRIPT: &str = r##"
     "braciere-campagna-path-v1",
     "braciere-campagne-recenti-v1",
   ]);
-  const relayEntry = (key, value) => {
+  // Errori di sincronizzazione mai silenziosi, ma una volta sola per
+  // finestra: il canale di riserva (storage condiviso/polling) resta
+  // attivo e le finestre si riallineano comunque.
+  let relayErrorWarned = false;
+  function showRelayError(detail) {
+    if (relayErrorWarned) return;
+    relayErrorWarned = true;
+    try {
+      showError(
+        "Sincronizzazione diretta tra finestre non riuscita (" + detail +
+          "): uso il canale di riserva, le finestre restano allineate."
+      );
+    } catch (e) {}
+  }
+  // Coalescing del relay storage: durante trascinamenti e digitazione il
+  // frontend scrive lo stato molte volte al secondo; si inoltra al più
+  // una volta ogni 180 ms per chiave, sempre con l'ultimo valore
+  // (trailing), e i valori identici all'ultimo inviato non si reinviano.
+  // La ripubblicazione su richiesta (nuova finestra) forza l'invio.
+  const RELAY_COALESCE_MS = 180;
+  const relayPending = new Map();
+  const relayTimers = new Map();
+  const relayLastSent = new Map();
+  const flushRelay = (key) => {
+    const timer = relayTimers.get(key);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      relayTimers.delete(key);
+    }
+    if (!relayPending.has(key)) return;
+    const pending = relayPending.get(key);
+    relayPending.delete(key);
+    if (
+      !pending.force &&
+      relayLastSent.has(key) &&
+      relayLastSent.get(key) === pending.value
+    ) {
+      return;
+    }
+    if (!invoke()) return;
+    relayLastSent.set(key, pending.value);
+    invoke()("relay_storage", { key, value: pending.value }).catch((err) =>
+      showRelayError(errorText(err))
+    );
+  };
+  const flushAllRelays = () => {
+    Array.from(relayPending.keys()).forEach(flushRelay);
+  };
+  window.addEventListener("pagehide", flushAllRelays);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushAllRelays();
+  });
+  const relayEntry = (key, value, force) => {
     // La vista giocatori è in sola lettura: il guscio rifiuta i relay
     // dalla finestra player, quindi non li tentiamo nemmeno. Per chiedere
     // uno snapshot fresco usa request_storage_sync.
     if (isPlayerWindow || !RELAY_KEYS.has(key)) return;
-    if (invoke()) {
-      invoke()("relay_storage", { key, value }).catch(() => {});
+    const previous = relayPending.get(key);
+    relayPending.set(key, {
+      value,
+      force: !!(force || (previous && previous.force)),
+    });
+    if (!relayTimers.has(key)) {
+      relayTimers.set(
+        key,
+        setTimeout(() => flushRelay(key), RELAY_COALESCE_MS)
+      );
     }
   };
 
@@ -300,11 +406,21 @@ const INIT_SCRIPT: &str = r##"
           originalPostMessage(data);
           if (!isPlayerWindow && invoke()) {
             try {
+              const serialized = JSON.stringify(data);
+              // Tetto del guscio: 1 MB. Oltre, il relay diretto viene
+              // rifiutato: avvisa una volta e lascia lavorare il canale
+              // di riserva (relay storage dello snapshot/stato).
+              if (serialized.length > 1024 * 1024) {
+                showRelayError("messaggio troppo grande");
+                return;
+              }
               invoke()("relay_broadcast", {
                 channel: channel.name,
-                data: JSON.stringify(data),
-              }).catch(() => {});
-            } catch (e) {}
+                data: serialized,
+              }).catch((err) => showRelayError(errorText(err)));
+            } catch (e) {
+              showRelayError("messaggio non serializzabile");
+            }
           }
         };
         const originalClose = channel.close.bind(channel);
@@ -348,7 +464,12 @@ const INIT_SCRIPT: &str = r##"
   // stato preesistente alle altre finestre. La ripubblicazione completa
   // avviene su richiesta esplicita (storage-request).
   let firstPoll = true;
+  // Ripubblicazione su richiesta: il prossimo poll forza l'invio anche
+  // di valori identici all'ultimo relay (nuova finestra da allineare).
+  let forceNextPoll = false;
   const pollStorage = () => {
+    const force = forceNextPoll;
+    forceNextPoll = false;
     try {
       const seen = new Set();
       for (let i = 0; i < localStorage.length; i++) {
@@ -358,14 +479,16 @@ const INIT_SCRIPT: &str = r##"
         const value = localStorage.getItem(key);
         if (relayCache.get(key) !== value) {
           relayCache.set(key, value);
-          if (!firstPoll) relayEntry(key, value);
+          if (!firstPoll) relayEntry(key, value, force);
+        } else if (force && !firstPoll) {
+          relayEntry(key, value, true);
         }
       }
       firstPoll = false;
       relayCache.forEach((_, key) => {
         if (!seen.has(key)) {
           relayCache.delete(key);
-          relayEntry(key, null);
+          relayEntry(key, null, force);
         }
       });
     } catch (e) {}
@@ -420,11 +543,15 @@ const INIT_SCRIPT: &str = r##"
     const isPanelWindow2 = /panel[=/]/.test(location.hash + location.search);
     if (!isPlayerWindow && !isPanelWindow2) {
       listen("braciere://storage-request", () => {
-        // Ripubblica tutto lo stato corrente alla vista giocatori
-        // (il guscio filtra: al player arriva solo lo snapshot).
+        // Ripubblica tutto lo stato corrente alla finestra che lo chiede
+        // (il guscio filtra: al player arriva solo lo snapshot). Forza
+        // l'invio bypassando dedupe/coalescing lato ponte e guscio.
         relayCache.clear();
+        relayLastSent.clear();
         firstPoll = false;
+        forceNextPoll = true;
         pollStorage();
+        flushAllRelays();
       }).catch(() => {});
     }
   });
@@ -473,37 +600,90 @@ const INIT_SCRIPT: &str = r##"
       showWindowError(what, "ponte nativo non disponibile");
       return;
     }
-    invoke()(cmd, args).catch((err) => showWindowError(what, err));
+    // Se l'apertura nativa impiega più di ~4 s (primo avvio webview su
+    // Windows/Mac), dillo: un click senza alcun riscontro sembra un
+    // pulsante rotto. Il banner sparisce appena il guscio risponde.
+    let progressBanner = null;
+    const progressTimer = setTimeout(() => {
+      const show = () => {
+        if (!document.body) return;
+        progressBanner = document.createElement("div");
+        progressBanner.id = "braciere-window-progress";
+        progressBanner.setAttribute("role", "status");
+        progressBanner.style.cssText =
+          "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);" +
+          "z-index:2147483647;max-width:min(92vw,640px);padding:12px 16px;" +
+          "border-radius:10px;background:#2b1d10;color:#ffe9c9;" +
+          "border:1px solid #c98a3d;font:14px/1.45 system-ui,sans-serif;" +
+          "box-shadow:0 8px 30px rgba(0,0,0,.45)";
+        progressBanner.textContent =
+          "Apertura di " + what + " in corso…";
+        document.body.appendChild(progressBanner);
+      };
+      show();
+    }, 4000);
+    const settle = () => {
+      clearTimeout(progressTimer);
+      if (progressBanner) progressBanner.remove();
+    };
+    invoke()(cmd, args).then(settle, (err) => {
+      settle();
+      showWindowError(what, err);
+    });
   };
   const fakeWindow = (label) => ({
     closed: false,
-    name: label === "player" ? "braciere-player" : "braciere-panel-" + label,
+    name:
+      label === "player"
+        ? "braciere-player"
+        : label === "main"
+          ? "braciere-main"
+          : "braciere-panel-" + label,
     location: {
       href:
         location.origin +
-        (label === "player" ? "/#player" : "/#panel=" + label),
+        (label === "player"
+          ? "/#player"
+          : label === "main"
+            ? "/"
+            : "/#panel=" + label),
     },
     focus() {
-      if (!invoke()) return;
+      // "main" è l'opener fittizio della vista giocatori: focus/close
+      // non devono invocare comandi pannello (prima: open_panel_window
+      // con panel "main", rifiutato con banner nella vista giocatori).
+      if (label === "main" || !invoke()) return;
       if (label === "player")
         openWindowCommand("open_player_window", undefined, "la vista giocatori");
       else
         openWindowCommand("open_panel_window", { panel: label }, "la finestra " + label);
     },
     close() {
+      if (label === "main") return;
       this.closed = true;
       if (!invoke()) return;
       if (label === "player") invoke()("close_player_window").catch(() => {});
       else invoke()("close_panel_window", { panel: label }).catch(() => {});
     },
     postMessage(data) {
-      if (!isPlayerWindow && invoke()) {
-        try {
-          invoke()("relay_window_message", {
-            data: JSON.stringify(data),
-          }).catch(() => {});
-        } catch (e) {}
-      }
+      if (!invoke()) return;
+      try {
+        if (label === "main") {
+          // Dalla vista giocatori verso il DM: solo richiesta di
+          // snapshot, tramite il comando dedicato in sola lettura.
+          if (data && data.type === "request-snapshot") {
+            invoke()("request_storage_sync").catch(() => {});
+          }
+          return;
+        }
+        if (isPlayerWindow) return;
+        // Messaggio mirato alla finestra destinataria: lo snapshot va
+        // solo al player, lo stato DM mai in broadcast al player.
+        invoke()("relay_window_message", {
+          data: JSON.stringify(data),
+          target: label === "player" ? "player" : "panel-" + label,
+        }).catch((err) => showRelayError(errorText(err)));
+      } catch (e) {}
     },
     addEventListener() {},
     removeEventListener() {},
@@ -517,9 +697,11 @@ const INIT_SCRIPT: &str = r##"
         return fakeWindow("player");
       }
       const panelMatch =
-        target.match(/#panel=(mappa|schede|mostri|dadi|iniziativa|sessione)/) ||
+        target.match(
+          /#panel=(mappa|schede|mostri|dadi|iniziativa|sessione|incantesimi)/
+        ) ||
         String(name || "").match(
-          /^braciere-panel-(mappa|schede|mostri|dadi|iniziativa|sessione)$/
+          /^braciere-panel-(mappa|schede|mostri|dadi|iniziativa|sessione|incantesimi)$/
         );
       if (panelMatch) {
         openWindowCommand(
@@ -811,6 +993,100 @@ fn relay_key_allowed(key: &str) -> bool {
 fn relay_key_visible_to(key: &str, target_label: &str) -> bool {
     relay_key_allowed(key)
         && (target_label != "player" || PLAYER_VISIBLE_KEYS.contains(&key))
+}
+
+fn broadcast_channel_allowed(channel: &str) -> bool {
+    BROADCAST_CHANNELS.contains(&channel)
+}
+
+/// Un messaggio BroadcastChannel può raggiungere `target_label`?
+/// `braciere-pannelli` (stato DM completo) mai alla vista giocatori.
+fn broadcast_visible_to(channel: &str, target_label: &str) -> bool {
+    broadcast_channel_allowed(channel)
+        && (channel != "braciere-pannelli" || target_label != "player")
+}
+
+/// Destinatari validi per `relay_window_message` mirato.
+fn valid_message_target(target: &str) -> bool {
+    target == "main"
+        || target == "player"
+        || target
+            .strip_prefix("panel-")
+            .map(|panel| PANELS.contains(&panel))
+            .unwrap_or(false)
+}
+
+/// Hash FNV-1a 64 bit: stabile tra chiamate (a differenza di
+/// `DefaultHasher`, con chiavi casuali), sufficiente per la dedupe.
+fn fnv1a64(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
+/// Dedupe dei relay storage lato guscio: stesso mittente, stessa chiave,
+/// stesso valore (lunghezza + hash) già inoltrato = niente da rifare.
+/// `clear` (richiesta di ripubblicazione da una nuova finestra) azzera
+/// la memoria così lo stato corrente viene reinviato per intero.
+#[derive(Default)]
+struct RelayDedupe {
+    seen: HashMap<(String, String), (usize, u64)>,
+}
+
+impl RelayDedupe {
+    /// `true` se il valore va inoltrato (nuovo o cambiato).
+    fn should_relay(&mut self, sender: &str, key: &str, value: &Option<String>) -> bool {
+        let fingerprint = match value {
+            Some(value) => (value.len(), fnv1a64(value.as_bytes())),
+            None => (0, 0),
+        };
+        let slot = (sender.to_string(), key.to_string());
+        if self.seen.get(&slot) == Some(&fingerprint) {
+            false
+        } else {
+            self.seen.insert(slot, fingerprint);
+            true
+        }
+    }
+
+    fn clear(&mut self) {
+        self.seen.clear();
+    }
+}
+
+static RELAY_DEDUPE: Mutex<Option<RelayDedupe>> = Mutex::new(None);
+
+fn relay_dedupe_should_relay(sender: &str, key: &str, value: &Option<String>) -> bool {
+    let mut guard = RELAY_DEDUPE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    guard
+        .get_or_insert_with(RelayDedupe::default)
+        .should_relay(sender, key, value)
+}
+
+fn relay_dedupe_clear() {
+    let mut guard = RELAY_DEDUPE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(dedupe) = guard.as_mut() {
+        dedupe.clear();
+    }
+}
+
+/// Intervallo minimo tra due `request_storage_sync` della stessa
+/// finestra: l'apertura ne manda due a ~1,2 s di distanza (entrambe
+/// passano), un loop impazzito viene tagliato.
+const SYNC_REQUEST_MIN_INTERVAL_MS: u64 = 800;
+
+fn sync_request_allowed(last_ms: Option<u64>, now_ms: u64) -> bool {
+    match last_ms {
+        None => true,
+        Some(last) => now_ms.saturating_sub(last) >= SYNC_REQUEST_MIN_INTERVAL_MS,
+    }
 }
 
 /// Valida un URL esterno: solo http/https/mailto, schema senza riguardo
@@ -1421,6 +1697,31 @@ fn navigation_handler(
     }
 }
 
+/// Posizione iniziale di una finestra secondaria: centrata sulla
+/// finestra principale e sfalsata a cascata in base a quante finestre
+/// secondarie esistono già. Senza posizione esplicita, su Windows le
+/// finestre strette possono nascere coperte dalla principale e il
+/// click «Stacca» sembra non fare nulla. Coordinate logiche.
+fn secondary_window_position(app: &AppHandle, width: f64, height: f64) -> Option<(f64, f64)> {
+    let main = app.get_webview_window("main")?;
+    let scale = main.scale_factor().ok().filter(|s| *s > 0.0)?;
+    let main_pos = main.outer_position().ok()?;
+    let main_size = main.outer_size().ok()?;
+    let main_x = f64::from(main_pos.x) / scale;
+    let main_y = f64::from(main_pos.y) / scale;
+    let main_w = f64::from(main_size.width) / scale;
+    let main_h = f64::from(main_size.height) / scale;
+    let cascade = app
+        .webview_windows()
+        .keys()
+        .filter(|label| label.as_str() != "main")
+        .count() as f64
+        * 36.0;
+    let x = (main_x + (main_w - width) / 2.0 + cascade).max(0.0);
+    let y = (main_y + (main_h - height) / 2.0 + cascade).max(0.0);
+    Some((x, y))
+}
+
 fn player_window_builder(
     app: &AppHandle,
     features: Option<NewWindowFeatures>,
@@ -1436,6 +1737,9 @@ fn player_window_builder(
         // finestra principale, così localStorage e BroadcastChannel
         // restano condivisi tra DM e vista giocatori.
         builder = builder.window_features(features);
+    }
+    if let Some((x, y)) = secondary_window_position(app, 1100.0, 750.0) {
+        builder = builder.position(x, y);
     }
     builder
         .title("Braciere — Vista giocatori")
@@ -1460,14 +1764,26 @@ fn create_or_focus_player(app: &AppHandle) -> Result<(), String> {
         focus_window(&player);
         return Ok(());
     }
-    player_window_builder(app, None)
+    let window = player_window_builder(app, None)
         .build()
-        .map(|_| ())
-        .map_err(|e| format!("Impossibile aprire la vista giocatori: {e}"))
+        .map_err(|e| format!("Impossibile aprire la vista giocatori: {e}"))?;
+    // Mai coperta dalla principale: mostra e porta in primo piano.
+    focus_window(&window);
+    Ok(())
 }
 
-/// Pannelli staccabili in finestre native separate (1.2.0).
-const PANELS: [&str; 6] = ["mappa", "schede", "mostri", "dadi", "iniziativa", "sessione"];
+/// Pannelli staccabili in finestre native separate (1.2.0, incantesimi
+/// dalla 1.3.1: prima il frontend lo staccava e il guscio lo rifiutava
+/// in silenzio).
+const PANELS: [&str; 7] = [
+    "mappa",
+    "schede",
+    "mostri",
+    "dadi",
+    "iniziativa",
+    "sessione",
+    "incantesimi",
+];
 
 fn panel_title(panel: &str) -> &'static str {
     match panel {
@@ -1476,6 +1792,7 @@ fn panel_title(panel: &str) -> &'static str {
         "mostri" => "Braciere — Mostri e incontri",
         "dadi" => "Braciere — Dadi",
         "iniziativa" => "Braciere — Iniziativa",
+        "incantesimi" => "Braciere — Compendio incantesimi",
         _ => "Braciere — Sessione",
     }
 }
@@ -1483,7 +1800,7 @@ fn panel_title(panel: &str) -> &'static str {
 fn panel_size(panel: &str) -> (f64, f64) {
     match panel {
         "mappa" => (1280.0, 820.0),
-        "mostri" | "sessione" => (620.0, 860.0),
+        "mostri" | "sessione" | "incantesimi" => (620.0, 860.0),
         "iniziativa" => (560.0, 760.0),
         _ => (560.0, 860.0),
     }
@@ -1507,6 +1824,9 @@ fn panel_window_builder<'a>(
     let hash_script = format!(
         "try {{ if (location.hash !== '#panel={panel}') {{ history.replaceState(null, '', '#panel={panel}'); }} }} catch (e) {{}}"
     );
+    if let Some((x, y)) = secondary_window_position(app, w, h) {
+        builder = builder.position(x, y);
+    }
     builder
         .title(panel_title(panel))
         .inner_size(w, h)
@@ -1528,10 +1848,12 @@ fn create_or_focus_panel(app: &AppHandle, panel: &str) -> Result<(), String> {
         focus_window(&win);
         return Ok(());
     }
-    panel_window_builder(app, panel, None)
+    let window = panel_window_builder(app, panel, None)
         .build()
-        .map(|_| ())
-        .map_err(|e| format!("Impossibile aprire il pannello {panel}: {e}"))
+        .map_err(|e| format!("Impossibile aprire il pannello {panel}: {e}"))?;
+    // Mai coperta dalla principale: mostra e porta in primo piano.
+    focus_window(&window);
+    Ok(())
 }
 
 /// Gestore `window.open` condiviso da tutte le finestre: vista giocatori
@@ -1560,7 +1882,10 @@ fn new_window_handler(
                 return NewWindowResponse::Deny;
             }
             return match player_window_builder(&handle, Some(features)).build() {
-                Ok(window) => NewWindowResponse::Create { window },
+                Ok(window) => {
+                    focus_window(&window);
+                    NewWindowResponse::Create { window }
+                }
                 Err(e) => {
                     eprintln!("Braciere: apertura vista giocatori fallita: {e}");
                     NewWindowResponse::Deny
@@ -1581,7 +1906,10 @@ fn new_window_handler(
                     return NewWindowResponse::Deny;
                 }
                 return match panel_window_builder(&handle, panel, Some(features)).build() {
-                    Ok(window) => NewWindowResponse::Create { window },
+                    Ok(window) => {
+                        focus_window(&window);
+                        NewWindowResponse::Create { window }
+                    }
                     Err(e) => {
                         eprintln!("Braciere: apertura pannello {panel} fallita: {e}");
                         NewWindowResponse::Deny
@@ -1776,7 +2104,12 @@ async fn save_campaign_path(
 /// `list_recent_campaigns`: `[{name, path, modified}]`, `modified` in
 /// millisecondi dall'epoch Unix; i file spariti vengono esclusi.
 #[tauri::command]
-async fn list_recent_campaigns(app: AppHandle) -> Result<Vec<RecentCampaign>, String> {
+async fn list_recent_campaigns(
+    app: AppHandle,
+    window: WebviewWindow,
+) -> Result<Vec<RecentCampaign>, String> {
+    // I recenti espongono percorsi sul disco: mai alla vista giocatori.
+    ensure_can_mutate(&window, "l'elenco delle campagne recenti")?;
     let data_dir = app_data_dir(&app)?;
     let _guard = RECENTS_LOCK
         .lock()
@@ -1810,7 +2143,8 @@ fn frontend_ready(app: AppHandle, window: WebviewWindow, url: Option<String>) {
 /// comando sincrono va in deadlock con WebView2 (wry#583) e il click
 /// sembra non fare nulla; i comandi async girano su un thread separato.
 #[tauri::command]
-async fn open_player_window(app: AppHandle) -> Result<(), String> {
+async fn open_player_window(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    ensure_can_mutate(&window, "l'apertura della vista giocatori")?;
     create_or_focus_player(&app)
 }
 
@@ -1821,7 +2155,12 @@ async fn open_player_window(app: AppHandle) -> Result<(), String> {
 /// mappa» sembra non fare nulla; i comandi async girano su un thread
 /// separato, come raccomandato dalla documentazione Tauri.
 #[tauri::command]
-async fn open_panel_window(app: AppHandle, panel: String) -> Result<(), String> {
+async fn open_panel_window(
+    app: AppHandle,
+    window: WebviewWindow,
+    panel: String,
+) -> Result<(), String> {
+    ensure_can_mutate(&window, "l'apertura delle finestre pannello")?;
     create_or_focus_panel(&app, &panel)
 }
 
@@ -1873,6 +2212,12 @@ async fn relay_storage(
             ));
         }
     }
+    // Dedupe lato guscio: valore identico già inoltrato da questa
+    // finestra (polling + setItem possono doppiare) non si reinvia.
+    // La ripubblicazione su richiesta azzera la dedupe prima.
+    if !relay_dedupe_should_relay(window.label(), &key, &value) {
+        return Ok(());
+    }
     let mut first_error: Option<String> = None;
     for (label, _) in app.webview_windows() {
         if label == window.label() || !relay_key_visible_to(&key, &label) {
@@ -1895,9 +2240,29 @@ async fn relay_storage(
     }
 }
 
-/// La vista giocatori chiede alla finestra DM di ripubblicare lo stato.
+/// Una finestra appena aperta (player o pannello) chiede alla finestra
+/// DM di ripubblicare lo stato. Rate-limit per finestra; azzera la
+/// dedupe dei relay così la ripubblicazione arriva per intero anche se
+/// i valori sono identici all'ultimo inoltro.
 #[tauri::command]
-fn request_storage_sync(app: AppHandle) {
+fn request_storage_sync(app: AppHandle, window: WebviewWindow) {
+    static LAST_REQUEST_MS: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
+    let now_ms = now_millis().max(0) as u64;
+    let allowed = {
+        let mut guard = LAST_REQUEST_MS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let map = guard.get_or_insert_with(HashMap::new);
+        let allowed = sync_request_allowed(map.get(window.label()).copied(), now_ms);
+        if allowed {
+            map.insert(window.label().to_string(), now_ms);
+        }
+        allowed
+    };
+    if !allowed {
+        return;
+    }
+    relay_dedupe_clear();
     let _ = app.emit_to("main", "braciere://storage-request", ());
 }
 
@@ -1916,12 +2281,16 @@ async fn relay_broadcast(
     data: String,
 ) -> Result<(), String> {
     ensure_can_mutate(&window, "la sincronizzazione tra finestre")?;
-    if channel.len() > 256 || data.len() > MAX_RELAY_MESSAGE_BYTES {
+    if !broadcast_channel_allowed(&channel) {
+        return Err(format!("Canale di sincronizzazione non consentito: {channel}"));
+    }
+    if data.len() > MAX_RELAY_MESSAGE_BYTES {
         return Err("Messaggio di sincronizzazione troppo grande.".to_string());
     }
     let mut first_error: Option<String> = None;
     for (label, _) in app.webview_windows() {
-        if label == window.label() {
+        // braciere-pannelli trasporta lo stato DM: mai al player.
+        if label == window.label() || !broadcast_visible_to(&channel, &label) {
             continue;
         }
         if let Err(e) = app.emit_to(
@@ -1946,21 +2315,42 @@ struct WindowMessageEvent {
     data: String,
 }
 
-/// Inoltra un `postMessage` tra finestra DM e vista giocatori.
+/// Inoltra un `postMessage` alla finestra destinataria (`target`:
+/// `player`, `main` o `panel-<nome>`). Senza destinatario va solo alle
+/// finestre DM/pannello: lo stato DM non deve mai raggiungere la vista
+/// giocatori in broadcast.
 #[tauri::command]
 async fn relay_window_message(
     app: AppHandle,
     window: WebviewWindow,
     data: String,
+    target: Option<String>,
 ) -> Result<(), String> {
     ensure_can_mutate(&window, "la sincronizzazione tra finestre")?;
     if data.len() > MAX_RELAY_MESSAGE_BYTES {
         return Err("Messaggio di sincronizzazione troppo grande.".to_string());
     }
+    if let Some(target) = &target {
+        if !valid_message_target(target) {
+            return Err(format!("Destinatario di sincronizzazione non valido: {target}"));
+        }
+    }
     let mut first_error: Option<String> = None;
     for (label, _) in app.webview_windows() {
         if label == window.label() {
             continue;
+        }
+        match &target {
+            Some(target) => {
+                if &label != target {
+                    continue;
+                }
+            }
+            None => {
+                if label == "player" {
+                    continue;
+                }
+            }
         }
         if let Err(e) = app.emit_to(
             label.as_str(),
@@ -2104,6 +2494,12 @@ pub fn run() {
             open_external
         ])
         .setup(|app| {
+            // Capability minima della vista giocatori (sola lettura),
+            // separata da quella di principale/pannelli in
+            // capabilities/default.json. Se la registrazione fallisce
+            // l'app non parte: meglio un errore esplicito che una vista
+            // giocatori muta in silenzio.
+            app.add_capability(PLAYER_CAPABILITY)?;
             let handle = app.handle().clone();
             let new_window_handle = handle.clone();
 
@@ -2181,6 +2577,74 @@ mod tests {
         }
         assert!(PANELS.contains(&"mappa"));
         assert!(!PANELS.contains(&"archivio"));
+    }
+
+    #[test]
+    fn pannello_incantesimi_noto_e_mutabile() {
+        assert_eq!(PANELS.len(), 7);
+        assert!(PANELS.contains(&"incantesimi"));
+        assert_eq!(panel_title("incantesimi"), "Braciere — Compendio incantesimi");
+        assert_eq!(panel_size("incantesimi"), (620.0, 860.0));
+        assert!(label_can_mutate("panel-incantesimi"));
+        assert!(label_can_mutate("main"));
+        assert!(!label_can_mutate("player"));
+        assert!(!label_can_mutate("panel-archivio"));
+    }
+
+    #[test]
+    fn relay_broadcast_filtra_player_e_canali() {
+        // Stato DM completo: mai alla vista giocatori.
+        assert!(!broadcast_visible_to("braciere-pannelli", "player"));
+        assert!(broadcast_visible_to("braciere-pannelli", "main"));
+        assert!(broadcast_visible_to("braciere-pannelli", "panel-schede"));
+        // Snapshot/richieste giocatori: può raggiungere il player.
+        assert!(broadcast_visible_to("braciere-giocatori", "player"));
+        // Canali fuori allowlist: rifiutati ovunque.
+        assert!(!broadcast_channel_allowed("altro-canale"));
+        assert!(!broadcast_visible_to("altro-canale", "main"));
+        assert!(!broadcast_visible_to("altro-canale", "player"));
+    }
+
+    #[test]
+    fn relay_window_message_destinatari_validi() {
+        assert!(valid_message_target("player"));
+        assert!(valid_message_target("main"));
+        assert!(valid_message_target("panel-mappa"));
+        assert!(valid_message_target("panel-incantesimi"));
+        assert!(!valid_message_target("panel-archivio"));
+        assert!(!valid_message_target(""));
+        assert!(!valid_message_target("player2"));
+    }
+
+    #[test]
+    fn dedupe_relay_storage_e_ripubblicazione() {
+        let mut dedupe = RelayDedupe::default();
+        let stato = Some("{\"hp\":10}".to_string());
+        assert!(dedupe.should_relay("main", "braciere-tavolo-v1", &stato));
+        // Identico dallo stesso mittente: non reinviare.
+        assert!(!dedupe.should_relay("main", "braciere-tavolo-v1", &stato));
+        // Stesso valore da un'altra finestra: passa.
+        assert!(dedupe.should_relay("panel-schede", "braciere-tavolo-v1", &stato));
+        // Valore cambiato: passa; rimozione: passa una volta sola.
+        let nuovo = Some("{\"hp\":7}".to_string());
+        assert!(dedupe.should_relay("main", "braciere-tavolo-v1", &nuovo));
+        assert!(dedupe.should_relay("main", "braciere-tavolo-v1", &None));
+        assert!(!dedupe.should_relay("main", "braciere-tavolo-v1", &None));
+        // Ripubblicazione su richiesta: dopo clear tutto ripassa.
+        dedupe.clear();
+        assert!(dedupe.should_relay("main", "braciere-tavolo-v1", &nuovo));
+        assert_ne!(fnv1a64(b"a"), fnv1a64(b"b"));
+        assert_eq!(fnv1a64(b"braciere"), fnv1a64(b"braciere"));
+    }
+
+    #[test]
+    fn rate_limit_richiesta_sincronizzazione() {
+        assert!(sync_request_allowed(None, 1_000));
+        assert!(!sync_request_allowed(Some(1_000), 1_100));
+        assert!(!sync_request_allowed(Some(1_000), 1_799));
+        // La seconda richiesta del ponte a ~1,2 s passa.
+        assert!(sync_request_allowed(Some(1_000), 2_200));
+        assert!(sync_request_allowed(Some(1_000), 1_800));
     }
 
     #[test]

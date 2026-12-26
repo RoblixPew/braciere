@@ -1,18 +1,18 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
-  "description": "Permessi di base delle finestre di Braciere (principale, vista giocatori e pannelli staccati)",
+  "description": "Permessi di base delle finestre DM di Braciere (principale e pannelli staccati); la vista giocatori ha una capability separata e minima registrata nel guscio Rust",
   "identifier": "default",
   "permissions": [
     "core:default"
   ],
   "windows": [
     "main",
-    "player",
     "panel-mappa",
     "panel-schede",
     "panel-mostri",
     "panel-dadi",
     "panel-iniziativa",
-    "panel-sessione"
+    "panel-sessione",
+    "panel-incantesimi"
   ]
 }

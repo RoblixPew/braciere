@@ -14,7 +14,30 @@ iframe `dist/index.html`): l'app funziona
 **offline** e i salvataggi locali restano sul dispositivo, nella cartella
 dati dell'app, tra un riavvio e l'altro.
 
-**Versione: 1.3.0** · Identifier dell'app: `local.mauro.braciere`
+**Versione: 1.3.1** · Identifier dell'app: `local.mauro.braciere`
+
+## Novità della 1.3.1
+
+- **Finestre staccate corrette**: schede, mostri, dadi, iniziativa,
+  sessione e mappa si aprono con il contenuto giusto anche in finestra
+  stretta (prima le schede potevano restare vuote); ora si stacca anche
+  il **compendio incantesimi** («Braciere — Compendio incantesimi»).
+  Le finestre nuove nascono centrate e sfalsate rispetto alla
+  principale e vengono portate in primo piano, così su Windows non
+  restano coperte; se l'apertura impiega più di qualche secondo compare
+  un avviso «apertura in corso…» e gli errori restano visibili.
+- **Switch sezioni dall'alto**: le sezioni del pannello si cambiano
+  dalla barra superiore, sempre a portata di mano.
+- **Pedine affidabili**: tenere premuta una pedina a lungo o
+  trascinarla lentamente non la fa più saltare indietro; resta dove la
+  lasci e segue spostamento e zoom della mappa.
+- **Sincronizzazione più leggera e sicura**: gli aggiornamenti tra
+  finestre vengono raggruppati e deduplicati (niente raffica di
+  messaggi durante trascinamenti e digitazione), gli errori di
+  sincronizzazione vengono segnalati una volta invece di restare
+  silenziosi, e la vista giocatori è ancora più protetta: permessi
+  minimi separati, stato DM mai inoltrato alla finestra giocatori,
+  messaggi mirati alla finestra destinataria.
 
 ## Novità della 1.3.0
 
@@ -221,7 +244,7 @@ sistemi e carica gli installer come **artifact** della run:
 1. Crea un repository GitHub e carica il contenuto di questa cartella
    (la cartella `.github/` deve stare alla radice del repository).
 2. Vai su **Actions → Build Braciere → Run workflow**
-   (oppure crea un tag `v1.3.0` e fai push: parte da sola).
+   (oppure crea un tag `v1.3.1` e fai push: parte da sola).
 3. A fine run, scarica gli artifact `Braciere-macOS universal`,
    `Braciere-Windows` e `Braciere-Linux`: dentro trovi `.dmg`, `.msi` /
    `-setup.exe`, `.deb` / `.AppImage`.
