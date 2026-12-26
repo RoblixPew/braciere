@@ -1,0 +1,49 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "security": {
+      "csp": null
+    },
+    "windows": [],
+    "withGlobalTauri": false
+  },
+  "build": {
+    "frontendDist": "../dist"
+  },
+  "bundle": {
+    "active": true,
+    "category": "Game",
+    "fileAssociations": [
+      {
+        "description": "Campagna di Braciere",
+        "ext": [
+          "braciere"
+        ],
+        "mimeType": "application/x-braciere",
+        "name": "Campagna Braciere",
+        "role": "Editor"
+      }
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "longDescription": "Braciere è il tavolo della sessione: mappa caricabile e generabile con editor, schede personaggio, dadi 3D con fisica reale, tracker iniziativa, mostri e incontri, vista giocatori con nebbia di guerra e note di sessione. Le campagne si salvano come file .braciere con backup automatici. Funziona offline; i dati restano sul dispositivo.",
+    "macOS": {
+      "minimumSystemVersion": "10.13"
+    },
+    "shortDescription": "Tavolo da sessione D&D: mappa, schede e dadi 3D",
+    "targets": "all",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    }
+  },
+  "identifier": "local.mauro.braciere",
+  "productName": "Braciere",
+  "version": "1.1.2"
+}

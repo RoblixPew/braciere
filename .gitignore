@@ -1,0 +1,12 @@
+# Build Rust / Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp

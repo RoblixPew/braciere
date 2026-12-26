@@ -1,0 +1,242 @@
+# Braciere — app desktop (Rust + Tauri 2)
+
+Braciere è il tavolo della sessione D&D: mappa caricabile e generabile con
+editor di mappe, schede personaggio, dadi 3D con fisica reale, tracker
+iniziativa/turni, condizioni, mostri e incontri, vista giocatori con
+nebbia di guerra, strumenti di misura e sagome, libreria mappe e note di
+sessione.
+
+Questa è la versione **desktop vera**: un'app nativa installabile per
+**macOS (universal: Intel + Apple Silicon), Windows e Linux**, costruita in
+Rust con [Tauri 2](https://tauri.app). L'interfaccia è il Braciere attuale,
+incorporato nel binario (`dist/braciere.html`, caricato da un guscio
+iframe `dist/index.html`): l'app funziona
+**offline** e i salvataggi locali restano sul dispositivo, nella cartella
+dati dell'app, tra un riavvio e l'altro.
+
+**Versione: 1.1.2** · Identifier dell'app: `local.mauro.braciere`
+
+## Correzione della 1.1.2
+
+- **Allineamento vista giocatori corretto**: la finestra del DM pubblica
+  ora lo stato per la vista giocatori in modo incondizionato — all'avvio,
+  a ogni salvataggio e periodicamente — anche quando `window.open` non
+  restituisce una finestra (come accade nel guscio nativo), e rileva le
+  richieste di sincronizzazione della finestra giocatori anche tramite
+  polling. La vista giocatori non resta più bloccata su "In attesa del
+  tavolo del DM…", ma mostra la mappa allineata in sola lettura e segue
+  le modifiche del DM.
+- **Causa radice nel guscio nativo**: Tauri inietta nel frame principale
+  `window.isTauri` come proprietà non scrivibile e non configurabile, che
+  collide con la funzione globale `isTauri()` dichiarata dal frontend:
+  lo script di sincronizzazione abortiva all'avvio nelle webview native
+  (in Chromium funzionava). Il frontend gira ora in un iframe
+  (`dist/index.html` è il guscio, `dist/braciere.html` il frontend
+  intatto), dove la collisione non avviene; il ponte nativo Rust viene
+  iniettato nell'iframe e inoltra stato, messaggi e comandi nativi
+  (campagne, backup, recenti, export) tra le finestre.
+
+## Correzione della 1.1.1
+
+- **Vista giocatori corretta**: la finestra "Braciere — Vista giocatori"
+  si apre ora sempre in sola lettura (prima poteva mostrare l'interfaccia
+  del DM); lo stato si allinea automaticamente con la finestra del DM.
+  Il pulsante "Finestra giocatori" è inoltre garantito dal guscio nativo,
+  che inoltra anche sincronizzazione di stato e messaggi tra le finestre.
+  Nessun'altra modifica funzionale rispetto alla 1.1.0.
+
+## Novità della 1.1.0
+
+- **Campagne come file veri `.braciere`**: salvataggio e apertura con i
+  dialoghi nativi di sistema, elenco delle campagne recenti, **doppio clic
+  su un file `.braciere`** per aprirlo direttamente in Braciere (l'app è
+  registrata come editor del formato; una seconda apertura consegna il file
+  alla finestra già aperta invece di duplicare l'app).
+- **Backup automatici**: durante la sessione l'app salva copie di sicurezza
+  nella cartella dati (vedi sotto), con rotazione: restano gli ultimi 20
+  backup per campagna.
+- **Vista giocatori su finestra nativa separata**: dal pulsante dedicato si
+  apre la finestra "Braciere — Vista giocatori" (sola lettura, nebbia di
+  guerra e pedine nascoste gestite dal DM), da trascinare sul secondo
+  schermo o sulla TV. Se è già aperta, viene riportata in primo piano.
+- Sottotitolo corretto e integrazioni native della 1.0.0 mantenute:
+  export con dialogo **"Salva con nome"**, link esterni nel browser di
+  sistema, icona e finestra native.
+
+## Dove stanno i dati
+
+- **File campagna `.braciere`**: dove li salvi tu, come qualsiasi documento.
+  Contengono l'intera campagna e si possono copiare, rinominare e
+  condividere; il doppio clic li apre in Braciere.
+- **Backup automatici**: nella sottocartella `backups` della cartella dati
+  dell'app, con nomi tipo `NomeCampagna-<timestamp>.braciere`:
+  - Linux: `~/.local/share/local.mauro.braciere/backups/`
+  - macOS: `~/Library/Application Support/local.mauro.braciere/backups/`
+  - Windows: `%APPDATA%\local.mauro.braciere\backups\`
+- **Elenco recenti**: `recent-campaigns.json` nella stessa cartella dati
+  (massimo 10 campagne; i file spariti vengono rimossi dall'elenco).
+- **Salvataggi locali della webview** (impostazioni e stato corrente):
+  sempre nella cartella dati dell'app.
+
+Le scritture dei file campagna e dei backup sono atomiche (file temporaneo
++ rinomina): un crash a metà salvataggio non lascia file troncati. I file
+campagna oltre i 50 MB vengono rifiutati con un errore esplicito.
+
+## Struttura del progetto
+
+```
+braciere-desktop/
+├── dist/
+│   ├── index.html          # guscio iframe (evita la collisione isTauri)
+│   └── braciere.html       # frontend Braciere (file unico autocontenuto)
+├── src-tauri/
+│   ├── Cargo.toml          # crate Rust dell'app
+│   ├── build.rs
+│   ├── tauri.conf.json     # nome, identifier, associazione .braciere, bundle
+│   ├── capabilities/       # permessi Tauri 2 (ACL)
+│   ├── icons/              # icona sorgente 1024px + set completo
+│   └── src/
+│       ├── main.rs
+│       └── lib.rs          # finestre, comandi campagne/backup/recenti,
+│                           # vista giocatori, export, link esterni, test
+└── .github/workflows/
+    └── build.yml           # pipeline installer Mac/Windows/Linux
+```
+
+## Compilare in locale
+
+Prerequisiti comuni: [Rust stable](https://rustup.rs) e la CLI Tauri:
+
+```bash
+npm install --global @tauri-apps/cli@^2
+# oppure: cargo install tauri-cli --version "^2"
+```
+
+Test della logica Rust (nomi file, rotazione backup, recenti, argomenti):
+
+```bash
+cargo test --manifest-path src-tauri/Cargo.toml
+```
+
+### Linux (Debian/Ubuntu)
+
+```bash
+sudo apt update
+sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file \
+  libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+tauri build
+# Installer in src-tauri/target/release/bundle/ (.deb, .AppImage, .rpm)
+```
+
+### macOS
+
+Servono Xcode (o i Command Line Tools) e i due target per la build universal:
+
+```bash
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+tauri build --target universal-apple-darwin
+# Installer in src-tauri/target/universal-apple-darwin/release/bundle/dmg/
+```
+
+Il `.dmg` universal gira sia su Mac Intel sia su Apple Silicon.
+
+### Windows
+
+Servono i Microsoft C++ Build Tools (workload "Desktop development with C++")
+e WebView2 (già presente su Windows 10/11 aggiornati; in caso contrario
+l'installer lo scarica da solo):
+
+```powershell
+tauri build
+# Installer in src-tauri\target\release\bundle\ (.msi e -setup.exe NSIS)
+```
+
+Per provare l'app senza installarla, su qualsiasi sistema:
+
+```bash
+tauri dev     # oppure: cargo run --manifest-path src-tauri/Cargo.toml
+```
+
+## Ottenere gli installer senza compilare: pipeline GitHub Actions
+
+Il workflow `.github/workflows/build.yml` compila Braciere su tutti e tre i
+sistemi e carica gli installer come **artifact** della run:
+
+1. Crea un repository GitHub e carica il contenuto di questa cartella
+   (la cartella `.github/` deve stare alla radice del repository).
+2. Vai su **Actions → Build Braciere → Run workflow**
+   (oppure crea un tag `v1.1.2` e fai push: parte da sola).
+3. A fine run, scarica gli artifact `Braciere-macOS universal`,
+   `Braciere-Windows` e `Braciere-Linux`: dentro trovi `.dmg`, `.msi` /
+   `-setup.exe`, `.deb` / `.AppImage`.
+
+È la strada consigliata per Mac e Windows se non hai quelle macchine a
+disposizione: ogni installer va compilato sul suo sistema operativo.
+
+## Avvisi "sviluppatore non verificato" e firma
+
+Le build prodotte da questo progetto **non sono firmate**. L'app funziona
+ugualmente, ma al primo avvio i sistemi operativi avvisano:
+
+- **macOS**: Gatekeeper blocca l'app ("non è possibile verificare lo
+  sviluppatore"). Si apre comunque con **tasto destro sull'app → Apri →
+  Apri**, oppure da *Impostazioni di sistema → Privacy e sicurezza → Apri
+  comunque*. Per eliminare l'avviso serve un account **Apple Developer**
+  (99 USD/anno), un certificato *Developer ID Application* e la
+  **notarizzazione** Apple; Tauri li supporta con le variabili d'ambiente
+  `APPLE_CERTIFICATE`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID` /
+  `APPLE_API_KEY` nella build o nella pipeline.
+- **Windows**: SmartScreen mostra "Windows ha protetto il tuo PC" →
+  **Ulteriori informazioni → Esegui comunque**. Per eliminarlo serve un
+  certificato di **code signing** (OV/EV) di una CA riconosciuta,
+  configurabile in `tauri.conf.json` (`bundle.windows.certificateThumbprint`)
+  o con Azure Trusted Signing.
+- **Linux**: nessun avviso; `.deb` si installa con il gestore pacchetti,
+  `.AppImage` si rende eseguibile (`chmod +x`) e si avvia.
+
+Per un uso personale o tra amici gli avvisi sono solo un clic in più; la
+firma ha senso se Braciere verrà distribuito pubblicamente.
+
+## Aggiornamenti automatici (predisposti, da attivare)
+
+L'updater di Tauri **non è ancora attivo**: richiede un posto pubblico dove
+ospitare le release (es. GitHub Releases) e una coppia di chiavi di firma
+degli aggiornamenti. La chiave privata non deve mai finire nel sorgente:
+va custodita nei secret della pipeline.
+
+Quando vorrai attivarlo, i passi sono:
+
+1. Genera le chiavi una sola volta, in locale:
+   `tauri signer generate -w ~/.tauri/braciere.key`
+   (la chiave privata resta sul tuo computer; la pubblica va in
+   `tauri.conf.json`).
+2. Aggiungi la dipendenza `tauri-plugin-updater = "2"` e registrala in
+   `src-tauri/src/lib.rs`, poi in `tauri.conf.json`:
+   ```json
+   "bundle": { "createUpdaterArtifacts": true },
+   "plugins": {
+     "updater": {
+       "pubkey": "<chiave pubblica generata>",
+       "endpoints": [
+         "https://github.com/<utente>/<repo>/releases/latest/download/latest.json"
+       ]
+     }
+   }
+   ```
+3. Nella pipeline, esponi `TAURI_SIGNING_PRIVATE_KEY` (e l'eventuale
+   password) come **secret** del repository: la build firmerà gli artifact
+   di aggiornamento e produrrà il `latest.json` da allegare alla release.
+
+Finché questi passi non sono fatti, gli aggiornamenti si installano a mano
+scaricando il nuovo installer: campagne, backup e impostazioni restano
+nella cartella dati e non vengono toccati.
+
+## Note
+
+- **Aggiornare il frontend**: sostituisci `dist/braciere.html` con una
+  nuova esportazione di Braciere e ricompila (`dist/index.html` è solo
+  il guscio iframe, non va sostituito). Il guscio Rust non va toccato,
+  salvo nuovi comandi nativi richiesti dal frontend.
+- **Icona**: sorgente in `src-tauri/icons/app-icon.png` (1024×1024); il set
+  completo (PNG, `.ico`, `.icns`) è già generato nella stessa cartella.

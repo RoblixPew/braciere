@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Braciere</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #17100b; }
+  iframe { display: block; width: 100vw; height: 100vh; border: 0; }
+</style>
+</head>
+<body>
+<script>
+  // Il frontend gira in un iframe: Tauri inietta `window.isTauri` (non
+  // configurabile) solo nel frame principale, dove collide con la
+  // funzione globale `isTauri()` del frontend abortendone lo script di
+  // sincronizzazione. Nell'iframe la collisione non avviene; il ponte
+  // nativo viene iniettato dal guscio Rust (init script).
+  (function () {
+    var frame = document.createElement("iframe");
+    frame.title = "Braciere";
+    frame.src = "braciere.html" + window.location.search + window.location.hash;
+    document.body.appendChild(frame);
+  })();
+</script>
+</body>
+</html>
