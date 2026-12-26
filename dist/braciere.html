@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
-<title>Braciere 1.3.1 — tavolo D&amp;D</title>
+<title>Braciere 1.3.2 — tavolo D&amp;D</title>
 <script>
 /* Modalità giocatori: decisa subito, prima di costruire l'interfaccia DM.
    #player (anche #/player) o ?player=1 bastano da soli: nessun opener,
@@ -143,7 +143,7 @@ h1,h2,h3,.serif{font-family:Cinzel,Georgia,serif;letter-spacing:.02em}
 #mapViewport{
   position:relative;flex:1;min-height:280px;border-radius:var(--radius);overflow:hidden;
   border:1px solid var(--line2);box-shadow:var(--shadow);background:#2e2a24;touch-action:none;
-  cursor:grab;
+  cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
 }
 #mapViewport.panning{cursor:grabbing}
 #mapCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -151,8 +151,9 @@ h1,h2,h3,.serif{font-family:Cinzel,Georgia,serif;letter-spacing:.02em}
 .token{
   position:absolute;left:0;top:0;pointer-events:auto;border:0;background:transparent;padding:0;
   display:flex;flex-direction:column;align-items:center;gap:2px;touch-action:none;cursor:grab;
-  will-change:transform;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
 }
+.token.selected{will-change:transform}
 .token .disc{
   pointer-events:none;border-radius:50%;display:grid;place-items:center;overflow:hidden;position:relative;
   border:3px solid var(--tc,#888);background:var(--panel);color:var(--ink);
@@ -1130,6 +1131,18 @@ body.initiative-focus #tab-sessione .session-notes-card{display:none!important}
   .view-nav button{font-size:12px}
   .view-nav button svg{display:none}
 }
+/* Rifiniture 1.3.1: in una sezione a tutta finestra il pulsante
+   «Pannello» non ha effetto (il contenuto è già tutto visibile);
+   su mobile il nome resta leggibile sopra lo switch. */
+@media (min-width:1024px){
+  body:not([data-view="mappa"]) #sideToggleBtn,
+  body:not([data-view="mappa"]) #sideCollapseBtn{display:none}
+}
+@media (max-width:1023px){
+  .brand{flex:none}
+  .brand>span:last-child{display:block}
+  .brand .t2{display:none}
+}
 </style>
 </head>
 <body data-view="mappa">
@@ -1175,7 +1188,7 @@ body.initiative-focus #tab-sessione .session-notes-card{display:none!important}
     <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg></span>
     <span>
       <span class="t1">Braciere</span>
-      <span class="t2">Tavolo della sessione · versione 1.3.1</span>
+      <span class="t2">Tavolo della sessione · versione 1.3.2</span>
     </span>
   </div>
   <nav class="view-nav" aria-label="Sezioni">
@@ -1782,7 +1795,7 @@ body.initiative-focus #tab-sessione .session-notes-card{display:none!important}
         </div>
 
         <div class="arch-card">
-          <h3>App desktop e browser · Braciere 1.3.1</h3>
+          <h3>App desktop e browser · Braciere 1.3.2</h3>
           <p class="kbd-hint">
             Braciere gira come <b>app desktop</b> su Mac, Windows e Linux e allo stesso modo nel <b>browser</b>: il file campagna .braciere è lo stesso ovunque. Nell'app desktop Salva e Apri usano i dialoghi del sistema e un backup automatico silenzioso protegge il lavoro; nel browser Salva scarica il file e Apri lo ricarica dal selettore.
           </p>
@@ -1793,7 +1806,7 @@ body.initiative-focus #tab-sessione .session-notes-card{display:none!important}
           <p class="kbd-hint">
             <b>Ctrl/Cmd+S</b> salva la campagna · <b>Ctrl/Cmd+O</b> apri campagna ·
             <b>Spazio</b> ripete l'ultimo tiro (su un pulsante, Spazio lo attiva) · <b>D</b> tira 1d20 ·
-            <b>1–7</b> cambia sezione (Mappa, Schede, Mostri, Dadi, Sessione, Magie, Archivio) ·
+            <b>1–8</b> cambia sezione (Mappa, Schede, Mostri, Dadi, Iniziativa, Sessione, Magie, Archivio) ·
             <b>V</b> muovi · <b>R</b> righello · <b>N</b> nebbia rivela · <b>G</b> sagome ·
             <b>P</b> vista giocatori · <b>,</b> e <b>.</b> ruotano la sagoma selezionata ·
             <b>Esc</b> annulla strumento, misura o anteprima ·
@@ -7461,6 +7474,13 @@ if(typeof module !== "undefined" && module.exports) module.exports = DiceEngine;
 /* ================= Braciere — tavolo D&D ================= */
 var $ = function(s, r){ return (r||document).querySelector(s); };
 var $$ = function(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+/* Vero solo se l'elemento è davvero sullo schermo (non in una scheda
+   nascosta, in un pannello collassato o in una finestra staccata di
+   un altro pannello): i render pesanti si fanno solo per ciò che si
+   vede, il resto si aggiorna al cambio di sezione. */
+var isShown = function(el){
+  return !!(el && el.getClientRects && el.getClientRects().length);
+};
 var clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
 /* Numero da campo: lo zero legittimo resta zero, il default vale solo
    per vuoto/non numerico. */
@@ -7568,28 +7588,57 @@ function defaultState(){
 /* ---------- persistenza sul dispositivo ---------- */
 var STORE_KEY = "braciere-tavolo-v1";
 var storageOK = true;
+/* Solo numeri veri o stringhe numeriche non vuote: null/""/true non
+   devono diventare 0/1 in silenzio (PV, CA, velocità azzerati). */
+function numField(v, d){
+  if(typeof v === "number" && isFinite(v)) return v;
+  if(typeof v === "string" && v.trim() !== "" && isFinite(+v)) return +v;
+  return d;
+}
+/* Taglio senza spezzare una coppia surrogata (emoji a fine nome) */
+function sliceText(v, n){
+  var t = String(v == null ? "" : v);
+  if(t.length <= n) return t;
+  t = t.slice(0, n);
+  var c = t.charCodeAt(t.length - 1);
+  if(c >= 0xD800 && c <= 0xDBFF) t = t.slice(0, -1);
+  return t;
+}
+/* Tetti runtime = tetti sanitize: mai dati che spariscono al reload */
+var CAPS = { characters:24, monsters:80, maps:40, templates:60, dmPins:200,
+             drawing:600, diceCustom:40, initiative:144, attacks:12 };
+function capReached(list, cap, what){
+  if(list.length < cap) return false;
+  if(typeof showGlobalToast === "function")
+    showGlobalToast("Limite raggiunto: al massimo " + cap + " " + what +
+      ". Togline qualcuno prima di aggiungerne altri, così niente va perso al ricarico.", true);
+  return true;
+}
 function sanitizeCharacter(c, i){
   var d = defaultCharacters()[0];
   c = (c && typeof c === "object") ? c : {};
   var out = {
     id: typeof c.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(c.id) ? c.id : uid(),
-    name: (String(c.name || "").trim() || "Senza nome").slice(0,60),
+    name: sliceText(String(c.name || "").trim() || "Senza nome", 60),
     cls: String(c.cls || "").slice(0,60),
     level: clamp(parseInt(c.level,10) || 1, 1, 20),
     color: /^#[0-9a-f]{6}$/i.test(c.color||"") ? c.color : PALETTE[(i||0) % PALETTE.length],
-    portrait: typeof c.portrait === "string" && DATA_IMG_RE.test(c.portrait) ? c.portrait : "",
-    hp: isFinite(c.hp) ? +c.hp : 10,
-    hpMax: Math.max(1, isFinite(c.hpMax) ? +c.hpMax : 10),
-    xp: Math.max(0, isFinite(c.xp) ? +c.xp : 0),
-    ac: isFinite(c.ac) ? +c.ac : 10,
-    speed: isFinite(c.speed) ? +c.speed : 9,
+    portrait: typeof c.portrait === "string" && c.portrait.length <= 1500000 &&
+      DATA_IMG_RE.test(c.portrait) ? c.portrait : "",
+    hp: numField(c.hp, 10),
+    hpMax: clamp(numField(c.hpMax, 10), 1, 9999),
+    xp: clamp(numField(c.xp, 0), 0, 9999999),
+    ac: clamp(numField(c.ac, 10), 0, 40),
+    speed: clamp(numField(c.speed, 9), 0, 60),
     stats:{}, saveProf:{}, skillProf:{},
     attack:{ name:String((c.attack||{}).name || "Attacco").slice(0,50),
-             bonus:isFinite((c.attack||{}).bonus) ? +(c.attack.bonus) : 0,
+             bonus:clamp(numField((c.attack||{}).bonus, 0), -20, 20),
              damage:String((c.attack||{}).damage || "1d6").slice(0,30) },
     notes: String(c.notes || "").slice(0,4000),
     conditions: Array.isArray(c.conditions)
-      ? c.conditions.filter(function(x){ return CONDITIONS.indexOf(x) >= 0; }) : [],
+      ? c.conditions.filter(function(x, i){
+          return CONDITIONS.indexOf(x) >= 0 && c.conditions.indexOf(x) === i;
+        }) : [],
     visible: c.visible !== false,
     token:{ x:isFinite((c.token||{}).x) ? clamp(+c.token.x,-200,8200) : WORLD.w/2,
             y:isFinite((c.token||{}).y) ? clamp(+c.token.y,-200,8200) : WORLD.h/2 }
@@ -7643,13 +7692,15 @@ function sanitizeDrawing(raw){
 }
 function sanitizeMap(raw, fallback){
   if(!raw || typeof raw !== "object") return fallback;
-  var type = raw.type === "image" && typeof raw.image === "string" && DATA_IMG_RE.test(raw.image)
+  var type = raw.type === "image" && typeof raw.image === "string" &&
+    raw.image.length <= 8000000 && DATA_IMG_RE.test(raw.image)
     ? "image" : (raw.type === "blank" ? "blank" : "sketch");
   var m = {
     type: type,
     seed: intOr(raw.seed, 1),
     name: String(raw.name || "Mappa").slice(0,80),
-    image: typeof raw.image === "string" && DATA_IMG_RE.test(raw.image) ? raw.image : "",
+    image: typeof raw.image === "string" && raw.image.length <= 8000000 &&
+      DATA_IMG_RE.test(raw.image) ? raw.image : "",
     w: clamp(+raw.w || WORLD.w, 100, 8000),
     h: clamp(+raw.h || WORLD.h, 100, 8000)
   };
@@ -7660,25 +7711,38 @@ function sanitizeInitiative(raw, characters, creatures){
   var out = { entries: [], activeId: null, round: 1 };
   if(!raw || typeof raw !== "object") return out;
   if(Array.isArray(raw.entries)){
-    out.entries = raw.entries.slice(0,40).filter(function(e){
-      return e && typeof e === "object" &&
-        (!e.charId || characters.some(function(c){ return c.id === e.charId; })) &&
-        (!e.creatureId || (creatures || []).some(function(c){ return c.id === e.creatureId; }));
+    var seenEnt = {};
+    out.entries = raw.entries.slice(0,CAPS.initiative).filter(function(e){
+      if(!e || typeof e !== "object") return false;
+      /* un solo collegamento: con entrambi, lo snapshot filtrava sul
+         personaggio ma mostrava il nome della creatura nascosta */
+      if(e.charId && e.creatureId) e = Object.assign({}, e, { creatureId:null });
+      if(e.charId && !characters.some(function(c){ return c.id === e.charId; })) return false;
+      if(e.creatureId && !(creatures || []).some(function(c){ return c.id === e.creatureId; })) return false;
+      var key = e.charId ? "c:" + e.charId : e.creatureId ? "m:" + e.creatureId : null;
+      if(key){ if(seenEnt[key]) return false; seenEnt[key] = true; }
+      return true;
     }).map(function(e){
+      var hpMax = clamp(numField(e.hpMax, 10), 1, 9999);
       return {
         id: typeof e.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(e.id) ? e.id : uid(),
         charId: e.charId || null,
-        creatureId: e.creatureId || null,
+        creatureId: (e.charId ? null : e.creatureId) || null,
         visible: e.visible !== false,
-        name: String(e.name || "Avversario").slice(0,48),
-        init: isFinite(e.init) ? clamp(+e.init,-20,60) : 10,
-        hp: isFinite(e.hp) ? clamp(+e.hp,0,9999) : 10,
-        hpMax: Math.max(1, isFinite(e.hpMax) ? +e.hpMax : 10),
-        ac: isFinite(e.ac) ? clamp(+e.ac,0,40) : 10
+        name: sliceText(e.name || "Avversario", 48),
+        init: clamp(numField(e.init, 10), -20, 60),
+        hp: clamp(numField(e.hp, 10), 0, hpMax),
+        hpMax: hpMax,
+        ac: clamp(numField(e.ac, 10), 0, 40)
       };
     });
+    var seenId = {};
+    out.entries.forEach(function(e){
+      if(seenId[e.id]) e.id = uid();
+      seenId[e.id] = true;
+    });
   }
-  out.round = clamp(parseInt(raw.round,10) || 1, 1, 999);
+  out.round = clamp(parseInt(raw.round,10) || 1, 1, 9999);
   if(out.entries.some(function(e){ return e.id === raw.activeId; })) out.activeId = raw.activeId;
   return out;
 }
@@ -7748,19 +7812,19 @@ function sanitizeMonster(m, i){
   m = (m && typeof m === "object") ? m : {};
   var out = {
     id: typeof m.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(m.id) ? m.id : uid(),
-    name: (String(m.name || "").trim() || "Mostro").slice(0,60),
+    name: sliceText(String(m.name || "").trim() || "Mostro", 60),
     type: String(m.type || "").slice(0,60),
     cr: String(m.cr == null ? "1" : m.cr).slice(0,12),
-    ac: isFinite(m.ac) ? clamp(+m.ac,0,40) : 12,
-    hpMax: Math.max(1, isFinite(m.hpMax) ? +m.hpMax : 10),
-    speed: isFinite(m.speed) ? clamp(+m.speed,0,60) : 9,
+    ac: clamp(numField(m.ac, 12), 0, 40),
+    hpMax: clamp(numField(m.hpMax, 10), 1, 9999),
+    speed: clamp(numField(m.speed, 9), 0, 60),
     color: /^#[0-9a-f]{6}$/i.test(m.color||"") ? m.color : PALETTE[(i||0) % PALETTE.length],
     stats:{}, saveProf:{},
     profBonus: clamp(parseInt(m.profBonus,10) || 2, 2, 9),
     attacks: Array.isArray(m.attacks) ? m.attacks.slice(0,12).map(function(a){
       a = a || {};
       return { name:String(a.name || "Attacco").slice(0,50),
-               bonus:isFinite(a.bonus) ? +a.bonus : 0,
+               bonus:clamp(numField(a.bonus, 0), -20, 20),
                damage:String(a.damage || "1d6").slice(0,30) };
     }) : [],
     traits: String(m.traits || "").slice(0,3000)
@@ -7776,15 +7840,17 @@ function sanitizeCreature(c, i){
   var out = {
     id: typeof c.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(c.id) ? c.id : uid(),
     monsterId: typeof c.monsterId === "string" ? c.monsterId : null,
-    name: String(c.name || "Creatura").slice(0,60),
-    hp: isFinite(c.hp) ? +c.hp : 10,
-    hpMax: Math.max(1, isFinite(c.hpMax) ? +c.hpMax : 10),
-    ac: isFinite(c.ac) ? clamp(+c.ac,0,40) : 12,
+    name: sliceText(c.name || "Creatura", 60),
+    hp: numField(c.hp, 10),
+    hpMax: clamp(numField(c.hpMax, 10), 1, 9999),
+    ac: clamp(numField(c.ac, 12), 0, 40),
     color: /^#[0-9a-f]{6}$/i.test(c.color||"") ? c.color : PALETTE[(i||0) % PALETTE.length],
     conditions: Array.isArray(c.conditions)
-      ? c.conditions.filter(function(x){ return CONDITIONS.indexOf(x) >= 0; }) : [],
+      ? c.conditions.filter(function(x, i){
+          return CONDITIONS.indexOf(x) >= 0 && c.conditions.indexOf(x) === i;
+        }) : [],
     visible: c.visible !== false,
-    initMod: isFinite(c.initMod) ? clamp(+c.initMod,-10,15) : 0,
+    initMod: clamp(numField(c.initMod, 0), -10, 15),
     token:{ x:isFinite((c.token||{}).x) ? clamp(+c.token.x,-200,8200) : WORLD.w/2,
             y:isFinite((c.token||{}).y) ? clamp(+c.token.y,-200,8200) : WORLD.h/2 }
   };
@@ -7815,10 +7881,10 @@ function sanitizeTemplates(raw){
   }).map(function(t){
     return { id: typeof t.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(t.id) ? t.id : uid(),
              kind:t.kind,
-             x:isFinite(t.x) ? +t.x : WORLD.w/2,
-             y:isFinite(t.y) ? +t.y : WORLD.h/2,
-             size:clamp(isFinite(t.size) ? +t.size : 3, .5, 30),
-             angle:isFinite(t.angle) ? +t.angle : 0 };
+             x:clamp(numField(t.x, WORLD.w/2), -4000, 12000),
+             y:clamp(numField(t.y, WORLD.h/2), -4000, 12000),
+             size:clamp(numField(t.size, 3), .5, 30),
+             angle:((numField(t.angle, 0) % 360) + 360) % 360 };
   });
 }
 function sanitizePins(raw){
@@ -7826,8 +7892,8 @@ function sanitizePins(raw){
   return raw.slice(0,200).filter(function(p){ return p && String(p.text||"").trim(); })
     .map(function(p){
       return { id: typeof p.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(p.id) ? p.id : uid(),
-               x:isFinite(p.x) ? +p.x : WORLD.w/2,
-               y:isFinite(p.y) ? +p.y : WORLD.h/2,
+               x:clamp(numField(p.x, WORLD.w/2), -4000, 12000),
+               y:clamp(numField(p.y, WORLD.h/2), -4000, 12000),
                text:String(p.text).slice(0,120) };
     });
 }
@@ -7853,7 +7919,7 @@ function sanitizeDiceCustom(raw){
     d = (d && typeof d === "object") ? d : {};
     return {
       id: typeof d.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(d.id) ? d.id : uid(),
-      name: String(d.name || "Finitura mia").slice(0, 40),
+      name: sliceText(String(d.name || "").trim() || "Finitura mia", 40),
       base: hex(d.base, "#3b2a8f"), ink: hex(d.ink, "#ffe9a8"),
       edge: hex(d.edge, "#c9a227"),
       opacity: clamp(isFinite(d.opacity) ? +d.opacity : 1, .35, 1),
@@ -7912,12 +7978,34 @@ function sanitizeState(raw){
   };
   if(Array.isArray(raw.maps) && raw.maps.length){
     s.maps = raw.maps.slice(0,40).map(sanitizeMapEntry);
-    var active = s.maps.filter(function(m){ return m.id === raw.currentMapId; })[0] || s.maps[0];
+    var active = s.maps.filter(function(m){ return m.id === raw.currentMapId; })[0];
+    if(!active && raw.map){
+      /* id attivo invalido ma mappa di lavoro presente: nuova voce per
+         lei, senza sovrascrivere la prima della libreria al salvataggio */
+      active = { id:uid(), name:s.map.name, map:s.map, drawing:s.drawing,
+                 fog:s.fog, templates:s.templates, dmPins:s.dmPins };
+      if(s.maps.length >= 40) s.maps = s.maps.slice(0, 39);
+      s.maps.push(active);
+    }
+    if(!active) active = s.maps[0];
     s.currentMapId = active.id;
-    /* la mappa di lavoro è quella della voce attiva, se lo stato salvato
-       non porta già una mappa più recente */
-    if(!raw.map){ s.map = active.map; s.drawing = active.drawing;
-      s.fog = active.fog; s.templates = active.templates; s.dmPins = active.dmPins; }
+    if(!raw.map){
+      /* livelli top-level presenti ma voce attiva vuota: non scartarli */
+      var topHas = (s.drawing.objects.length || s.fog.ops.length ||
+                    s.templates.length || s.dmPins.length);
+      var actHas = ((active.drawing.objects || []).length ||
+                    (active.fog.ops || []).length ||
+                    (active.templates || []).length ||
+                    (active.dmPins || []).length);
+      if(topHas && !actHas){
+        s.map = active.map;
+        active.drawing = s.drawing; active.fog = s.fog;
+        active.templates = s.templates; active.dmPins = s.dmPins;
+      }else{
+        s.map = active.map; s.drawing = active.drawing;
+        s.fog = active.fog; s.templates = active.templates; s.dmPins = active.dmPins;
+      }
+    }
   }else{
     var entry = { id:uid(), name:s.map.name, map:s.map, drawing:s.drawing,
                   fog:s.fog, templates:s.templates, dmPins:s.dmPins };
@@ -7926,7 +8014,7 @@ function sanitizeState(raw){
   }
   /* ID duplicati (file importati o copie vecchie) rigenerati: due
      pedine con lo stesso ID si muoverebbero come una sola */
-  [s.characters, s.creatures, s.monsters, s.maps, s.templates, s.dmPins,
+  [s.characters, s.creatures, s.monsters, s.maps, s.templates, s.dmPins, s.diceCustom,
    s.drawing.objects].forEach(function(list){
     var seen = {};
     (list || []).forEach(function(o){
@@ -7941,7 +8029,7 @@ function sanitizeState(raw){
   s.sessionNotes = String(raw.sessionNotes || "").slice(0,6000);
   if(Array.isArray(raw.history)){
     s.history = raw.history.slice(0,60).filter(function(h){ return h && isFinite(h.total); }).map(function(h){
-      var dice = Array.isArray(h.dice) ? h.dice.slice(0,40).filter(function(d){
+      var dice = Array.isArray(h.dice) ? h.dice.slice(0,200).filter(function(d){
         return d && isFinite(d.sides) && isFinite(d.value);
       }).map(function(d){
         return { sides:+d.sides, value:+d.value, sign:d.sign<0?-1:1,
@@ -7949,7 +8037,7 @@ function sanitizeState(raw){
       }) : [];
       return { id: typeof h.id==="string"?h.id:uid(), time:+h.time||Date.now(),
                label:String(h.label||"").slice(0,120), formula:String(h.formula||"").slice(0,60),
-               detail:String(h.detail||"").slice(0,400), total:+h.total,
+               detail:String(h.detail||"").slice(0,4000), total:+h.total,
                kind: h.kind === "iniziativa" ? "iniziativa" : "",
                nat: isFinite(h.nat)?+h.nat:null, dice:dice };
     });
@@ -7975,7 +8063,11 @@ var state = (function(){
   var s = defaultState(); s.selectedId = s.characters[0].id; return s;
 })();
 var saveTimer = null;
-var lastLocalWrittenJSON = null; /* ultima copia scritta su questo dispositivo */
+/* ultima copia scritta su questo dispositivo: parte dallo stato appena
+   letto, così flush/chiusura senza modifiche non riscrivono nulla
+   (una finestra stantia non sovrascrive lo stato più nuovo) */
+var lastLocalWrittenJSON = null;
+try{ lastLocalWrittenJSON = JSON.stringify(state); }catch(e){}
 function save(){
   /* La finestra giocatori è in sola lettura: non deve mai scrivere lo
      stato né lo snapshot, nemmeno durante la sua inizializzazione. */
@@ -8041,7 +8133,9 @@ function parseFormula(str){
       }
       out.push(term);
     }else{
-      out.push({sign:sign, flat:parseInt(t,10)});
+      var flat = parseInt(t,10);
+      if(!isFinite(flat) || Math.abs(flat) > 999999) return null;
+      out.push({sign:sign, flat:flat});
     }
   }
   return out;
@@ -8181,7 +8275,9 @@ function entryFromValues(plan, values){
           return x + (!keptSet || keptSet[i] ? v : 0);
         },0);
         total += t.sign * sum;
-        if(t.n === 1 && t.sides === 20 && t.sign === 1 && !t.keepMode) nat = rolls[0];
+        if(t.n === 1 && t.sides === 20 && t.sign === 1 && !t.keepMode &&
+           plan.logical.filter(function(d){ return d.sides === 20; }).length === 1)
+          nat = rolls[0];
         parts.push((t.sign<0?"−":"") + t.n + "d" + t.sides +
           (t.keepMode ? t.keepMode + t.keep : "") +
           " [" + rolls.join(", ") + "]" + (keptSet ? " → " + sum : ""));
@@ -8197,7 +8293,7 @@ function entryFromValues(plan, values){
   var entry = {
     id: uid(), time: Date.now(), label: plan.label, formula: plan.formula,
     detail: parts.join(" + ").replace(/\+ −/g,"− "),
-    total: total, nat: nat, dice: visual.slice(0,40)
+    total: total, nat: nat, dice: visual.slice(0,200)
   };
   return { entry:entry, logicalState:logicalState };
 }
@@ -8240,6 +8336,7 @@ function doRoll(formula, label, opts, onDone){
     revealRoll(built.entry, useOverlay);
     if(onDone) onDone(built.entry);
   }
+  if(Dice3D.ensure) Dice3D.ensure();
   if(!Dice3D.available() || !plan.logical.length){
     /* senza WebGL: estrazione classica e faccia leggibile */
     var values = plan.logical.map(function(d){ return rollDie(d.sides); });
@@ -8249,6 +8346,14 @@ function doRoll(formula, label, opts, onDone){
     return null;
   }
   var specs = physicalSpecsFor(plan.logical);
+  if(specs.length > 72){
+    /* troppi dadi fisici: estrazione classica dichiarata, mai un
+       vassoio bloccato per minuti con centinaia di corpi rigidi */
+    showGlobalToast("Formula con " + specs.length + " dadi fisici: oltre 72 uso l'estrazione classica per non bloccare il vassoio.");
+    var valuesBig = plan.logical.map(function(d){ return rollDie(d.sides); });
+    finish(valuesBig, null);
+    return null;
+  }
   var thrown = Dice3D.throwSpecs(specs, {
     throwOpts: opts.throw || null,
     reduced: reducedMotion(),
@@ -8339,6 +8444,7 @@ function revealRoll(entry, useOverlay){
   revealRoll._t = setTimeout(hideToast, 6500);
 }
 function openDiceOverlay(formula){
+  if(Dice3D.ensure) Dice3D.ensure();
   var overlay = $("#diceOverlay");
   $("#diceOverlaySlot").appendChild($("#diceCanvasWrap"));
   $("#diceOverlayN").textContent = "…";
@@ -8376,6 +8482,7 @@ var Dice3D = (function(){
   var emberLight = null, flashLight = null, ambient = null, bursts = [];
   var frameCount = 0, frameEMA = 16, quality = 2, elapsed = 0, lastTime = 0;
   var accumulator = 0, STEP = 1/240;
+  var initTried = false, loopRunning = false, lastStaticKey = null;
   var finishName = (typeof state !== "undefined" && state.diceSet) || "ossidiana";
   var previewSpin = false;
   var soundOn = !(typeof state !== "undefined" && state.diceSound === false);
@@ -8881,6 +8988,17 @@ var Dice3D = (function(){
     if(!ok || anim) return false;
     if(!visual || !visual.length){ idle(); return true; }
     $("#dieFace").hidden = true;
+    /* Stesso ultimo tiro già in posa: niente ricostruzione dei dadi a
+       ogni sincronizzazione tra finestre. */
+    var staticKey = JSON.stringify(visual.slice(0, MAX_VISUAL));
+    if(staticKey === lastStaticKey && items.length){
+      mode = "static";
+      setBadge(visual.some(function(d){ return d.state === "scartato"; })
+        ? "dado chiaro = scartato" : null);
+      poseStatic(); renderOnce(); wakeLoop();
+      return true;
+    }
+    lastStaticKey = staticKey;
     var specs = specsFromVisual(visual).slice(0, MAX_VISUAL);
     lastSpecs = specs;
     buildItems(specs);
@@ -8894,7 +9012,7 @@ var Dice3D = (function(){
     setBadge(visual.some(function(d){ return d.state === "scartato"; })
       ? "dado chiaro = scartato" : null);
     poseStatic();
-    renderOnce();
+    renderOnce(); wakeLoop();
     return true;
   }
   function idle(){
@@ -8966,7 +9084,10 @@ var Dice3D = (function(){
     var now = performance.now();
     if(now - lastVibrate < 110) return;
     lastVibrate = now;
-    if(navigator.vibrate) try{ navigator.vibrate(pattern); }catch(e){}
+    /* senza un gesto dell'utente il browser blocca e logga errore */
+    if(navigator.vibrate &&
+       (!navigator.userActivation || navigator.userActivation.hasBeenActive))
+      try{ navigator.vibrate(pattern); }catch(e){}
   }
   function updateRollingSound(){
     if(!audioCtx || !rollGain) return;
@@ -9146,8 +9267,10 @@ var Dice3D = (function(){
 
   /* ---------- lancio fisico ---------- */
   function throwSpecs(specs, opts, cb){
+    ensure();
     if(!ok || !specs || !specs.length) return false;
     previewSpin = false;
+    lastStaticKey = null;
     $("#dieFace").hidden = true;
     ensureAudio();
     anim = null; /* un nuovo lancio sostituisce quello in corso */
@@ -9208,6 +9331,7 @@ var Dice3D = (function(){
       syncMeshes(null);
     }
     startBatch();
+    wakeLoop();
     return true;
   }
   function handleSettled(){
@@ -9290,25 +9414,38 @@ var Dice3D = (function(){
     if(mode === "static" || mode === "idle") poseStatic();
     else syncMeshes(null);
     renderOnce();
+    wakeLoop();
   }
   function renderOnce(){ if(ok) renderer.render(scene, camera); }
   var stepEvents = [];
-  function loop(now){
+  /* Il loop gira solo quando serve: palco visibile (braci, anteprima)
+     o tiro in corso. Se il palco viene nascosto a metà tiro (overlay
+     chiuso, cambio sezione) la fisica continua comunque fino a dadi
+     fermi: l'iniziativa non resta mai appesa. */
+  function wakeLoop(){
+    if(!ok || loopRunning) return;
+    loopRunning = true;
     requestAnimationFrame(loop);
-    if(!ok || document.hidden) { lastTime = now; return; }
+  }
+  function loop(now){
+    loopRunning = false;
+    if(!ok) return;
+    if(document.hidden){ lastTime = now; return; }
     var dtRaw = Math.min(.05, (now-lastTime)/1000 || .016);
     lastTime = now;
-    var rect = wrap.getBoundingClientRect();
-    if(rect.width < 10 || rect.height < 10) return;
-    elapsed += dtRaw;
-    frameEMA = frameEMA*.94 + (dtRaw*1000)*.06;
-    if(++frameCount % 90 === 0 && frameEMA > 25 && quality > 0){
-      quality--;
-      renderer.setPixelRatio(quality === 1 ? Math.min(window.devicePixelRatio||1, 1.4) : 1);
-      resize();
+    var rect = wrap ? wrap.getBoundingClientRect() : { width:0, height:0 };
+    var visible = rect.width >= 10 && rect.height >= 10;
+    if(visible){
+      elapsed += dtRaw;
+      frameEMA = frameEMA*.94 + (dtRaw*1000)*.06;
+      if(++frameCount % 90 === 0 && frameEMA > 25 && quality > 0){
+        quality--;
+        renderer.setPixelRatio(quality === 1 ? Math.min(window.devicePixelRatio||1, 1.4) : 1);
+        resize();
+      }
+      if(emberLight)
+        emberLight.intensity = 13 + Math.sin(elapsed*7.3)*1.7 + Math.sin(elapsed*13.7)*1.2;
     }
-    if(emberLight)
-      emberLight.intensity = 13 + Math.sin(elapsed*7.3)*1.7 + Math.sin(elapsed*13.7)*1.2;
     if(anim){
       /* timestep fisico fisso, indipendente dal refresh rate */
       accumulator += dtRaw;
@@ -9332,22 +9469,30 @@ var Dice3D = (function(){
         handleSettled();
       }
       if(accumulator > STEP*4) accumulator = 0;
-      syncMeshes(clamp(accumulator/STEP, 0, 1));
+      if(visible) syncMeshes(clamp(accumulator/STEP, 0, 1));
       updateRollingSound();
-    }else{
+    }else if(visible){
       syncMeshes(null);
       if(previewSpin && items.length && typeof THREE !== "undefined"){
-        var ang = elapsed * .55;
+        var ang = dtRaw * .55;
         items.forEach(function(it){
           if(it.mesh.visible)
-            it.mesh.rotateOnWorldAxis(new THREE.Vector3(0,1,0), ang % (Math.PI*2));
+            it.mesh.rotateOnWorldAxis(new THREE.Vector3(0,1,0), ang);
         });
       }
     }
-    updateParticles(dtRaw);
-    renderOnce();
+    if(visible){
+      updateParticles(dtRaw);
+      renderOnce();
+    }
+    if(anim || visible) wakeLoop();
   }
-  function init(){
+  /* WebGL creato solo al primo uso vero (sezione Dadi o un tiro):
+     una finestra staccata Schede/Mostri non consuma un contesto GPU
+     né gira a vuoto. */
+  function ensure(){
+    if(initTried) return ok;
+    initTried = true;
     wrap = $("#diceCanvasWrap");
     try{
       if(typeof THREE === "undefined" || typeof DiceEngine === "undefined" ||
@@ -9415,13 +9560,17 @@ var Dice3D = (function(){
       $("#dieFace").hidden = true;
       if(window.ResizeObserver) new ResizeObserver(resize).observe(wrap);
       window.addEventListener("resize", resize);
+      document.addEventListener("visibilitychange", function(){
+        if(!document.hidden) wakeLoop();
+      });
       resize();
-      requestAnimationFrame(loop);
+      wakeLoop();
     }catch(e){
       ok = false;
       var face = $("#dieFace");
       if(face) face.hidden = false;
     }
+    return ok;
   }
   function setFinish(name){
     if(!FINISHES[name]) return;
@@ -9452,18 +9601,25 @@ var Dice3D = (function(){
       })
     };
   }
-  /* In modalità giocatori niente WebGL né dadi: solo mappa e iniziativa. */
-  if(!window.__BRACIERE_PLAYER_MODE__) init();
+  /* Niente WebGL all'avvio: ensure() lo crea al primo uso (mai in
+     modalità giocatori, dove i dadi non servono). */
   var api = { throwSpecs: throwSpecs, markResults: markResults,
     resize: resize, showStatic: showStatic, idle: idle,
+    ensure: function(){
+      return window.__BRACIERE_PLAYER_MODE__ ? false : ensure();
+    },
     setFinish: setFinish, setCustomFinish: setCustomFinish, setSound: setSound, debugState: debugState,
-    setPreviewSpin: function(on){ previewSpin = !!on && !reducedMotion(); },
+    setPreviewSpin: function(on){
+      previewSpin = !!on && !reducedMotion();
+      if(previewSpin) wakeLoop();
+    },
     available: function(){ return ok; },
     rolling: function(){ return !!anim; } };
   if(typeof window !== "undefined") window.__braciereDice = api;
   return api;
 })();
 function renderHistory(){
+  if(!isShown($("#tab-dadi"))) return;
   var ul = $("#historyList");
   if(!state.history.length){
     ul.innerHTML = '<li class="history-empty" style="border:0">Nessun tiro ancora. Il primo 20 naturale ti aspetta.</li>';
@@ -9482,7 +9638,14 @@ function renderHistory(){
         : "") + "</li>";
   }).join("");
 }
+var diceBuildKey = "";
+function diceBuildStale(){
+  return diceBuildKey !== state.diceSet + "|" +
+    JSON.stringify(state.diceCustom || []);
+}
+function buildDiceIfStale(){ if(diceBuildStale()) buildDice(); }
 function buildDice(){
+  diceBuildKey = state.diceSet + "|" + JSON.stringify(state.diceCustom || []);
   var dice = [4,6,8,10,12,20,100];
   $("#diceGrid").innerHTML = dice.map(function(d){
     return '<button type="button" class="die-btn" data-die="' + d + '">d' + d +
@@ -9731,23 +9894,71 @@ function drawRoomKind(ctx, r, ink){
 
 /* ================= MAPPA: vista, pan, zoom, pedine ================= */
 var view = { scale:.5, ox:0, oy:0, fitted:false, userMoved:false };
-var mapImg = null;
+var mapImg = null, mapImgSrc = "", mapImgFailedSrc = "";
+var mapImgLoadingSrc = "", mapImgWaiters = [];
 function worldSize(){ return { w: state.map.w || WORLD.w, h: state.map.h || WORLD.h }; }
-function loadMapImage(done){
-  if(state.map.type === "image" && state.map.image){
-    var img = new Image();
-    img.onload = function(){ mapImg = img; if(done) done(); drawMap(); };
-    img.onerror = function(){ mapImg = null; if(done) done(); drawMap(); };
-    img.src = state.map.image;
-  }else{
-    mapImg = null; if(done) done();
+/* Immagine mappa caricata una volta sola: le sincronizzazioni tra
+   finestre non la ri-decodificano, e se la mappa non è visibile
+   (finestra Schede, sezione a tutta finestra) il caricamento aspetta
+   il ritorno alla Mappa. */
+function loadMapImage(done, force){
+  if(state.map.type !== "image" || !state.map.image){
+    mapImg = null; mapImgSrc = ""; mapImgFailedSrc = "";
+    if(done) done();
+    return;
   }
+  var src = state.map.image;
+  if(mapImg && mapImgSrc === src){ if(done) done(); return; }
+  if(mapImgFailedSrc === src){ if(done) done(); return; }
+  if(!force && !isShown($("#mapPanel"))){ if(done) done(); return; }
+  if(mapImgLoadingSrc === src){
+    if(done) mapImgWaiters.push(done);
+    return;
+  }
+  mapImgLoadingSrc = src;
+  mapImgWaiters = done ? [done] : [];
+  var img = new Image();
+  img.onload = function(){
+    if(mapImgLoadingSrc !== src) return;
+    mapImgLoadingSrc = "";
+    mapImg = img; mapImgSrc = src; mapImgFailedSrc = "";
+    var waiters = mapImgWaiters; mapImgWaiters = [];
+    waiters.forEach(function(fn){ fn(); });
+    drawMap();
+  };
+  img.onerror = function(){
+    if(mapImgLoadingSrc !== src) return;
+    mapImgLoadingSrc = "";
+    mapImg = null; mapImgSrc = ""; mapImgFailedSrc = src;
+    var waiters = mapImgWaiters; mapImgWaiters = [];
+    waiters.forEach(function(fn){ fn(); });
+    drawMap();
+  };
+  img.src = src;
+}
+/* Fondale schizzo/foglio in cache: pan e zoom ridisegnano solo
+   l'immagine pronta, non centinaia di tratti e ombre a ogni frame. */
+var mapBaseCache = { key:"", canvas:null };
+function drawCachedMapBase(ctx, type, seed, ws){
+  var key = type + "|" + (seed || 0) + "|" + ws.w + "x" + ws.h;
+  if(mapBaseCache.key !== key || !mapBaseCache.canvas){
+    var scale = 1.5;
+    var c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(ws.w * scale));
+    c.height = Math.max(1, Math.round(ws.h * scale));
+    var bctx = c.getContext("2d");
+    bctx.scale(scale, scale);
+    if(type === "blank") drawBlank(bctx, ws);
+    else drawSketch(bctx, seed);
+    mapBaseCache = { key:key, canvas:c };
+  }
+  ctx.drawImage(mapBaseCache.canvas, 0, 0, ws.w, ws.h);
 }
 function fitView(){
   var vp = $("#mapViewport"), ws = worldSize();
   var cw = vp.clientWidth, ch = vp.clientHeight;
   if(!cw || !ch) return;
-  view.scale = Math.min(cw/ws.w, ch/ws.h) * .985;
+  view.scale = clamp(Math.min(cw/ws.w, ch/ws.h) * .985, .06, 4);
   view.ox = (cw - ws.w*view.scale)/2;
   view.oy = (ch - ws.h*view.scale)/2;
   view.fitted = true;
@@ -9768,7 +9979,7 @@ function zoomAt(cx, cy, factor){
   view.oy = cy - (cy - view.oy) * k;
   view.scale = ns;
   view.userMoved = true;
-  clampView(); positionTokens(); scheduleDrawMap();
+  clampView(); scheduleDrawMap();
 }
 function panViewBy(dx, dy){
   view.ox += dx; view.oy += dy;
@@ -9777,13 +9988,14 @@ function panViewBy(dx, dy){
 }
 var drawMapQueued = false;
 function scheduleDrawMap(){
-  /* Pan/pinch/zoom a rotella: un solo ridisegno canvas per frame,
-     le pedine si riposizionano subito (ancorate alla mappa). */
+  /* Pan/pinch/zoom a rotella: un solo ridisegno per frame; pedine e
+     canvas si muovono insieme in drawMap, ancorati alla mappa. */
   if(drawMapQueued) return;
   drawMapQueued = true;
   requestAnimationFrame(function(){ drawMapQueued = false; drawMap(); });
 }
 function drawMap(){
+  if(!isShown($("#mapPanel"))) return;
   var vp = $("#mapViewport"), canvas = $("#mapCanvas");
   var cw = vp.clientWidth, ch = vp.clientHeight;
   if(!cw || !ch) return;
@@ -9808,10 +10020,11 @@ function drawMap(){
   ctx.restore();
   if(state.map.type === "image" && mapImg){
     ctx.drawImage(mapImg, 0, 0, ws.w, ws.h);
-  }else if(state.map.type === "blank"){
-    drawBlank(ctx, ws);
+  }else if(state.map.type === "image"){
+    /* immagine in caricamento: fondale neutro, mai uno schizzo falso */
+    ctx.fillStyle = "#c9ae7d"; ctx.fillRect(0, 0, ws.w, ws.h);
   }else{
-    drawSketch(ctx, state.map.seed);
+    drawCachedMapBase(ctx, state.map.type, state.map.seed, ws);
   }
   drawDrawing(ctx, "floor", true);
   if(state.grid.on){
@@ -9831,7 +10044,7 @@ function tokenSize(){ return clamp(52*view.scale, 26, 66); }
 var tokenElsCache = null, tokenElsCacheSize = -1, tokenElsCacheSmall = null;
 function positionTokens(){
   var layer = $("#tokenLayer");
-  if(!layer) return;
+  if(!layer || !isShown(layer)) return;
   var size = tokenSize();
   var ws = worldSize();
   /* Cache degli elementi pedina: durante drag/pan si aggiorna solo il
@@ -9842,10 +10055,12 @@ function positionTokens(){
   var small = view.scale < .34;
   var smallChanged = small !== tokenElsCacheSmall;
   tokenElsCacheSize = size; tokenElsCacheSmall = small;
+  var byId = {};
+  state.characters.forEach(function(c){ byId["char:" + c.id] = c; });
+  state.creatures.forEach(function(c){ byId["creature:" + c.id] = c; });
   tokenElsCache.forEach(function(el){
     var kind = el.getAttribute("data-kind") || "char";
-    var list = kind === "creature" ? state.creatures : state.characters;
-    var c = list.filter(function(x){ return x.id === el.getAttribute("data-id"); })[0];
+    var c = byId[kind + ":" + el.getAttribute("data-id")];
     if(!c) return;
     if(!c.token || !isFinite(c.token.x) || !isFinite(c.token.y))
       c.token = { x:ws.w/2, y:ws.h/2 };
@@ -9856,22 +10071,23 @@ function positionTokens(){
     var sy = c.token.y*view.scale + view.oy;
     el.style.transform = "translate(" + (sx-size/2) + "px," + (sy-size/2) + "px)";
     if(!sizeChanged && !smallChanged) return;
-    var disc = $(".disc", el);
-    if(disc && sizeChanged){
-      disc.style.width = size + "px"; disc.style.height = size + "px";
-      disc.style.fontSize = Math.round(size*.42) + "px";
+    if(!el._disc){
+      el._disc = $(".disc", el);
+      el._tname = $(".tname", el);
+      el._hpbar = $(".hpbar", el);
+      el._badges = $$(".tcond, .tconds, .tbadge", el);
+    }
+    if(el._disc && sizeChanged){
+      el._disc.style.width = size + "px"; el._disc.style.height = size + "px";
+      el._disc.style.fontSize = Math.round(size*.42) + "px";
     }
     if(smallChanged){
-      var tname = $(".tname", el);
-      if(tname) tname.style.display = small ? "none" : "";
-      $$(".tcond, .tconds, .tbadge", el).forEach(function(b){
+      if(el._tname) el._tname.style.display = small ? "none" : "";
+      el._badges.forEach(function(b){
         b.style.display = small ? "none" : "";
       });
     }
-    if(sizeChanged){
-      var hpbar = $(".hpbar", el);
-      if(hpbar) hpbar.style.width = size + "px";
-    }
+    if(sizeChanged && el._hpbar) el._hpbar.style.width = size + "px";
   });
 }
 function tokenHTML(kind, c){
@@ -9905,6 +10121,7 @@ function tokenHTML(kind, c){
     "</button>";
 }
 function renderTokens(){
+  if(!isShown($("#mapPanel"))) return;
   tokenElsCache = null; tokenElsCacheSize = -1; tokenElsCacheSmall = null;
   var layer = $("#tokenLayer");
   layer.innerHTML =
@@ -10189,21 +10406,40 @@ function bindMapPointer(){
      preservando la posizione finale della pedina. */
   function setDragGuard(){
     window.__braciereMapDragActive = !!drag;
+    window.__braciereMapDragKind = drag ? drag.kind : null;
     window.__braciereTokenDrag = (drag && drag.kind === "token")
       ? { kind:drag.tKind, id:drag.id, x:drag.c.token.x, y:drag.c.token.y }
       : null;
   }
   function clearDragGuard(preserve){
     window.__braciereMapDragActive = false;
+    window.__braciereMapDragKind = null;
     window.__braciereTokenDrag = null;
     if(typeof window.__braciereFlushPendingRemote === "function")
       window.__braciereFlushPendingRemote(preserve || null);
   }
+  /* Durante il drag viaggia solo la posizione della pedina (messaggio
+     leggero, max ~20/s): lo stato completo parte a pedina rilasciata.
+     Così tenere cliccato a lungo non fa rimbalzare eco di sync che
+     riportavano la pedina indietro. */
+  function notifyTokenMoved(final){
+    if(drag && drag.kind === "token" &&
+       typeof window.__braciereTokenMoved === "function")
+      window.__braciereTokenMoved(drag.tKind, drag.id,
+        drag.c.token.x, drag.c.token.y, !!final);
+  }
   vp.addEventListener("pointerdown", function(e){
     if(e.pointerType === "mouse" && e.button !== 0 && e.button !== 1) return;
+    /* terzo dito: ignorato, non deve sovrascrivere il pinch in corso */
+    if(pointers.size >= 2 && !pointers.has(e.pointerId)) return;
     try{ vp.setPointerCapture(e.pointerId); }catch(err){}
     pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
     if(pointers.size === 2){
+      /* Secondo dito a metà gesto: la pedina resta dov'è arrivata e
+         viene salvata, non torna indietro quando parte il pinch. */
+      if(drag && drag.kind === "token"){ notifyTokenMoved(true); save(); }
+      if(drag && drag.kind === "tool" &&
+         typeof mapToolPointerUp === "function") mapToolPointerUp(e);
       if(typeof editorCancelDrag === "function") editorCancelDrag();
       var pts = Array.from(pointers.values());
       drag = { kind:"pinch",
@@ -10239,6 +10475,7 @@ function bindMapPointer(){
                  startX:e.clientX, startY:e.clientY,
                  tx:c.token.x, ty:c.token.y, moved:false };
         setDragGuard();
+        notifyTokenMoved(false);
         return;
       }
     }
@@ -10275,7 +10512,7 @@ function bindMapPointer(){
       view.ox = (mid.x - rect.left) - (mx - drag.ox0) * k;
       view.oy = (mid.y - rect.top) - (my - drag.oy0) * k;
       view.userMoved = true;
-      clampView(); positionTokens(); scheduleDrawMap();
+      clampView(); scheduleDrawMap();
     }else if(drag.kind === "token"){
       var ws = worldSize();
       /* Ri-risolvi la pedina nello stato corrente: se `state` è stato
@@ -10289,11 +10526,12 @@ function bindMapPointer(){
       if(Math.abs(e.clientX-drag.startX) + Math.abs(e.clientY-drag.startY) > 4) drag.moved = true;
       setDragGuard();
       positionTokens();
+      notifyTokenMoved(false);
     }else if(drag.kind === "pan"){
       view.ox = drag.ox + (e.clientX - drag.startX);
       view.oy = drag.oy + (e.clientY - drag.startY);
       view.userMoved = true;
-      clampView(); positionTokens(); scheduleDrawMap();
+      clampView(); scheduleDrawMap();
     }
   });
   function endPointer(e){
@@ -10313,7 +10551,7 @@ function bindMapPointer(){
          viene salvata, mai ripristinata a quella iniziale. */
       preserveToken = { kind:drag.tKind, id:drag.id,
                         x:drag.c.token.x, y:drag.c.token.y };
-      save();
+      notifyTokenMoved(true);
     }
     if(drag && drag.kind === "pan" && e.type === "pointerup" &&
        typeof pendingDoorTap !== "undefined" && pendingDoorTap &&
@@ -10324,7 +10562,11 @@ function bindMapPointer(){
     if(typeof pendingDoorTap !== "undefined") pendingDoorTap = null;
     if(pointers.size === 0){
       drag = null; vp.classList.remove("panning");
+      /* Prima si applica l'eventuale stato accodato preservando la
+         pedina, poi si salva: il salvataggio cattura lo stato unito
+         e la pedina non torna indietro. */
       clearDragGuard(preserveToken);
+      if(preserveToken) save();
     }else if(drag && drag.kind === "pinch"){
       var p = Array.from(pointers.values())[0];
       drag = { kind:"pan", startX:p.x, startY:p.y, ox:view.ox, oy:view.oy };
@@ -10333,6 +10575,28 @@ function bindMapPointer(){
   }
   vp.addEventListener("pointerup", endPointer);
   vp.addEventListener("pointercancel", endPointer);
+  /* Niente drag nativo HTML5 / callout da pressione lunga sulle pedine */
+  vp.addEventListener("dragstart", function(e){ e.preventDefault(); });
+  window.addEventListener("blur", function(){
+    if(!drag) return;
+    /* qualsiasi gesto (pedina, pan, nebbia, editor, pinch): la guardia
+       sync si sblocca sempre, o gli aggiornamenti restano accodati
+       per sempre */
+    var preserve = null;
+    if(drag.kind === "token"){
+      preserve = { kind:drag.tKind, id:drag.id,
+                   x:drag.c.token.x, y:drag.c.token.y };
+      notifyTokenMoved(true);
+    }else if(drag.kind === "editor" &&
+             typeof editorCancelDrag === "function"){
+      editorCancelDrag();
+    }
+    if(typeof pendingDoorTap !== "undefined") pendingDoorTap = null;
+    pointers.clear();
+    drag = null; vp.classList.remove("panning");
+    clearDragGuard(preserve);
+    if(preserve) save();
+  });
   vp.addEventListener("wheel", function(e){
     if(e.ctrlKey || e.metaKey){
       /* zoom mappa: Ctrl+rotella (pinch trackpad incluso) */
@@ -10343,7 +10607,7 @@ function bindMapPointer(){
     }
     /* rotella normale: scorre il pannello laterale, mai intrappolati */
     var scroller = document.querySelector(".tab-scroll");
-    if(scroller && scroller.offsetParent !== null){
+    if(scroller && isShown(scroller)){
       e.preventDefault();
       scroller.scrollTop += e.deltaY;
       scroller.scrollLeft += e.deltaX;
@@ -10423,6 +10687,7 @@ function bindMapPointer(){
 "use strict";
 /* ================= SCHEDE ================= */
 function renderCharChips(){
+  if(!isShown($("#tab-schede"))) return;
   $("#charChips").innerHTML = state.characters.map(function(c){
     var inner = (c.portrait && DATA_IMG_RE.test(c.portrait)) ? '<img src="' + esc(c.portrait) + '" alt="">'
       : esc((c.name||"?").trim().charAt(0).toUpperCase());
@@ -10470,6 +10735,8 @@ function renderPortrait(c){
   $("#portraitClear").hidden = !c.portrait;
 }
 function renderSheet(){
+  if(!isShown($("#tab-schede"))) return;
+  if(!$("#statsGrid").children.length) buildSheetRows();
   var c = selected();
   document.documentElement.style.setProperty("--tc", c.color);
   $("#sheet").style.setProperty("--tc", c.color);
@@ -10499,6 +10766,7 @@ function renderSheet(){
   renderConditions();
 }
 function updateDerived(){
+  if(!isShown($("#tab-schede"))) return;
   var c = selected();
   var pct = c.hpMax ? clamp(c.hp/c.hpMax*100,0,100) : 0;
   $("#hpNow").textContent = c.hp;
@@ -10559,21 +10827,29 @@ function refreshAll(){
     (state.drawing.objects.length && state.map.type !== "blank" ? " · con disegno" : "") +
     (state.unit === "ft" ? " · 1 quadretto = 5 ft" : " · 1 quadretto = 1,5 m") +
     (state.fog && state.fog.mode === "fog" ? " · nebbia attiva" : "");
-  if(typeof updateEditUI === "function") updateEditUI();
+  if(isShown($("#mapPanel")) && typeof updateEditUI === "function")
+    updateEditUI();
   $("#gridToggle").setAttribute("aria-pressed", state.grid.on ? "true" : "false");
   $("#gridSize").value = state.grid.size;
   $("#gridSizeVal").textContent = state.grid.size;
   setAdv(state.adv);
   syncDicePrefs();
   var notesEl = $("#sessionNotes");
-  if(notesEl && document.activeElement !== notesEl) notesEl.value = state.sessionNotes || "";
+  if(notesEl && isShown($("#tab-sessione")) &&
+     document.activeElement !== notesEl)
+    notesEl.value = state.sessionNotes || "";
+  /* Ogni render si auto-limita alla sezione visibile: una finestra
+     staccata Schede non ridisegna mappa, mostri, libreria e dadi a
+     ogni sincronizzazione. Al cambio sezione si aggiorna quella. */
   renderSheet(); renderTokens(); renderHistory(); renderInitiative(); drawMap();
   if(typeof renderMonsterEditor === "function") renderMonsterEditor();
   if(typeof renderEncounter === "function") renderEncounter();
   if(typeof renderLibrary === "function") renderLibrary();
   if(typeof updateCampaignUI === "function") updateCampaignUI();
-  if(typeof updateTemplateRow === "function") updateTemplateRow();
-  if(Dice3D.available()){
+  if(isShown($("#mapPanel")) && typeof updateTemplateRow === "function")
+    updateTemplateRow();
+  if(Dice3D.available() &&
+     (isShown($("#tab-dadi")) || isShown($("#diceOverlay")))){
     if(state.history.length && state.history[0].dice && state.history[0].dice.length)
       Dice3D.showStatic(state.history[0].dice);
     else Dice3D.idle();
@@ -10652,7 +10928,7 @@ function exportMapPNG(){
   confirmDialog("Scaricare il PNG DM con segreti?",
     "Questa immagine è la mappa del DM: include pedine nascoste, spilli segreti, etichette segrete e la nebbia vista dal DM. Non condividerla con i giocatori: per loro usa la Vista giocatori.",
     "Scarica PNG DM").then(function(ok){
-      if(ok) doExportMapPNG();
+      if(ok) loadMapImage(doExportMapPNG, true);
     });
 }
 function doExportMapPNG(){
@@ -10703,6 +10979,54 @@ function doExportMapPNG(){
 var tabScrollPos = {};
 var currentTabName = "schede";
 var viewSwitching = false;
+/* Aggiorna solo la sezione appena diventata visibile (i render delle
+   sezioni nascoste sono saltati per ottimizzazione). */
+function refreshVisibleSection(tab){
+  tab = tab || currentTabName;
+  if(tab === "schede"){
+    renderSheet();
+  }else if(tab === "mostri"){
+    if(typeof renderMonsterEditor === "function") renderMonsterEditor();
+    if(typeof renderEncounter === "function") renderEncounter();
+  }else if(tab === "dadi"){
+    buildDiceIfStale();
+    renderHistory();
+    if(window.__braciereRenderDiceCustom)
+      window.__braciereRenderDiceCustom();
+    if(Dice3D.ensure) Dice3D.ensure();
+    if(Dice3D.available() && !Dice3D.rolling()){
+      if(state.history.length && state.history[0].dice &&
+         state.history[0].dice.length)
+        Dice3D.showStatic(state.history[0].dice);
+      else Dice3D.idle();
+    }
+    requestAnimationFrame(function(){ Dice3D.resize(); });
+  }else if(tab === "sessione"){
+    renderInitiative();
+    var notesEl = $("#sessionNotes");
+    if(notesEl && document.activeElement !== notesEl)
+      notesEl.value = state.sessionNotes || "";
+  }else if(tab === "incantesimi"){
+    if(window.__braciereRenderSpells) window.__braciereRenderSpells();
+  }else if(tab === "archivio"){
+    if(typeof renderLibrary === "function") renderLibrary();
+    if(typeof refreshRecents === "function") refreshRecents();
+    if(typeof updateCampaignUI === "function") updateCampaignUI();
+  }
+}
+function updateDetachTitle(){
+  var detachBtn = $("#detachSideBtn");
+  if(!detachBtn) return;
+  var dv = document.body.getAttribute("data-view");
+  var noDetach = currentTabName === "archivio" && dv !== "iniziativa";
+  detachBtn.disabled = noDetach;
+  detachBtn.title = noDetach
+    ? "L'Archivio non si stacca: resta nella finestra principale"
+    : dv === "iniziativa"
+      ? "Stacca l'iniziativa in una finestra separata"
+      : "Stacca questo pannello in una finestra separata";
+  detachBtn.setAttribute("aria-label", detachBtn.title);
+}
 function setTab(tab){
   /* Finestra staccata: il contenuto è fisso sul suo pannello; click su
      overlay/toast dadi o scorciatoie interne non devono sostituirlo. */
@@ -10714,29 +11038,22 @@ function setTab(tab){
   var scroller = document.querySelector(".tab-scroll");
   if(scroller && currentTabName !== tab)
     tabScrollPos[currentTabName] = scroller.scrollTop;
+  var sameTab = currentTabName === tab;
   currentTabName = tab;
   $$("[data-tab-btn]").forEach(function(b){
     var on = b.getAttribute("data-tab-btn") === tab;
     b.setAttribute("aria-pressed", on ? "true" : "false");
     b.setAttribute("aria-selected", on ? "true" : "false");
   });
-  var detachBtn = $("#detachSideBtn");
-  if(detachBtn){
-    var noDetach = tab === "archivio";
-    detachBtn.disabled = noDetach;
-    detachBtn.title = noDetach
-      ? "L'Archivio non si stacca: resta nella finestra principale"
-      : "Stacca questo pannello in una finestra separata";
-    detachBtn.setAttribute("aria-label", detachBtn.title);
-  }
   ["schede","mostri","dadi","sessione","incantesimi","archivio"].forEach(function(t){
     $("#tab-" + t).hidden = t !== tab;
   });
-  if(scroller) scroller.scrollTop = tabScrollPos[tab] || 0;
-  if(tab === "dadi"){
-    closeDiceOverlay(true);
-    requestAnimationFrame(function(){ Dice3D.resize(); });
-  }
+  /* stessa scheda (ritorno dalla Mappa): lo scroll è già dov'era,
+     non azzerarlo con una posizione vecchia o assente */
+  if(scroller && !sameTab) scroller.scrollTop = tabScrollPos[tab] || 0;
+  if(tab === "dadi") closeDiceOverlay(true);
+  refreshVisibleSection(tab);
+  updateDetachTitle();
   /* Coerenza con la barra dall'alto: fuori dalla vista Mappa, cambiare
      scheda laterale cambia anche la sezione attiva in alto. */
   if(!viewSwitching && !window.__BRACIERE_PANEL_MODE__){
@@ -10751,6 +11068,11 @@ function setTab(tab){
 }
 function setView(name){
   if(window.__BRACIERE_PANEL_MODE__) return; /* finestra staccata: fissa */
+  /* salva lo scroll della sezione che si lascia (anche verso Mappa) */
+  var sc0 = document.querySelector(".tab-scroll");
+  var prevView = document.body.getAttribute("data-view");
+  if(sc0 && prevView && prevView !== "mappa" && prevView !== name)
+    tabScrollPos[prevView === "iniziativa" ? "sessione" : prevView] = sc0.scrollTop;
   viewSwitching = true;
   try{
     document.body.setAttribute("data-view", name);
@@ -10761,18 +11083,28 @@ function setView(name){
     if(name === "mappa"){
       /* Pan/zoom preservati: ridisegna senza riadattare, salvo primo avvio */
       requestAnimationFrame(function(){
+        renderTokens();
+        if(typeof updateEditUI === "function") updateEditUI();
+        loadMapImage(function(){
+          if(!view.fitted) fitView();
+          else { clampView(); positionTokens(); drawMap(); }
+        });
         if(!view.fitted) fitView();
         else { clampView(); positionTokens(); drawMap(); }
       });
     }else{
-      if(typeof window.__braciereShowSide === "function")
-        window.__braciereShowSide();
+      /* Il collasso del pannello laterale resta com'era: la sezione a
+         tutta finestra si mostra comunque, tornando alla Mappa il
+         pannello è come l'avevi lasciato. */
       setTab(name === "iniziativa" ? "sessione" : name);
+      var scroller = document.querySelector(".tab-scroll");
       if(name === "iniziativa"){
-        var scroller = document.querySelector(".tab-scroll");
         if(scroller) scroller.scrollTop = 0;
+      }else if(name === "sessione" && prevView === "iniziativa" && scroller){
+        scroller.scrollTop = tabScrollPos["sessione"] || 0;
       }
     }
+    updateDetachTitle();
   }finally{ viewSwitching = false; }
 }
 
@@ -11009,6 +11341,7 @@ function hitObject(p){
   return null;
 }
 function addDrawObject(obj){
+  if(capReached(state.drawing.objects, CAPS.drawing, "oggetti disegnati")) return null;
   pushUndo();
   state.drawing.objects.push(obj);
   editor.selectedId = obj.id;
@@ -11317,6 +11650,7 @@ function bindEditorEvents(){
 
 /* ================= SESSIONE: condizioni e iniziativa ================= */
 function renderConditions(){
+  if(!isShown($("#tab-schede"))) return;
   var c = selected(), box = $("#condChips");
   if(!box) return;
   box.innerHTML = CONDITIONS.map(function(cond){
@@ -11333,10 +11667,41 @@ function sortedInitiative(){
       String(a.name || "").localeCompare(String(b.name || ""), "it");
   });
 }
+/* Rimozione dall'iniziativa: se esce chi ha il turno, passa al
+   successore nell'ordine (con giro di round se era l'ultimo),
+   mai di nuovo al primo che ha già giocato. */
+function removeInitiativeEntries(pred){
+  var order = sortedInitiative();
+  var activeIdx = order.map(function(e){ return e.id; })
+    .indexOf(state.initiative.activeId);
+  var removedActive = activeIdx >= 0 && pred(order[activeIdx]);
+  var successor = null, wrapped = false;
+  if(removedActive){
+    for(var i = activeIdx + 1; i < order.length; i++)
+      if(!pred(order[i])){ successor = order[i]; break; }
+    if(!successor)
+      for(var j = 0; j < activeIdx; j++)
+        if(!pred(order[j])){ successor = order[j]; wrapped = true; break; }
+  }
+  state.initiative.entries = state.initiative.entries.filter(function(e){
+    return !pred(e);
+  });
+  if(removedActive){
+    state.initiative.activeId = successor ? successor.id : null;
+    if(successor && wrapped)
+      state.initiative.round = Math.min(9999, (state.initiative.round || 1) + 1);
+  }else if(!state.initiative.entries.some(function(e){
+             return e.id === state.initiative.activeId; })){
+    var rest = sortedInitiative();
+    state.initiative.activeId = rest.length ? rest[0].id : null;
+  }
+}
 function upsertInitiative(c, total){
   var e = state.initiative.entries.filter(function(x){ return x.charId === c.id; })[0];
   if(e){ e.init = total; e.name = c.name; }
-  else{
+  else if(capReached(state.initiative.entries, CAPS.initiative, "ingressi in iniziativa")){
+    return null;
+  }else{
     e = { id:uid(), charId:c.id, name:c.name, init:total,
           hp:c.hp, hpMax:c.hpMax, ac:c.ac };
     state.initiative.entries.push(e);
@@ -11345,6 +11710,7 @@ function upsertInitiative(c, total){
   return e;
 }
 function renderInitiative(){
+  if(!isShown($("#tab-sessione"))) return;
   var list = $("#initList");
   if(!list) return;
   $("#roundBadge").textContent = "Round " + state.initiative.round;
@@ -11476,7 +11842,7 @@ function nextTurn(){
   }
   var idx = order.map(function(e){ return e.id; }).indexOf(state.initiative.activeId);
   idx++;
-  if(idx >= order.length){ idx = 0; state.initiative.round++; }
+  if(idx >= order.length){ idx = 0; state.initiative.round = Math.min(9999, (state.initiative.round || 1) + 1); }
   var e = order[idx];
   state.initiative.activeId = e.id;
   save(); renderInitiative();
@@ -11855,6 +12221,7 @@ function bindEvents(){
     if(btn) selectCharacter(btn.getAttribute("data-char"), false);
   });
   $("#addCharBtn").addEventListener("click", function(){
+    if(capReached(state.characters, CAPS.characters, "personaggi")) return;
     var c = sanitizeCharacter({
       name:"Nuovo eroe", cls:"", level:1, hp:10, hpMax:10, xp:0, ac:12, speed:9,
       color: PALETTE[state.characters.length % PALETTE.length],
@@ -11866,6 +12233,7 @@ function bindEvents(){
     selectCharacter(c.id, false); save();
   });
   $("#dupCharBtn").addEventListener("click", function(){
+    if(capReached(state.characters, CAPS.characters, "personaggi")) return;
     var copy = JSON.parse(JSON.stringify(selected()));
     copy.id = uid(); copy.name = (copy.name + " (copia)").slice(0,60);
     copy.token.x += 70; copy.token.y += 40;
@@ -11882,16 +12250,8 @@ function bindEvents(){
       "La scheda e la sua pedina verranno rimosse da questo dispositivo. Se vuoi conservarla, esportala prima.",
       "Elimina").then(function(ok){
         if(!ok) return;
+        removeInitiativeEntries(function(e){ return e.charId === c.id; });
         state.characters = state.characters.filter(function(x){ return x.id !== c.id; });
-        state.initiative.entries = state.initiative.entries.filter(function(e){
-          return e.charId !== c.id;
-        });
-        if(!state.initiative.entries.some(function(e){
-             return e.id === state.initiative.activeId; })){
-          var orderAfterDelete = sortedInitiative();
-          state.initiative.activeId = orderAfterDelete.length
-            ? orderAfterDelete[0].id : null;
-        }
         state.selectedId = state.characters[0].id;
         if(typeof selectedTokenRef !== "undefined")
           selectedTokenRef = { kind:"char", id:state.selectedId };
@@ -12057,6 +12417,7 @@ function bindEvents(){
     $("#npcHp").value = hp;
     $("#npcInit").value = npcInitVal;
     $("#npcAc").value = npcAcVal;
+    if(capReached(state.initiative.entries, CAPS.initiative, "ingressi in iniziativa")) return;
     state.initiative.entries.push({
       id: uid(), charId: null, name: name,
       init: npcInitVal,
@@ -12072,13 +12433,7 @@ function bindEvents(){
     var btn;
     if((btn = e.target.closest("[data-init-remove]"))){
       var id = btn.getAttribute("data-init-remove");
-      state.initiative.entries = state.initiative.entries.filter(function(x){
-        return x.id !== id;
-      });
-      if(state.initiative.activeId === id){
-        var order = sortedInitiative();
-        state.initiative.activeId = order.length ? order[0].id : null;
-      }
+      removeInitiativeEntries(function(x){ return x.id === id; });
       save(); renderInitiative();
     }else if((btn = e.target.closest("[data-init-hp]"))){
       var entry = state.initiative.entries.filter(function(x){
@@ -12166,9 +12521,19 @@ function bindEvents(){
       });
   });
 
+  var resizeRefreshTimer = null;
   window.addEventListener("resize", function(){
-    if(!view.fitted || !view.userMoved) fitView();
-    else { clampView(); positionTokens(); drawMap(); }
+    if(isShown($("#mapPanel"))){
+      if(!view.fitted || !view.userMoved) fitView();
+      else { clampView(); scheduleDrawMap(); }
+    }
+    /* Cambio larghezza (mobile↔desktop, rotazione): la sezione che
+       diventa visibile si aggiorna una volta, a resize finito. */
+    clearTimeout(resizeRefreshTimer);
+    resizeRefreshTimer = setTimeout(function(){
+      if(isShown($("#mapPanel"))) renderTokens();
+      refreshVisibleSection(currentTabName);
+    }, 140);
   });
 }
 
@@ -12176,8 +12541,16 @@ function bindEvents(){
 /* Con #player / ?player=1 l'interfaccia DM non viene proprio inizializzata:
    restano disponibili solo le funzioni di disegno per la vista giocatori. */
 if(!window.__BRACIERE_PLAYER_MODE__){
-buildDice();
-buildSheetRows();
+/* Finestra staccata: mostra subito il suo pannello (mai le Schede di
+   default in una finestra Mostri/Dadi/…), prima di ogni render. */
+if(window.__BRACIERE_PANEL_MODE__){
+  document.body.setAttribute("data-view", window.__BRACIERE_PANEL_MODE__);
+  if(window.__BRACIERE_PANEL_MODE__ === "iniziativa")
+    document.body.classList.add("initiative-focus");
+  if(window.__BRACIERE_PANEL_MODE__ !== "mappa")
+    setTab(window.__BRACIERE_PANEL_MODE__ === "iniziativa"
+      ? "sessione" : window.__BRACIERE_PANEL_MODE__);
+}
 bindEvents();
 bindMapPointer();
 loadMapImage(function(){
@@ -12191,16 +12564,20 @@ loadMapImage(function(){
     $("#dieFace").textContent = h.total;
     $("#rollLabel").innerHTML = esc(h.label) + " — <b>" + h.total + "</b>";
     $("#rollDetail").textContent = h.formula + "  ·  " + h.detail;
-    if(h.dice && h.dice.length) Dice3D.showStatic(h.dice); else Dice3D.idle();
-  }else{
-    Dice3D.idle();
+    if(isShown($("#tab-dadi"))){
+      if(h.dice && h.dice.length) Dice3D.showStatic(h.dice);
+      else Dice3D.idle();
+    }
   }
   if(!storageOK){
     setArchStatus("Il salvataggio su questo dispositivo non è disponibile: salva la campagna come file dall'Archivio per conservare il lavoro.", true);
   }
 });
 if(document.fonts && document.fonts.ready){
-  document.fonts.ready.then(function(){ drawMap(); });
+  document.fonts.ready.then(function(){
+    mapBaseCache.key = ""; /* etichette stanza col font vero */
+    drawMap();
+  });
 }
 } /* fine avvio DM (saltato in modalità giocatori) */
 </script>
@@ -12299,7 +12676,8 @@ function selectedEntity(){
   return c ? { kind:"char", obj:c } : null;
 }
 function applyHp(kind, obj, delta){
-  obj.hp = clamp(obj.hp + delta, 0, obj.hpMax);
+  if(!isFinite(delta)) return;
+  obj.hp = clamp(numField(obj.hp, 0) + delta, 0, obj.hpMax);
   if(kind === "creature"){
     state.initiative.entries.forEach(function(en){
       if(en.creatureId === obj.id){ en.hp = obj.hp; en.hpMax = obj.hpMax; }
@@ -12315,7 +12693,7 @@ function applyHp(kind, obj, delta){
 function lastDamageRoll(){
   var found = (state.history || []).filter(function(h){
     return h && h.kind !== "iniziativa" &&
-      !/iniziativa/i.test(String(h.label || ""));
+      !/^iniziativa\b/i.test(String(h.label || ""));
   })[0];
   return found || null;
 }
@@ -12331,9 +12709,9 @@ function currentMapEntry(){
 }
 function ensureCampaignShape(){
   if(!state.maps || !state.maps.length){
-    var entry = { id:uid(), name:state.map.name, map:Object.assign({}, state.map),
-                  drawing:deepClone(state.drawing), fog:deepClone(state.fog),
-                  templates:deepClone(state.templates), dmPins:deepClone(state.dmPins) };
+    var entry = { id:uid(), name:state.map.name, map:state.map,
+                  drawing:state.drawing, fog:state.fog,
+                  templates:state.templates, dmPins:state.dmPins };
     state.maps = [entry];
     state.currentMapId = entry.id;
   }
@@ -12345,11 +12723,15 @@ function syncLibraryEntry(){
   if(!entry) return;
   state.currentMapId = entry.id;
   entry.name = state.map.name || entry.name;
-  entry.map = Object.assign({}, state.map);
-  entry.drawing = deepClone(state.drawing);
-  entry.fog = deepClone(state.fog);
-  entry.templates = deepClone(state.templates);
-  entry.dmPins = deepClone(state.dmPins);
+  /* La voce attiva punta agli stessi oggetti di lavoro: niente cloni
+     JSON di disegno/nebbia a ogni salvataggio. La copia vera avviene
+     quando si conserva una mappa precedente o se ne apre un'altra
+     (loadMapEntry clona in entrata). */
+  entry.map = state.map;
+  entry.drawing = state.drawing;
+  entry.fog = state.fog;
+  entry.templates = state.templates;
+  entry.dmPins = state.dmPins;
 }
 function preserveCurrentMapInLibrary(){
   ensureCampaignShape();
@@ -12389,6 +12771,14 @@ function campaignContents(){
     state: state
   }, null, 2);
 }
+/* Autosave: stesso formato, ma compatto e senza ri-serializzare lo
+   stato una seconda volta con indentazione. */
+function campaignContentsCompact(stateJSON){
+  return '{"app":"braciere","formatVersion":1,"name":' +
+    JSON.stringify(state.campaignName || "Campagna senza nome") +
+    ',"savedAt":' + JSON.stringify(new Date().toISOString()) +
+    ',"state":' + stateJSON + "}";
+}
 function parseCampaignText(text){
   var data;
   try{ data = JSON.parse(text); }
@@ -12397,7 +12787,9 @@ function parseCampaignText(text){
     throw new Error("Il file è vuoto o non contiene una campagna di Braciere.");
   if(data.kind === "personaggio" && data.character)
     return { kind:"personaggio", character:data.character };
-  if(data.app === "braciere" && data.formatVersion != null){
+  if(data.app === "braciere" && "formatVersion" in data){
+    if(typeof data.formatVersion !== "number" || !isFinite(data.formatVersion))
+      throw new Error("File .braciere danneggiato: versione del formato illeggibile.");
     if(data.formatVersion > 1)
       throw new Error("Questa campagna usa un formato più recente (versione " +
         data.formatVersion + "): aggiorna Braciere per aprirla.");
@@ -12537,7 +12929,10 @@ function saveCampaignFile(){
   var writtenJSON = JSON.stringify(state);
   var suggested = slugName(state.campaignName || "campagna") + ".braciere";
   if(isTauri()){
-    tauriInvoke("save_campaign_file", { suggestedName:suggested, contents:contents })
+    /* stessa coda dell'autosave: un autosave già accodato sul vecchio
+       percorso non deve riscrivere dopo e riportare indietro il path */
+    return enqueueCampaignWrite(function(){
+      return tauriInvoke("save_campaign_file", { suggestedName:suggested, contents:contents })
       .then(function(res){
         if(!res) return; /* annullato */
         setCampaignPath(res.path || null);
@@ -12552,7 +12947,7 @@ function saveCampaignFile(){
       .catch(function(err){
         setArchStatus("Salvataggio non riuscito: " + (err && err.message ? err.message : err), true);
       });
-    return;
+    });
   }
   downloadBlob(new Blob([contents], { type:"application/json" }), suggested);
   autosaveAllowFile = true;
@@ -12581,6 +12976,7 @@ function openCampaign(){
 }
 function handleOpenedParsed(parsed, path, fileName){
   if(parsed.kind === "personaggio"){
+    if(capReached(state.characters, CAPS.characters, "personaggi")) return;
     var c = sanitizeCharacter(parsed.character, state.characters.length);
     c.id = uid(); placeAtCenter(c, 0, 0);
     state.characters.push(c);
@@ -12606,6 +13002,7 @@ function rememberRecentBrowser(name){
   }
 }
 function refreshRecents(){
+  if(!isShown($("#tab-archivio"))) return;
   var ul = $("#recentList");
   if(!ul) return;
   function render(list, tauri){
@@ -12669,8 +13066,9 @@ function runTauriAutosave(){
     if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("ready");
     return Promise.resolve(false);
   }
-  var contents = campaignContents();
+  syncLibraryEntry();
   var stateJSON = JSON.stringify(state);
+  var contents = isTauri() ? campaignContentsCompact(stateJSON) : null;
   if(stateJSON === lastAutosaveContents){
     if(window.__braciereAutosaveUi)
       window.__braciereAutosaveUi(autosaveWrittenRevision ? "saved" : "ready");
@@ -12686,7 +13084,6 @@ function runTauriAutosave(){
     return Promise.resolve(false);
   }
   var revision = ++autosaveRevision;
-  var pathAtStart = campaignPath;
   if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("saving");
   return enqueueCampaignWrite(function(){
     var markWritten = function(fileSaved){
@@ -12731,6 +13128,7 @@ function runTauriAutosave(){
         })
         .catch(fail);
     };
+    var pathAtStart = campaignPath; /* letto all'esecuzione, non in coda */
     if(isTauri() && pathAtStart){
       return tauriInvoke("save_campaign_path",
         { path: pathAtStart, contents: contents })
@@ -12760,10 +13158,19 @@ function scheduleTauriAutosave(){
 function flushAutosave(){
   if(window.__BRACIERE_PLAYER_MODE__) return;
   if(/panel=/.test(window.location.hash || "")) return; /* lo fa la principale */
+  /* Stato più nuovo in attesa di merge da un'altra finestra: non
+     scrivere questa copia vecchia sopra quella buona. */
+  if(window.__braciereSyncPending) return;
   clearTimeout(autosaveTimer);
   try{
     if(typeof syncLibraryEntry === "function") syncLibraryEntry();
-    window.localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    var flushJSON = JSON.stringify(state);
+    /* solo modifiche locali non ancora scritte: una finestra stantia
+       senza modifiche non sovrascrive lo stato più nuovo */
+    if(flushJSON !== lastLocalWrittenJSON){
+      window.localStorage.setItem(STORE_KEY, flushJSON);
+      lastLocalWrittenJSON = flushJSON;
+    }
   }catch(e){
     showGlobalToast("Non riesco a scrivere la copia locale della campagna.", true);
   }
@@ -12808,8 +13215,18 @@ function pointFogged(p, fog){
   });
   return fogged;
 }
+var fogIds = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+var fogIdSeq = 0;
 function fogCanvasFor(fog, ws){
-  var key = ws.w + "x" + ws.h + "|" + (fog.ops || []).length + "|" +
+  /* chiave per identità dell'oggetto nebbia + numero di operazioni:
+     due nebbie diverse con stesse dimensioni/ultime ops non si
+     scambiano il canvas; addFogOp invalida fogCache.key a ogni tratto */
+  var fid = 0;
+  if(fogIds){
+    fid = fogIds.get(fog) || 0;
+    if(!fid){ fid = ++fogIdSeq; fogIds.set(fog, fid); }
+  }
+  var key = ws.w + "x" + ws.h + "|" + fid + "|" + (fog.ops || []).length + "|" +
     JSON.stringify((fog.ops || []).slice(-3));
   if(fogCache.canvas && fogCache.key === key) return fogCache.canvas;
   var scale = Math.min(1, 1600 / Math.max(ws.w, ws.h));
@@ -12907,17 +13324,30 @@ function templateHit(p){
   var g = state.grid.size;
   for(var i = state.templates.length - 1; i >= 0; i--){
     var t = state.templates[i], s = t.size * g;
-    if(t.kind === "linea"){
-      var a = (t.angle || 0) * Math.PI / 180;
-      var end = [t.x + Math.cos(a) * s, t.y + Math.sin(a) * s];
-      if(distToSegment(p, [t.x, t.y], end) <= g * .6) return t;
-    }else if(Math.hypot(p.x - t.x, p.y - t.y) <= Math.max(s, g * .6)){
-      return t;
+    var a = (t.angle || 0) * Math.PI / 180;
+    var dx = p.x - t.x, dy = p.y - t.y;
+    /* coordinate locali ruotate: test geometrico per forma */
+    var lx = dx * Math.cos(a) + dy * Math.sin(a);
+    var ly = -dx * Math.sin(a) + dy * Math.cos(a);
+    var tol = g * .35;
+    if(t.kind === "cerchio"){
+      if(Math.hypot(dx, dy) <= Math.max(s, tol)) return t;
+    }else if(t.kind === "quadrato"){
+      if(Math.abs(lx) <= s/2 + tol && Math.abs(ly) <= s/2 + tol) return t;
+    }else if(t.kind === "cono"){
+      var dist = Math.hypot(dx, dy);
+      if(dist <= tol) return t;
+      if(lx > 0 && dist <= s + tol &&
+         Math.abs(Math.atan2(ly, lx)) <= Math.PI/6 + tol/Math.max(dist,1))
+        return t;
+    }else{ /* linea */
+      if(lx >= -tol && lx <= s + tol && Math.abs(ly) <= g/2 + tol) return t;
     }
   }
   return null;
 }
 function placeTemplate(kind){
+  if(capReached(state.templates, CAPS.templates, "sagome")) return;
   var ctr = viewCenterWorld(), ws = worldSize();
   var t = { id:uid(), kind:kind,
             x:clamp(ctr.x, 40, ws.w - 40), y:clamp(ctr.y, 40, ws.h - 40),
@@ -13197,6 +13627,7 @@ function mapToolPointerUp(e){
 
 /* ---------- pannello rapido pedina selezionata ---------- */
 function renderTokenQuick(){
+  if(!isShown($("#mapPanel"))) return;
   var box = $("#tokenQuick");
   if(!box) return;
   var sel = selectedEntity();
@@ -13283,16 +13714,8 @@ $("#tokenQuickRemove").addEventListener("click", function(){
     "La pedina e il suo ingresso in iniziativa verranno rimossi. La scheda mostro resta.",
     "Togli pedina").then(function(ok){
       if(!ok) return;
+      removeInitiativeEntries(function(en){ return en.creatureId === sel.obj.id; });
       state.creatures = state.creatures.filter(function(c){ return c.id !== sel.obj.id; });
-      state.initiative.entries = state.initiative.entries.filter(function(en){
-        return en.creatureId !== sel.obj.id;
-      });
-      if(!state.initiative.entries.some(function(en){
-           return en.id === state.initiative.activeId; })){
-        var orderAfterRemove = sortedInitiative();
-        state.initiative.activeId = orderAfterRemove.length
-          ? orderAfterRemove[0].id : null;
-      }
       selectedTokenRef = { kind:"char", id:state.selectedId };
       save(); renderTokens(); renderInitiative(); renderMonsterChips(); renderTokenQuick();
     });
@@ -13321,7 +13744,8 @@ var CR_XP = [
 function crValue(cr){
   var s = String(cr == null ? "1" : cr).trim();
   var m = s.match(/^(\d+)\s*\/\s*(\d+)$/);
-  if(m) return (+m[1]) / Math.max(1, +m[2]);
+  if(m) return +m[2] > 0 ? clamp((+m[1]) / (+m[2]), 0, 30) : 1;
+  if(!/^\d+([.,]\d+)?$/.test(s)) return 1;
   var v = parseFloat(s.replace(",", "."));
   return isFinite(v) ? clamp(v, 0, 30) : 1;
 }
@@ -13340,6 +13764,7 @@ function setMonsterStatus(msg, isErr){
   if(msg && (isErr || $("#tab-mostri").hidden)) showGlobalToast(msg, isErr);
 }
 function renderMonsterChips(){
+  if(!isShown($("#tab-mostri"))) return;
   var box = $("#monsterChips");
   if(!box) return;
   if(!state.monsters.length){
@@ -13396,6 +13821,8 @@ function renderMonsterAttacks(m){
   }).join("") || '<p class="dice-hint">Nessun attacco: aggiungine uno qui sotto.</p>';
 }
 function renderMonsterEditor(){
+  if(!isShown($("#tab-mostri"))) return;
+  if(!$("#mStats").children.length) buildMonsterRows();
   var m = selectedMonster();
   var editor = $("#monsterEditor");
   if(!editor) return;
@@ -13426,7 +13853,9 @@ function renderMonsterEditor(){
 }
 function spawnMonsters(monster, count, opts){
   opts = opts || {};
-  count = clamp(count || 1, 1, 30);
+  count = Math.floor(+count);
+  if(!isFinite(count) || count < 1) return [];
+  count = clamp(count, 1, 30);
   count = Math.min(count, Math.max(0, 120 - state.creatures.length));
   if(!count){
     setMonsterStatus("Troppe pedine in mappa (120): togliene qualcuna prima di aggiungerne altre.", true);
@@ -13438,6 +13867,8 @@ function spawnMonsters(monster, count, opts){
   existingList.forEach(function(c){
     var m = String(c.name || "").match(/(\d+)\s*$/);
     if(m) usedNums[+m[1]] = true;
+    /* una pedina senza numero occupa il «1»: niente Goblin + Goblin 1 */
+    if(String(c.name || "") === monster.name) usedNums[1] = true;
   });
   var nextNum = 1;
   var allocNum = function(){
@@ -13448,11 +13879,11 @@ function spawnMonsters(monster, count, opts){
   var ctr = viewCenterWorld(), ws = worldSize();
   var spawned = [];
   for(var i = 0; i < count; i++){
-    var name = (count > 1 || existing > 0)
-      ? monster.name + " " + allocNum() : monster.name;
+    var suffix = (count > 1 || existing > 0) ? " " + allocNum() : "";
+    var name = sliceText(monster.name, 60 - suffix.length) + suffix;
     var col = i % 5, row = Math.floor(i / 5);
     var creature = {
-      id: uid(), monsterId: monster.id, name: name.slice(0, 60),
+      id: uid(), monsterId: monster.id, name: name,
       hp: monster.hpMax, hpMax: monster.hpMax, ac: monster.ac,
       color: monster.color, conditions: [], visible: opts.visible !== false,
       initMod: statMod(monster.stats.DES),
@@ -13469,7 +13900,9 @@ function spawnMonsters(monster, count, opts){
 function upsertCreatureInitiative(creature, total){
   var e = state.initiative.entries.filter(function(x){ return x.creatureId === creature.id; })[0];
   if(e){ e.init = total; e.name = creature.name; e.hp = creature.hp; e.hpMax = creature.hpMax; e.ac = creature.ac; }
-  else{
+  else if(capReached(state.initiative.entries, CAPS.initiative, "ingressi in iniziativa")){
+    return null;
+  }else{
     e = { id:uid(), charId:null, creatureId:creature.id, name:creature.name,
           init:total, hp:creature.hp, hpMax:creature.hpMax, ac:creature.ac, visible:true };
     state.initiative.entries.push(e);
@@ -13515,6 +13948,7 @@ function encounterCalc(){
            partyCount:partyCount, partyLevel:partyLevel };
 }
 function renderEncounter(){
+  if(!isShown($("#tab-mostri"))) return;
   var rows = $("#encRows");
   if(!rows) return;
   if(document.activeElement !== $("#partyCount"))
@@ -13554,8 +13988,12 @@ function startEncounter(){
     return;
   }
   var calc = encounterCalc();
+  var placeable = Math.min(calc.count, Math.max(0, 120 - state.creatures.length));
   confirmDialog("Avviare l'incontro?",
-    calc.count + " mostri (" + calc.difficulty.toLowerCase() + ", " +
+    placeable + " mostri" +
+    (placeable < calc.count
+      ? " (su " + calc.count + " scelti: limite di 120 pedine in mappa)"
+      : "") + " (" + calc.difficulty.toLowerCase() + ", " +
     calc.adjusted.toLocaleString("it-IT") + " PE corretti) verranno piazzati sulla mappa " +
     "e l'iniziativa ripartirà da zero per personaggi e mostri. Le pedine già in mappa restano.",
     "Avvia incontro").then(function(ok){
@@ -13605,10 +14043,12 @@ function mapThumb(entry){
     }
     url = c.toDataURL("image/jpeg", .82);
   }
-  thumbCache = {}; thumbCache[sig] = url;
+  if(Object.keys(thumbCache).length > 24) thumbCache = {};
+  thumbCache[sig] = url;
   return url;
 }
 function renderLibrary(){
+  if(!isShown($("#tab-archivio"))) return;
   var grid = $("#libraryGrid");
   if(!grid) return;
   syncLibraryEntry();
@@ -13651,7 +14091,7 @@ function buildPlayerSnapshot(){
       name: String(o.name || ""), color: o.color,
       x: isFinite(tok.x) ? tok.x : 0, y: isFinite(tok.y) ? tok.y : 0,
       portrait: e.kind === "char" && o.portrait && DATA_IMG_RE.test(o.portrait) ? o.portrait : "",
-      hpPct: e.kind === "char" && o.hpMax ? clamp(o.hp / o.hpMax * 100, 0, 100) : null,
+      hpPct: e.kind === "char" && o.hpMax ? Math.round(clamp(o.hp / o.hpMax * 100, 0, 100)) : null,
       hpBand: e.kind === "char" ? null :
         (o.hp <= 0 ? "sconfitto" : o.hp / Math.max(1, o.hpMax) <= .3 ? "grave" :
          o.hp / Math.max(1, o.hpMax) <= .6 ? "ferito" : "sano"),
@@ -13666,9 +14106,13 @@ function buildPlayerSnapshot(){
     return pointFogged({ x:tok.x, y:tok.y }, state.fog);
   };
   var initiative = sortedInitiative().filter(function(en){
-    if(en.charId) return !entityHiddenForPlayers(findEntity("char", en.charId));
-    if(en.creatureId)
-      return !entityHiddenForPlayers(findEntity("creature", en.creatureId));
+    /* nascosta se QUALSIASI entità collegata è nascosta */
+    if(en.charId && entityHiddenForPlayers(findEntity("char", en.charId)))
+      return false;
+    if(en.creatureId &&
+       entityHiddenForPlayers(findEntity("creature", en.creatureId)))
+      return false;
+    if(en.charId || en.creatureId) return true;
     return en.visible !== false;
   }).map(function(en){
     var name = en.name;
@@ -13686,7 +14130,8 @@ function buildPlayerSnapshot(){
              !(o.type === "etichetta" && o.secret);
     }) },
     fog: deepClone(state.fog || { mode:"none", ops: [] }),
-    templates: deepClone(Array.isArray(state.templates) ? state.templates : []),
+    templates: deepClone((Array.isArray(state.templates) ? state.templates : [])
+      .filter(function(t){ return t && !pointFogged({ x:t.x, y:t.y }, state.fog); })),
     grid: { on:!!grid.on, size:grid.size || 50 },
     tokens: tokens,
     initiative: initiative,
@@ -13694,27 +14139,49 @@ function buildPlayerSnapshot(){
     history: (function(){
       /* nomi di creature nascoste o sotto nebbia: mai ai giocatori,
          nemmeno dentro etichetta/dettaglio di un tiro */
-      var hiddenNames = [];
+      var hiddenNames = [], visibleNames = {};
       (Array.isArray(state.creatures) ? state.creatures : []).forEach(function(cr){
-        if(!entityHiddenForPlayers(cr)) return;
-        if(cr.name) hiddenNames.push(String(cr.name));
         var tpl = (state.monsters || []).filter(function(m){
           return m.id === cr.monsterId;
         })[0];
-        if(tpl && tpl.name) hiddenNames.push(String(tpl.name));
+        if(entityHiddenForPlayers(cr)){
+          if(cr.name) hiddenNames.push(String(cr.name));
+          /* nome del template solo se nessuna creatura VISIBILE lo porta:
+             un Goblin in vista non diventa «Creatura nascosta» */
+          if(tpl && tpl.name) hiddenNames.push("\u0001tpl:" + String(tpl.name));
+        }else{
+          if(cr.name) visibleNames[String(cr.name).toLowerCase()] = true;
+          if(tpl && tpl.name) visibleNames[String(tpl.name).toLowerCase()] = true;
+        }
       });
-      hiddenNames = hiddenNames.filter(function(n, i){
-        return n.trim() && hiddenNames.indexOf(n) === i;
+      (Array.isArray(state.characters) ? state.characters : []).forEach(function(c){
+        if(entityHiddenForPlayers(c)){ if(c.name) hiddenNames.push(String(c.name)); }
+        else if(c.name) visibleNames[String(c.name).toLowerCase()] = true;
+      });
+      var seenHidden = {};
+      hiddenNames = hiddenNames.map(function(n){
+        return n.indexOf("\u0001tpl:") === 0 ? n.slice(5) : n;
+      }).filter(function(n){
+        var k = n.toLowerCase();
+        if(!n.trim() || seenHidden[k] || visibleNames[k]) return false;
+        seenHidden[k] = true;
+        return true;
       }).sort(function(a,b){ return b.length - a.length; });
+      var escRe = function(t){
+        return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      };
       var anonymize = function(text){
         var out = String(text || "");
         hiddenNames.forEach(function(name){
-          out = out.split(name).join("Creatura nascosta");
+          /* nome intero, senza distinzione di maiuscole */
+          out = out.replace(new RegExp(
+            "(^|[^A-Za-zÀ-ÿ0-9])" + escRe(name) +
+            "(?=[^A-Za-zÀ-ÿ0-9]|$)", "gi"), "$1Creatura nascosta");
           var first = name.split(" ")[0];
-          if(first && first !== name && first.length > 2)
+          if(first && first !== name)
             out = out.replace(new RegExp(
-              "(^|[^A-Za-zÀ-ÿ])" + first.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
-              "(?=[^A-Za-zÀ-ÿ]|$)", "g"), "$1Creatura nascosta");
+              "(^|[^A-Za-zÀ-ÿ0-9])" + escRe(first) +
+              "(?=[^A-Za-zÀ-ÿ0-9]|$)", "gi"), "$1Creatura nascosta");
         });
         return out;
       };
@@ -13745,7 +14212,7 @@ function snapshotFingerprint(snap){
       drawing: snap.drawing, fog: snap.fog, templates: snap.templates,
       grid: snap.grid, initiative: snap.initiative, history: snap.history,
       tokens: snap.tokens.map(function(t){
-        return { name:t.name, color:t.color, x:t.x, y:t.y, hpPct:t.hpPct,
+        return { name:t.name, color:t.color, x:t.x, y:t.y, hpPct:t.hpPct, hpBand:t.hpBand,
                  conditions:t.conditions, defeated:t.defeated, isChar:t.isChar,
                  portrait: t.portrait
                    ? t.portrait.length + ":" + t.portrait.slice(-24) : "" };
@@ -13768,6 +14235,15 @@ function snapshotErrorToast(msg){
 }
 function publishPlayerSnapshot(force){
   if(window.__BRACIERE_PLAYER_MODE__) return; /* sola lettura */
+  /* Stato più nuovo in attesa di merge: non ripubblicare questa copia
+     vecchia sopra quella buona già arrivata ai giocatori. */
+  if(!force && window.__braciereSyncPending) return;
+  /* Durante un drag lungo lo snapshot completo (con eventuale mappa
+     fotografica) si aggiorna al massimo ogni 2,5s; a pedina
+     rilasciata il salvataggio pubblica subito la posizione finale. */
+  if(!force && (window.__braciereMapDragActive ||
+      Date.now() - (window.__braciereRemoteTokenAt || 0) < 2500) &&
+     Date.now() - lastPublishedAt < 2500) return;
   var snap;
   try{ snap = buildPlayerSnapshot(); }
   catch(e){
@@ -13789,7 +14265,7 @@ function publishPlayerSnapshot(force){
      pochi secondi riceve comunque uno snapshot fresco e completo,
      pedine incluse */
   if(!force && fp !== null && fp === lastPublishedFingerprint &&
-     Date.now() - lastPublishedAt < 4000) return;
+     Date.now() - lastPublishedAt < 12000) return;
   lastPublishedFingerprint = fp;
   lastPublishedAt = Date.now();
   try{
@@ -13859,7 +14335,7 @@ function startPlayerSyncPublisher(){
     }else{
       publishPlayerSnapshot(false);
     }
-  }, 900);
+  }, 1200);
 }
 
 /* ---------- schermo giocatori (anteprima e finestra #player) ---------- */
@@ -13929,7 +14405,7 @@ function buildPlayerScreen(root, opts){
   return screen;
 }
 function fitPlayerView(screen, cw, ch, ws){
-  screen.view.scale = Math.min(cw / ws.w, ch / ws.h) * .985;
+  screen.view.scale = clamp(Math.min(cw / ws.w, ch / ws.h) * .985, .06, 4);
   screen.view.ox = (cw - ws.w * screen.view.scale) / 2;
   screen.view.oy = (ch - ws.h * screen.view.scale) / 2;
   screen.view.fitted = true;
@@ -13999,7 +14475,7 @@ function drawPlayerMap(screen){
     if(screen.imgSrc !== snap.map.image){
       screen.imgSrc = snap.map.image;
       var img = new Image();
-      img.onload = function(){ screen.img = img; drawPlayerMap(screen); };
+      img.onload = function(){ if(screen.imgSrc !== snap.map.image) return; screen.img = img; drawPlayerMap(screen); };
       img.src = snap.map.image;
       screen.img = null;
     }
@@ -14014,10 +14490,8 @@ function drawPlayerMap(screen){
     ctx.fillText("Immagine della mappa non sincronizzata",
       ws.w / 2, ws.h / 2);
     ctx.textAlign = "left";
-  }else if(snap.map.type === "blank"){
-    drawBlank(ctx, ws);
   }else{
-    drawSketch(ctx, snap.map.seed);
+    drawCachedMapBase(ctx, snap.map.type, snap.map.seed, ws);
   }
   drawDrawingObjects(ctx, snap.drawing.objects, "floor", true);
   if(snap.grid.on){
@@ -14030,13 +14504,25 @@ function drawPlayerMap(screen){
     ctx.stroke();
   }
   drawDrawingObjects(ctx, snap.drawing.objects, "top", true);
-  drawFog(ctx, snap.fog, ws, true);
+  /* sagome SOTTO la nebbia lato giocatori: la parte in zona coperta
+     non deve trapelare sopra il velo */
   drawTemplates(ctx, snap.templates, snap.grid.size);
+  drawFog(ctx, snap.fog, ws, true);
   ctx.strokeStyle = "rgba(40,28,16,.8)";
   ctx.lineWidth = 3 / screen.view.scale;
   ctx.strokeRect(0, 0, ws.w, ws.h);
 }
 function renderPlayerScreen(screen, snap){
+  snap = snap || {};
+  snap.map = snap.map || { type:"blank", name:"Mappa", w:WORLD.w, h:WORLD.h };
+  snap.drawing = snap.drawing && Array.isArray(snap.drawing.objects)
+    ? snap.drawing : { objects: [] };
+  snap.grid = snap.grid || { on:false, size:50 };
+  snap.fog = snap.fog || { mode:"none", ops: [] };
+  snap.templates = Array.isArray(snap.templates) ? snap.templates : [];
+  snap.tokens = Array.isArray(snap.tokens) ? snap.tokens : [];
+  snap.initiative = Array.isArray(snap.initiative) ? snap.initiative : [];
+  snap.history = Array.isArray(snap.history) ? snap.history : [];
   screen.snapshot = snap;
   $(".ttl", screen.root).textContent = snap.campaignName || "Braciere";
   $(".sub", screen.root).textContent = (snap.map.name || "Mappa") +
@@ -14161,16 +14647,15 @@ function initPlayerMode(){
   var hasSnapshot = false;
   function applySnapshot(snap, raw){
     if(!snap || typeof snap !== "object" || !snap.map) return;
-    if(raw != null){
-      if(raw === lastRaw) return;
-      lastRaw = raw;
-    }else if(hasSnapshot && snap.updatedAt &&
-             snap.updatedAt < lastUpdatedAt){
+    if(raw != null && raw === lastRaw) return;
+    /* updatedAt vale su ogni canale, anche localStorage/polling */
+    if(hasSnapshot && snap.updatedAt && snap.updatedAt < lastUpdatedAt)
       return;
-    }
+    if(raw != null) lastRaw = raw;
     hasSnapshot = true;
     if(snap.updatedAt) lastUpdatedAt = snap.updatedAt;
-    renderPlayerScreen(playerWindowScreen, snap);
+    try{ renderPlayerScreen(playerWindowScreen, snap); }
+    catch(e){ /* snapshot malformato: resta l'ultimo buono, si riprova */ }
   }
   function applyStored(){
     var raw = readStoredSnapshotRaw();
@@ -14321,6 +14806,7 @@ function bindExtensionEvents(){
       var pin = state.dmPins.filter(function(p){ return p.id === pinEdit.id; })[0];
       if(pin) pin.text = text;
     }else{
+      if(capReached(state.dmPins, CAPS.dmPins, "spilli DM")) return;
       state.dmPins.push({ id:uid(), x:pinEdit.x, y:pinEdit.y, text:text });
     }
     closePinRow(); save(); drawMap();
@@ -14472,10 +14958,12 @@ function bindExtensionEvents(){
   });
   $("#addAttackBtn").addEventListener("click", function(){
     var m = selectedMonster(); if(!m) return;
+    if(capReached(m.attacks, CAPS.attacks, "attacchi per mostro")) return;
     m.attacks.push({ name:"Nuovo attacco", bonus:3, damage:"1d6+1" });
     save(); renderMonsterAttacks(m);
   });
   $("#newMonsterBtn").addEventListener("click", function(){
+    if(capReached(state.monsters, CAPS.monsters, "schede mostro")) return;
     var m = sanitizeMonster({
       name:"Nuovo mostro", type:"", cr:"1", ac:12, hpMax:15, speed:9,
       color:PALETTE[state.monsters.length % PALETTE.length],
@@ -14489,6 +14977,7 @@ function bindExtensionEvents(){
   });
   $("#dupMonsterBtn").addEventListener("click", function(){
     var m = selectedMonster(); if(!m) return;
+    if(capReached(state.monsters, CAPS.monsters, "schede mostro")) return;
     var copy = deepClone(m);
     copy.id = uid();
     copy.name = (copy.name + " (copia)").slice(0, 60);
@@ -14585,6 +15074,7 @@ function bindExtensionEvents(){
 
   /* libreria mappe */
   $("#saveMapAsBtn").addEventListener("click", function(){
+    if(capReached(state.maps, CAPS.maps, "mappe in libreria")) return;
     syncLibraryEntry();
     var entry = deepClone(currentMapEntry());
     entry.id = uid();
@@ -14722,7 +15212,7 @@ function bindExtensionEvents(){
   selectedTokenRef = { kind:"char", id:state.selectedId };
   lastSavedJSON = JSON.stringify(state);
   campaignDirty = false;
-  buildMonsterRows();
+  if(isShown($("#tab-mostri"))) buildMonsterRows();
   bindTokenQuickEvents();
   bindExtensionEvents();
   bindTauriOpenEvent();
@@ -14775,30 +15265,25 @@ function bindExtensionEvents(){
   }
   function saveUi(){ try{ window.localStorage.setItem(UI_KEY, JSON.stringify(ui)); }catch(e){} }
   applyUi();
-  /* Lo switch dall'alto deve poter riaprire il pannello collassato */
-  window.__braciereShowSide = function(){
-    if(ui.collapsed){ ui.collapsed = false; applyUi(); saveUi(); }
-  };
-
+  function afterSideToggle(){
+    requestAnimationFrame(function(){
+      if(typeof refreshVisibleSection === "function")
+        refreshVisibleSection(currentTabName);
+      if(typeof view !== "undefined" && view.fitted && view.userMoved){
+        if(typeof clampView === "function") clampView();
+        if(typeof scheduleDrawMap === "function") scheduleDrawMap();
+      }else if(typeof fitView === "function") fitView();
+    });
+  }
   var toggle = document.querySelector("#sideToggleBtn");
   if(toggle) toggle.addEventListener("click", function(){
     ui.collapsed = !ui.collapsed; applyUi(); saveUi();
-    requestAnimationFrame(function(){
-      if(typeof view !== "undefined" && view.fitted && view.userMoved){
-        if(typeof clampView === "function") clampView();
-        if(typeof drawMap === "function") drawMap();
-      }else if(typeof fitView === "function") fitView();
-    });
+    afterSideToggle();
   });
   var collapse = document.querySelector("#sideCollapseBtn");
   if(collapse) collapse.addEventListener("click", function(){
     ui.collapsed = true; applyUi(); saveUi();
-    requestAnimationFrame(function(){
-      if(typeof view !== "undefined" && view.fitted && view.userMoved){
-        if(typeof clampView === "function") clampView();
-        if(typeof drawMap === "function") drawMap();
-      }else if(typeof fitView === "function") fitView();
-    });
+    afterSideToggle();
   });
 
   /* --- splitter ridimensionabile --- */
@@ -14812,7 +15297,7 @@ function bindExtensionEvents(){
       function move(ev){
         ui.sideW = Math.min(640, Math.max(300, startW - (ev.clientX - startX)));
         applyUi();
-        if(typeof drawMap === "function") drawMap();
+        if(typeof scheduleDrawMap === "function") scheduleDrawMap();
       }
       function up(){
         splitter.classList.remove("dragging");
@@ -14820,7 +15305,7 @@ function bindExtensionEvents(){
         splitter.removeEventListener("pointerup", up);
         splitter.removeEventListener("pointercancel", up);
         saveUi();
-        if(typeof drawMap === "function") drawMap();
+        if(typeof scheduleDrawMap === "function") scheduleDrawMap();
       }
       splitter.addEventListener("pointermove", move);
       splitter.addEventListener("pointerup", up);
@@ -14828,7 +15313,7 @@ function bindExtensionEvents(){
     });
     splitter.addEventListener("dblclick", function(){
       ui.sideW = 400; applyUi(); saveUi();
-      if(typeof drawMap === "function") drawMap();
+      if(typeof scheduleDrawMap === "function") scheduleDrawMap();
     });
     splitter.addEventListener("keydown", function(e){
       var step = e.shiftKey ? 50 : 16, next = null;
@@ -14842,7 +15327,7 @@ function bindExtensionEvents(){
       e.preventDefault();
       ui.sideW = Math.min(640, Math.max(300, next));
       applyUi(); saveUi();
-      if(typeof drawMap === "function") drawMap();
+      if(typeof scheduleDrawMap === "function") scheduleDrawMap();
     });
   }
 
@@ -14888,7 +15373,9 @@ function bindExtensionEvents(){
   document.addEventListener("click", function(e){
     var b = e.target.closest && e.target.closest("[data-detach]");
     if(b){ detach(b.getAttribute("data-detach")); return; }
-    if(e.target.closest && e.target.closest("#detachSideBtn")) detach(currentTab());
+    if(e.target.closest && e.target.closest("#detachSideBtn"))
+      detach(document.body.getAttribute("data-view") === "iniziativa"
+        ? "iniziativa" : currentTab());
   });
 
   /* --- modalità pannello staccato --- */
@@ -14904,7 +15391,7 @@ function bindExtensionEvents(){
       document.body.setAttribute("data-view", panelMode);
       if(panelMode === "iniziativa")
         document.body.classList.add("initiative-focus");
-      if(typeof setTab === "function") setTab(tab);
+      if(typeof setTab === "function" && currentTab() !== tab) setTab(tab);
     }else{
       document.body.setAttribute("data-view", "mappa");
       requestAnimationFrame(function(){
@@ -14929,45 +15416,79 @@ function bindExtensionEvents(){
 
   function stateJSON(){ try{ return JSON.stringify(state); }catch(e){ return null; } }
   var stateDirty = true;      /* modifiche locali da trasmettere */
+  var savePending = false;    /* save() in debounce, non ancora su disco */
   var localSaveCounter = 0;   /* salvataggi locali (invalidano i pending) */
   var broadcastTicks = 0;
+  var lastBroadcastAt = 0;
+  var pendingBroadcastForce = false;
+  var remoteTokenAt = 0;
+  function setSyncPendingFlag(){
+    window.__braciereSyncPending = !!pendingRemote;
+  }
   function broadcast(force){
     /* Ottimizzazione: niente JSON.stringify dell'intero stato ogni
        secondo a vuoto. Si trasmette se c'è una modifica segnalata da
-       save(), durante un drag sulla mappa, o come controllo di
-       sicurezza ogni ~5s (mutazioni senza save). */
+       save(), o come controllo di sicurezza ogni ~15s (mutazioni
+       senza save). Durante il drag di una pedina viaggia solo la sua
+       posizione (messaggio leggero); lo stato completo parte al
+       rilascio. Pan/pinch non cambiano lo stato: niente trasmissioni.
+       Nebbia/editor trasmettono al massimo ogni 2,5s. */
     broadcastTicks++;
-    if(!force && !stateDirty && !window.__braciereMapDragActive &&
-       broadcastTicks % 5 !== 0) return;
+    var dragKind = window.__braciereMapDragKind;
+    if(dragKind === "token" || dragKind === "pan" || dragKind === "pinch"){
+      if(force) pendingBroadcastForce = true;
+      return;
+    }
+    if(dragKind && !force && Date.now() - lastBroadcastAt < 2500) return;
+    if(dragKind && force){
+      pendingBroadcastForce = true;
+      return;
+    }
+    var safetyOnly = !force && !stateDirty;
+    if(safetyOnly && (pendingRemote ||
+        Date.now() - remoteTokenAt < 3000)) return;
+    if(safetyOnly && broadcastTicks % 15 !== 0) return;
     var json = stateJSON();
     if(!json) return;
     stateDirty = false;
+    lastBroadcastAt = Date.now();
     if(json === lastSent) return;
-    lastSent = json; lastApplied = json; revision++;
+    revision++;
     if(channel){ try{ channel.postMessage(
       { type:"state", origin:originId, json:json, rev:revision,
         at:Date.now() }); }
       catch(e){
+        /* non segnare come inviato: il prossimo giro riprova */
+        stateDirty = true;
         syncErrorToast("Sincronizzazione tra finestre non riuscita: le finestre staccate potrebbero non essere aggiornate.");
+        return;
       } }
+    lastSent = json; lastApplied = json;
   }
   /* ogni save() trasmette alle altre finestre (dopo il debounce interno) */
   if(typeof save === "function"){
     var originalSave = save;
-    save = function(){ stateDirty = true; localSaveCounter++; originalSave();
+    var savePendingTimer = null;
+    save = function(){
+      stateDirty = true; localSaveCounter++; savePending = true;
+      clearTimeout(savePendingTimer);
+      savePendingTimer = setTimeout(function(){ savePending = false; }, 300);
+      originalSave();
       setTimeout(function(){ broadcast(); }, 240);
-      if(window.__braciereAutosaveUi && state.autosaveOn !== false) window.__braciereAutosaveUi("saving"); };
+      if(window.__braciereAutosaveUi && state.autosaveOn !== false) window.__braciereAutosaveUi("saving");
+    };
   }
-  /* copre mutazioni non ancora salvate (trascinamenti, pennellate) */
+  /* copre mutazioni non ancora salvate (pennellate, editor) */
   setInterval(function(){ broadcast(); }, 1000);
 
   function editableFocused(){
     var a = document.activeElement;
     return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) &&
-           a.type !== "range" && a.type !== "checkbox";
+           a.type !== "checkbox";
   }
   var pendingPreserve = null, pendingRetryTimer = null;
   var pendingSaveCounter = null;
+  var pendingOrigin = null, pendingRev = null;
   /* Uno stato accodato (drag/tiro/campo in modifica) è più vecchio di
      qualsiasi salvataggio locale successivo: applicarlo dopo
      revertirebbe il lavoro locale (es. iniziativa appena tirata nella
@@ -14980,6 +15501,8 @@ function bindExtensionEvents(){
   }
   function dropStalePending(){
     pendingRemote = null; pendingPreserve = null; pendingSaveCounter = null;
+    pendingOrigin = null; pendingRev = null;
+    setSyncPendingFlag();
     broadcast(true);
     if(channel) setTimeout(function(){
       try{ channel.postMessage({ type:"request-state", origin:originId }); }catch(e){}
@@ -14992,79 +15515,148 @@ function bindExtensionEvents(){
     if(window.__braciereMapDragActive) return true;
     if(typeof Dice3D !== "undefined" && Dice3D.rolling && Dice3D.rolling())
       return true;
+    var modal = document.querySelector("#modalBack");
+    if(modal && !modal.hidden) return true;
     return editableFocused();
+  }
+  function takePending(){
+    var taken = { json:pendingRemote, preserve:pendingPreserve,
+                  origin:pendingOrigin, rev:pendingRev };
+    pendingRemote = null; pendingPreserve = null; pendingSaveCounter = null;
+    pendingOrigin = null; pendingRev = null;
+    setSyncPendingFlag();
+    return taken;
+  }
+  /* pending superato da uno stato più nuovo della stessa origine */
+  function pendingSuperseded(){
+    return pendingOrigin && pendingRev != null &&
+      lastRevByOrigin[pendingOrigin] != null &&
+      pendingRev < lastRevByOrigin[pendingOrigin];
   }
   function queuePendingRetry(){
     if(pendingRetryTimer) return;
     pendingRetryTimer = setTimeout(function(){
       pendingRetryTimer = null;
-      if(pendingRemote && pendingIsStale()) dropStalePending();
+      if(pendingRemote && (pendingIsStale() || pendingSuperseded()))
+        dropStalePending();
       else if(pendingRemote && !remoteMustWait()){
-        var j = pendingRemote, pr = pendingPreserve;
-        pendingRemote = null; pendingPreserve = null; pendingSaveCounter = null;
-        applyRemote(j, null, null, pr);
+        var taken = takePending();
+        applyRemote(taken.json, taken.origin, taken.rev, taken.preserve);
       }else if(pendingRemote) queuePendingRetry();
     }, 600);
   }
   /* A drag finito: applica l'eventuale stato accodato preservando la
-     posizione finale della pedina appena rilasciata. */
+     posizione finale della pedina appena rilasciata, poi trasmette
+     lo stato unito. Senza pending, trasmette ciò che il drag aveva
+     rimandato (stato completo finale / richiesta di resync). */
   window.__braciereFlushPendingRemote = function(preserve){
     if(preserve) pendingPreserve = preserve;
-    if(!pendingRemote) return;
-    if(pendingIsStale()){ dropStalePending(); return; }
-    var j = pendingRemote, pr = pendingPreserve;
-    pendingRemote = null; pendingPreserve = null; pendingSaveCounter = null;
-    setTimeout(function(){ applyRemote(j, null, null, pr); }, 30);
+    if(pendingRemote){
+      if(pendingIsStale() || pendingSuperseded()){ dropStalePending(); return; }
+      if(remoteMustWait()){ queuePendingRetry(); return; }
+      var taken = takePending();
+      pendingBroadcastForce = false;
+      setTimeout(function(){
+        applyRemote(taken.json, taken.origin, taken.rev, taken.preserve);
+        broadcast(true);
+      }, 30);
+      return;
+    }
+    if(pendingBroadcastForce || stateDirty){
+      pendingBroadcastForce = false;
+      broadcast(true);
+    }
   };
-  function applyRemote(json, origin, rev, preserve){
+  function applyRemote(json, origin, rev, preserve, forceApply){
     if(!json || applying) return;
     if(origin && rev != null){
-      if(lastRevByOrigin[origin] != null && rev <= lastRevByOrigin[origin]) return;
+      /* < e non <=: la revisione del pending è già registrata alla
+         ricezione; riapplicarla deve passare (il dedupe semantico
+         sotto scarta i veri duplicati) */
+      if(lastRevByOrigin[origin] != null && rev < lastRevByOrigin[origin]) return;
       lastRevByOrigin[origin] = rev;
     }
-    if(remoteMustWait() && !preserve){
+    if(!forceApply && remoteMustWait()){
+      /* conserva origine/revisione: all'applicazione si ricontrolla
+         che non sia stato superato da uno stato più nuovo */
+      if(pendingOrigin && origin === pendingOrigin &&
+         pendingRev != null && rev != null && rev < pendingRev) return;
       pendingRemote = json; pendingSaveCounter = localSaveCounter;
+      pendingOrigin = origin || null; pendingRev = rev != null ? rev : null;
+      if(preserve) pendingPreserve = preserve;
+      setSyncPendingFlag();
       queuePendingRetry(); return;
+    }
+    /* applicazione diretta di uno stato più nuovo: il pending vecchio
+       della stessa origine non deve più essere applicato dopo */
+    if(pendingRemote && origin && origin === pendingOrigin &&
+       rev != null && pendingRev != null && rev > pendingRev){
+      pendingRemote = null; pendingPreserve = null;
+      pendingSaveCounter = null; pendingOrigin = null; pendingRev = null;
+      setSyncPendingFlag();
     }
     applying = true;
     try{
       var parsed = JSON.parse(json);
-      if(parsed && typeof parsed === "object"){
-        delete parsed.__origin; delete parsed.__rev;
+      /* mai sostituire la campagna con un default: serve un oggetto
+         con personaggi, come per i file campagna */
+      if(!parsed || typeof parsed !== "object" || Array.isArray(parsed) ||
+         !Array.isArray(parsed.characters) || !parsed.characters.length){
+        syncErrorToast("Aggiornamento da un'altra finestra ignorato: stato non valido, la campagna resta com'è.");
+        return;
       }
+      delete parsed.__origin; delete parsed.__rev;
       var next = sanitizeState(parsed);
+      var mergedDiffers = false;
       if(preserve && preserve.id){
         var plist = preserve.kind === "creature" ? next.creatures : next.characters;
         var pc = (plist || []).filter(function(x){ return x.id === preserve.id; })[0];
-        if(pc && pc.token){ pc.token.x = preserve.x; pc.token.y = preserve.y; }
+        if(pc && pc.token){
+          mergedDiffers = pc.token.x !== preserve.x || pc.token.y !== preserve.y;
+          pc.token.x = preserve.x; pc.token.y = preserve.y;
+        }
       }
       var nextJSON = JSON.stringify(next);
       /* Dedupe semantico: stato identico a quello locale (eco, meta
          __origin/__rev diversi, sanificazione) = niente render,
          niente save, niente eco di ritorno. */
       if(nextJSON === stateJSON()){
-        lastApplied = json; lastSent = nextJSON; stateDirty = false;
-        if(typeof lastLocalWrittenJSON !== "undefined")
+        lastApplied = json; lastSent = nextJSON;
+        stateDirty = mergedDiffers;
+        if(!mergedDiffers && typeof lastLocalWrittenJSON !== "undefined")
           lastLocalWrittenJSON = nextJSON;
+        if(mergedDiffers && typeof save === "function") save();
         return;
       }
       state = next;
+      stateDirty = mergedDiffers;
       lastApplied = json;
-      if(typeof lastLocalWrittenJSON !== "undefined")
+      /* Se il merge ha cambiato la pedina rispetto allo stato remoto,
+         la copia su disco è ancora quella vecchia: non segnare lo
+         stato unito come già scritto, o al ricarico la pedina
+         tornerebbe indietro. */
+      if(!mergedDiffers && typeof lastLocalWrittenJSON !== "undefined")
         lastLocalWrittenJSON = nextJSON;
       /* lastSent = stato sanificato locale: così l'intervallo di
          broadcast non rimanda indietro un eco dello stato appena
          ricevuto (eco che poteva revertire una modifica concorrente,
          es. un Danno appena applicato nel pannello staccato) */
       lastSent = stateJSON();
-      if(typeof selectedTokenRef !== "undefined")
-        selectedTokenRef = { kind:"char", id:state.selectedId };
+      if(typeof selectedTokenRef !== "undefined"){
+        var keepList = selectedTokenRef.kind === "creature"
+          ? state.creatures : state.characters;
+        if(!(keepList || []).some(function(x){
+             return x.id === selectedTokenRef.id; }))
+          selectedTokenRef = { kind:"char", id:state.selectedId };
+      }
       if(typeof fogCache !== "undefined") fogCache.key = "";
       if(typeof campaignDirty !== "undefined" &&
          typeof lastSavedJSON !== "undefined" && lastSavedJSON !== null)
-        campaignDirty = json !== lastSavedJSON;
+        campaignDirty = nextJSON !== lastSavedJSON;
       var done = function(){
-        if(typeof buildDice === "function") buildDice();
+        if(typeof buildDiceIfStale === "function" &&
+           typeof isShown === "function" && isShown(document.querySelector("#tab-dadi")))
+          buildDiceIfStale();
         if(typeof refreshAll === "function") refreshAll();
         if(typeof renderTokenQuick === "function") renderTokenQuick();
         if(panelMode === "mappa" && typeof fitView === "function"){
@@ -15090,24 +15682,82 @@ function bindExtensionEvents(){
       };
       if(typeof loadMapImage === "function") loadMapImage(done); else done();
       if(typeof publishPlayerSnapshot === "function") publishPlayerSnapshot();
+      if(mergedDiffers && typeof save === "function") save();
     }catch(e){
       syncErrorToast("Aggiornamento da un'altra finestra non applicato: ricarico la vista dallo stato locale.");
       try{ if(typeof refreshAll === "function") refreshAll(); }catch(e2){}
     }finally{ applying = false; }
   }
   document.addEventListener("focusout", function(){
-    if(pendingRemote && pendingIsStale()) dropStalePending();
+    if(pendingRemote && (pendingIsStale() || pendingSuperseded()))
+      dropStalePending();
     else if(pendingRemote && !remoteMustWait()){
-      var j = pendingRemote, pr = pendingPreserve;
-      pendingRemote = null; pendingPreserve = null; pendingSaveCounter = null;
-      setTimeout(function(){ applyRemote(j, null, null, pr); }, 60);
+      var taken = takePending();
+      setTimeout(function(){
+        applyRemote(taken.json, taken.origin, taken.rev, taken.preserve);
+      }, 60);
     }else if(pendingRemote) queuePendingRetry();
   });
+  /* --- sync leggera della pedina trascinata ---
+     Durante un drag lungo viaggia solo {kind,id,x,y} (throttle 50ms),
+     mai lo stato completo con mappa fotografica: le altre finestre
+     vedono la pedina muoversi senza jank né eco che la riporti
+     indietro. Lo stato completo parte una volta sola al rilascio. */
+  var tokenSendTimer = null, tokenSendLatest = null, tokenSendAt = 0;
+  window.__braciereTokenMoved = function(kind, id, x, y, final){
+    if(!channel) return;
+    tokenSendLatest = { type:"token-drag", origin:originId, kind:kind,
+                        id:id, x:x, y:y, selectedId:state.selectedId };
+    function send(){
+      tokenSendTimer = null; tokenSendAt = Date.now();
+      if(!tokenSendLatest) return;
+      try{ channel.postMessage(tokenSendLatest); }catch(e){}
+      tokenSendLatest = null;
+    }
+    if(final){
+      clearTimeout(tokenSendTimer);
+      send();
+    }else if(!tokenSendTimer){
+      var wait = 50 - (Date.now() - tokenSendAt);
+      if(wait <= 0) send();
+      else tokenSendTimer = setTimeout(send, wait);
+    }
+  };
+  function applyRemoteToken(d){
+    var list = d.kind === "creature" ? state.creatures : state.characters;
+    var ent = (list || []).filter(function(x){ return x.id === d.id; })[0];
+    if(!ent || !ent.token) return;
+    var w = state.map && state.map.w ? state.map.w : 1600;
+    var h = state.map && state.map.h ? state.map.h : 1120;
+    ent.token.x = Math.min(w, Math.max(0, +d.x || 0));
+    ent.token.y = Math.min(h, Math.max(0, +d.y || 0));
+    remoteTokenAt = Date.now();
+    window.__braciereRemoteTokenAt = remoteTokenAt;
+    if(pendingRemote)
+      pendingPreserve = { kind:d.kind, id:d.id,
+                          x:ent.token.x, y:ent.token.y };
+    var selectionChanged = false;
+    if(d.kind === "char" && d.selectedId &&
+       state.selectedId !== d.selectedId && !editableFocused()){
+      state.selectedId = d.selectedId;
+      selectionChanged = true;
+    }
+    if(typeof selectedTokenRef !== "undefined")
+      selectedTokenRef = { kind:d.kind, id:d.id };
+    if(selectionChanged){
+      if(typeof renderSheet === "function") renderSheet();
+      if(typeof renderTokens === "function") renderTokens();
+    }else{
+      if(typeof positionTokens === "function") positionTokens();
+    }
+    if(typeof renderTokenQuick === "function") renderTokenQuick();
+  }
   if(channel) channel.onmessage = function(e){
     var d = e.data || {};
-    if(d.type === "state" && d.origin !== originId)
-      applyRemote(d.json, d.origin, d.rev);
-    if(d.type === "request-state" && d.origin !== originId){
+    if(d.origin === originId) return;
+    if(d.type === "state") applyRemote(d.json, d.origin, d.rev);
+    else if(d.type === "token-drag") applyRemoteToken(d);
+    else if(d.type === "request-state"){
       lastSent = null; broadcast(true);
     }
   };
@@ -15127,8 +15777,13 @@ function bindExtensionEvents(){
      da ALTRE finestre, mai i propri — altrimenti un tiro appena finito
      verrebbe sovrascritto dallo stato salvato un istante prima. */
   try{
+    /* rimuove la chiave spazzatura «setItem» creata dalle versioni
+       precedenti assegnando direttamente a localStorage */
+    try{ if(window.localStorage.getItem("setItem") !== null &&
+            String(window.localStorage.getItem("setItem")).indexOf("function") === 0)
+           window.localStorage.removeItem("setItem"); }catch(e){}
     var origSetItem = window.localStorage.setItem.bind(window.localStorage);
-    window.localStorage.setItem = function(key, value){
+    var wrappedSetItem = function(key, value){
       if(key === STORE_KEY){
         try{
           var obj = JSON.parse(value);
@@ -15138,6 +15793,10 @@ function bindExtensionEvents(){
       }
       return origSetItem(key, value);
     };
+    /* defineProperty: assegnare a localStorage.setItem crea una chiave
+       omonima invece di sostituire il metodo */
+    Object.defineProperty(window.localStorage, "setItem",
+      { value:wrappedSetItem, configurable:true, writable:true });
   }catch(e){}
   try{ lastApplied = window.localStorage.getItem(STORE_KEY) || ""; }catch(e){}
   setInterval(function(){
@@ -15150,7 +15809,7 @@ function bindExtensionEvents(){
     }catch(e){
       syncErrorToast("Sincronizzazione tra finestre non riuscita: stato condiviso illeggibile.");
     }
-  }, 1500);
+  }, (window.__TAURI__ && window.__TAURI__.core) ? 1500 : 5000);
   window.addEventListener("storage", function(e){
     if(e.key === STORE_KEY && e.newValue){
       var meta = null;
@@ -15161,7 +15820,11 @@ function bindExtensionEvents(){
     if(e.key === UI_KEY && e.newValue && !panelMode){
       try{ var u = JSON.parse(e.newValue);
            ui.sideW = Math.min(640, Math.max(300, +u.sideW || 400));
-           ui.collapsed = !!u.collapsed; applyUi(); }catch(err){}
+           ui.collapsed = !!u.collapsed; applyUi();
+           if(typeof refreshVisibleSection === "function")
+             refreshVisibleSection(currentTabName);
+           if(typeof scheduleDrawMap === "function") scheduleDrawMap();
+      }catch(err){}
     }
   });
 
@@ -15208,13 +15871,24 @@ function bindExtensionEvents(){
        typeof scheduleTauriAutosave === "function") scheduleTauriAutosave();
   }, 30000);
   window.addEventListener("beforeunload", function(){
-    /* Scrivi solo modifiche locali non ancora trasmesse: chiudere una
-       finestra staccata con stato vecchio non deve sovrascrivere (e
-       far revertire) il lavoro più recente della finestra principale. */
+    /* Prima il merge di uno stato accodato (con pedina preservata),
+       poi scrivi solo modifiche locali non ancora trasmesse: chiudere
+       una finestra staccata con stato vecchio non deve sovrascrivere
+       il lavoro più recente delle altre finestre. */
     try{
-      var json = stateJSON();
-      if(json && json !== lastSent && json !== lastApplied)
-        window.localStorage.setItem(STORE_KEY, json);
+      if(pendingRemote){
+        if(pendingIsStale()){
+          pendingRemote = null; pendingPreserve = null;
+          pendingSaveCounter = null; setSyncPendingFlag();
+        }else{
+          var taken = takePending();
+          applyRemote(taken.json, taken.origin, taken.rev, taken.preserve, true);
+        }
+      }
+      if(stateDirty || savePending){
+        var json = stateJSON();
+        if(json) window.localStorage.setItem(STORE_KEY, json);
+      }
     }catch(e){}
   });
 
@@ -15223,7 +15897,7 @@ function bindExtensionEvents(){
   function dcDraft(){
     return {
       id: dcEditingId || "draft",
-      name: (document.querySelector("#dcName").value || "Finitura mia").slice(0,40),
+      name: (document.querySelector("#dcName").value.trim() || "Finitura mia").slice(0,40),
       base: document.querySelector("#dcBase").value,
       ink: document.querySelector("#dcInk").value,
       edge: document.querySelector("#dcEdge").value,
@@ -15257,6 +15931,7 @@ function bindExtensionEvents(){
     var warn = document.querySelector("#dcWarn");
     if(warn) warn.classList.toggle("show", ratio < 3);
     if(typeof Dice3D !== "undefined"){
+      if(Dice3D.ensure) Dice3D.ensure();
       Dice3D.setCustomFinish(d);
       if(!Dice3D.rolling()){
         Dice3D.idle();
@@ -15265,6 +15940,8 @@ function bindExtensionEvents(){
     }
   }
   function dcRenderList(){
+    if(typeof isShown === "function" &&
+       !isShown(document.querySelector("#tab-dadi"))) return;
     var list = document.querySelector("#dcList");
     if(!list) return;
     var customs = state.diceCustom || [];
@@ -15276,6 +15953,7 @@ function bindExtensionEvents(){
         '<button type="button" class="btn small danger" data-dc-del="' + esc(d.id) + '">Elimina</button></div>';
     }).join("") : '<p class="dice-hint" style="margin:0">Nessuna finitura personalizzata salvata.</p>';
   }
+  window.__braciereRenderDiceCustom = dcRenderList;
   function dcOpen(custom){
     var ed = document.querySelector("#diceEditor");
     ed.hidden = false;
@@ -15311,6 +15989,10 @@ function bindExtensionEvents(){
   if(dcSave) dcSave.addEventListener("click", function(){
     var d = dcDraft();
     if(!state.diceCustom) state.diceCustom = [];
+    var editingExisting = dcEditingId && state.diceCustom.some(function(x){
+      return x.id === dcEditingId; });
+    if(!editingExisting &&
+       capReached(state.diceCustom, CAPS.diceCustom, "finiture personalizzate")) return;
     if(dcEditingId){
       var i = state.diceCustom.findIndex(function(x){ return x.id === dcEditingId; });
       if(i >= 0) state.diceCustom[i] = d; else state.diceCustom.push(d);
@@ -15447,8 +16129,10 @@ function bindExtensionEvents(){
       if(env === "qualsiasi") return all;
       var keys = ENV[env] || [];
       var picked = all.filter(function(m){
-        var n = (m.name + " " + m.type).toLowerCase();
-        return keys.some(function(k){ return n.indexOf(k) >= 0; });
+        /* parole intere: «Caporale» non è un «capo» */
+        var words = (m.name + " " + m.type).toLowerCase()
+          .split(/[^a-zà-ÿ]+/).filter(Boolean);
+        return keys.some(function(k){ return words.indexOf(k) >= 0; });
       });
       if(picked.length) return picked;
       genFallbackNote = "Nessun mostro disponibile per l'ambiente scelto: " +
@@ -15473,10 +16157,20 @@ function bindExtensionEvents(){
         genResult.adjusted >= th[2] ? "Difficile" :
         genResult.adjusted >= th[1] ? "Media" : "Facile";
       var el = document.querySelector("#genSummary");
+      var reqLabel = { facile:"Facile", media:"Media",
+                       difficile:"Difficile", mortale:"Mortale" }[genResult.requested];
+      var mismatch = reqLabel && count > 0 && label !== reqLabel
+        ? '<div style="color:var(--ember);font-weight:700;margin-top:5px">' +
+          "Con i mostri disponibili non arrivo a «" + reqLabel +
+          "» per questo gruppo: il risultato è " + label.toLowerCase() +
+          ". Modifica le quantità o aggiungi mostri più " +
+          (label === "Facile" || (reqLabel === "Mortale" && label !== "Mortale")
+            ? "forti" : "deboli") + ".</div>"
+        : "";
       if(el) el.innerHTML = "Difficoltà stimata: <b>" + label + "</b> · " + count +
         " mostri · " + xp.toLocaleString("it-IT") + " PE (" +
         genResult.adjusted.toLocaleString("it-IT") + " corretti) per " + partyCount +
-        " personaggi di livello " + partyLevel + ".";
+        " personaggi di livello " + partyLevel + "." + mismatch;
       document.querySelector("#genPlaceBtn").disabled = count === 0;
     }
     function genRender(){
@@ -15540,7 +16234,10 @@ function bindExtensionEvents(){
           best = { qty:qty, count:count, xp:xp, adjusted:adjusted, score:score };
       }
       genResult = best;
-      if(genResult) genResult.fallbackNote = genFallbackNote;
+      if(genResult){
+        genResult.requested = diff;
+        genResult.fallbackNote = genFallbackNote;
+      }
       genRender();
     }
     document.querySelector("#genBtn").addEventListener("click", generate);
@@ -15672,8 +16369,13 @@ function bindExtensionEvents(){
         if(add[2] !== m[2]) return null;
         return (parseInt(m[1], 10) + parseInt(add[1], 10)) + "d" + m[2] + m[3];
       }
-      if(/\+1 dardo/.test(scaling))
-        return (parseInt(m[1], 10) + 1) + "d" + m[2] + m[3];
+      if(/\+1 dardo/.test(scaling)){
+        /* ogni dardo fa 1d4+1: 3d4+3 con +1 slot diventa 4d4+4 */
+        var flatM = /^\+(\d+)$/.exec(m[3] || "");
+        var flat = flatM ? parseInt(flatM[1], 10) + 1 : null;
+        return (parseInt(m[1], 10) + 1) + "d" + m[2] +
+          (flat != null ? "+" + flat : m[3]);
+      }
       return null;
     }
     function normTxt(t){
@@ -15681,15 +16383,21 @@ function bindExtensionEvents(){
         .replace(/[\u0300-\u036f]/g, "");
     }
     function render(){
+      if(typeof isShown === "function" &&
+         !isShown(document.querySelector("#tab-incantesimi"))) return;
       var q = normTxt(document.querySelector("#spellSearch").value || "");
       var lv = document.querySelector("#spellLevel").value;
       var sc = document.querySelector("#spellSchool").value;
       var cl = document.querySelector("#spellClass").value;
       var fl = document.querySelector("#spellFlag").value;
       var favs = state.spellFavs || [];
+      var qTokens = q.split(/\s+/).filter(Boolean);
       var found = SPELLS.filter(function(x){
-        return (!q || normTxt(x[0] + " " + x[2] + " " + x[3] + " " + x[9])
-                .indexOf(q) >= 0) &&
+        var hay = normTxt(x[0] + " " + x[2] + " " + x[3] + " " + x[4] + " " +
+          x[5] + " " + x[6] + " " + x[9] + " " + (x[11] || "") +
+          ((x[10] || "").indexOf("C") >= 0 ? " concentrazione" : "") +
+          ((x[10] || "").indexOf("R") >= 0 ? " rituale" : ""));
+        return qTokens.every(function(t){ return hay.indexOf(t) >= 0; }) &&
                (!lv || x[1] === lv) && (!sc || x[2] === sc) &&
                (!cl || x[3].indexOf(cl) >= 0) &&
                (!fl || (fl === "fav" ? favs.indexOf(x[0]) >= 0
@@ -15753,6 +16461,11 @@ function bindExtensionEvents(){
           " (" + (assign.getAttribute("data-spell-level") === "Trucchetto"
             ? "trucchetto" : "livello " + assign.getAttribute("data-spell-level")) + ")";
         var already = (c.notes || "").indexOf(line) >= 0;
+        if(!already && ((c.notes || "") + "\n" + line).trim().length > 4000){
+          showGlobalToast("Note di " + c.name + " piene (4000 caratteri): libera spazio prima di annotare «" +
+            assign.getAttribute("data-spell-assign") + "».", true);
+          return;
+        }
         if(!already)
           c.notes = ((c.notes || "") + "\n" + line).trim().slice(0, 4000);
         save(); renderSheet();
@@ -15775,12 +16488,18 @@ function bindExtensionEvents(){
    pronto o stato arrivato dopo), adatta la vista appena possibile. */
 (function(){
   if(window.__BRACIERE_PANEL_MODE__ !== "mappa") return;
-  var tries = 0;
+  var tries = 0, lastW = 0, lastH = 0;
   var iv = setInterval(function(){
     tries++;
     try{
+      var vp = document.querySelector("#mapViewport");
+      var w = vp ? vp.clientWidth : 0, h = vp ? vp.clientHeight : 0;
       if(typeof view !== "undefined" && typeof fitView === "function" &&
-         !view.userMoved) fitView();
+         !view.userMoved && w && h &&
+         (!view.fitted || w !== lastW || h !== lastH)){
+        fitView();
+        lastW = w; lastH = h;
+      }
     }catch(e){}
     if(tries >= 12) clearInterval(iv);
   }, 400);

@@ -14,7 +14,60 @@ iframe `dist/index.html`): l'app funziona
 **offline** e i salvataggi locali restano sul dispositivo, nella cartella
 dati dell'app, tra un riavvio e l'altro.
 
-**Versione: 1.3.1** · Identifier dell'app: `local.mauro.braciere`
+**Versione: 1.3.2** · Identifier dell'app: `local.mauro.braciere`
+
+## Novità della 1.3.2
+
+- **Giro completo di debug dell'interfaccia**: sincronizzazione tra
+  finestre senza race (stato in sospeso consegnato all'apertura,
+  payload incompleti rifiutati invece di azzerare le schede, niente
+  eco di salvataggio a vuoto), scroll delle sezioni preservato allo
+  switch, tetti di sicurezza coerenti tra import e uso con avviso
+  quando un limite viene raggiunto. **Vista giocatori**: anonimizzazione
+  completa (niente nomi, HP o dettagli dei mostri sotto nebbia o
+  nascosti, sagome coperte dalla nebbia, salute mostrata solo come
+  fascia), pedine e sagome coerenti con la mappa del DM. **Combattimento
+  e dadi**: passaggio di turno corretto anche rimuovendo chi è di turno,
+  sagome e righello geometricamente esatti, tetto ai dadi fisici
+  simultanei con ripiego dichiarato (la fisica del lancio è invariata),
+  formule con modificatori grandi gestite, Dardo incantato corretto
+  (4d4+4), ricerca incantesimi per parole, campi numerici ripuliti,
+  generatore incontri con avviso di difficoltà. **Mappa e libreria**:
+  pinch con terzo dito, trascinamento pedine sbloccato alla perdita di
+  fuoco, libreria mappe robusta (duplicati, miniature, eliminazioni),
+  autosave con coda sicura e flush alla chiusura, cache della nebbia
+  più leggera.
+- **Finestre più affidabili**: chiusa la finestra principale con
+  pannelli o vista giocatori ancora aperti, un doppio clic su una
+  campagna (o il click sull'icona nel Dock su macOS) la ricrea e
+  consegna il file; le finestre nuove restano dentro l'area di lavoro
+  del monitor della principale, anche con più monitor e coordinate
+  negative, e nascono centrate se la principale è minimizzata; la
+  chiusura manuale della vista giocatori o di un pannello viene
+  rilevata dal frontend, e `focus` la riapre.
+- **Vista giocatori ancora più protetta**: dalla finestra giocatori
+  non si possono più creare finestre DM con `window.open`, un link
+  esterno contenente `#player`/`#panel=…` si apre nel browser invece
+  di diventare una finestra di Braciere, e le pagine `localhost` non
+  restano più nella webview con il ponte nativo.
+- **Salvataggi più sicuri**: la scrittura atomica segue i link
+  simbolici (il file puntato viene aggiornato, il link non viene
+  distrutto) e conserva i permessi; forzare l'estensione `.braciere`
+  non sovrascrive più in silenzio un file esistente non confermato
+  nel dialogo; una campagna vuota viene rifiutata; i nomi `CON`,
+  `PRN`, `COM1`… non rompono più il salvataggio su Windows; tetti di
+  lunghezza in byte per nomi con emoji/caratteri multibyte; BOM UTF-8
+  tollerato in lettura; dialoghi di file serializzati (niente
+  dialoghi impilati da finestre diverse).
+- **Backup e recenti robusti**: rotazione insensibile a
+  maiuscole/minuscole (Windows/macOS), cartelle con nome da backup
+  ignorate, registro recenti con tetto di dimensione e compatibilità
+  con formati vecchi, niente riscrittura del registro a ogni autosave
+  se la campagna è già in cima.
+- **Sincronizzazione**: un inoltro di stato fallito viene ritentato
+  una volta invece di lasciare le finestre indietro fino alla
+  modifica successiva; export oltre 100 MB rifiutato prima della
+  codifica; coda delle campagne da doppio clic limitata.
 
 ## Novità della 1.3.1
 
@@ -244,7 +297,7 @@ sistemi e carica gli installer come **artifact** della run:
 1. Crea un repository GitHub e carica il contenuto di questa cartella
    (la cartella `.github/` deve stare alla radice del repository).
 2. Vai su **Actions → Build Braciere → Run workflow**
-   (oppure crea un tag `v1.3.1` e fai push: parte da sola).
+   (oppure crea un tag `v1.3.2` e fai push: parte da sola).
 3. A fine run, scarica gli artifact `Braciere-macOS universal`,
    `Braciere-Windows` e `Braciere-Linux`: dentro trovi `.dmg`, `.msi` /
    `-setup.exe`, `.deb` / `.AppImage`.
