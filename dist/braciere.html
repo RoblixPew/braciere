@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
-<title>Braciere — tavolo D&amp;D</title>
+<title>Braciere 1.3.0 — tavolo D&amp;D</title>
 <script>
 /* Modalità giocatori: decisa subito, prima di costruire l'interfaccia DM.
    #player (anche #/player) o ?player=1 bastano da soli: nessun opener,
@@ -693,7 +693,7 @@ html.player-mode-boot #playerWindow{display:flex!important}
 }
 @media (prefers-reduced-motion:reduce){.player-screen *{transition:none!important;animation:none!important}}
 
-/* ---------- 1.2.0: mappa protagonista, pannelli staccabili ---------- */
+/* ---------- mappa protagonista, pannelli staccabili ---------- */
 :root{--side-w:400px}
 .topbar{padding:7px 14px;gap:10px}
 .brand .mark{width:34px;height:34px}
@@ -897,6 +897,139 @@ html.panel-mode-boot .panel-head{display:flex}
 .side-tabs button svg{width:13px;height:13px}
 .side-tabs .side-tools{padding:0 2px;gap:0}
 .side-tabs .side-tools button{width:30px;height:34px;min-height:34px}
+/* ================= 1.3.0: sezioni separate e rifinitura UI ================= */
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,
+summary:focus-visible,a:focus-visible,[tabindex]:focus-visible,[role="tab"]:focus-visible{
+  outline:3px solid var(--ember);outline-offset:2px}
+.section-card{background:color-mix(in srgb,var(--panel2) 62%,var(--panel));
+  border:1px solid var(--line);border-radius:14px;padding:13px 13px 14px;margin:0 0 12px;
+  box-shadow:0 2px 8px rgba(74,52,20,.07)}
+.section-card>.section-title:first-child,.section-card>.init-head:first-child{margin-top:0}
+.section-card .section-title{margin-top:2px}
+.section-card .bar-card,.section-card .vital,.section-card .stat,
+.section-card .attack-card,.section-card .enc-result,.section-card .dice-editor,
+.section-card .spell-card{background:var(--panel)}
+.section-card .field input,.section-card .field textarea,
+.section-card .atk-row input,.section-card .npc-form input,
+.section-card .spell-search,.section-card .spell-filters select{background:var(--panel)}
+.section-card .dice-stage{margin:0}
+.section-card .history-head .section-title{margin-top:0!important}
+#tab-mostri .gen-box{margin:0 0 12px}
+#tab-archivio .arch-card{border-radius:14px}
+.sheet-foot{margin-top:2px}
+/* tab laterali: due righe pulite con separatore, icone+testo leggibili */
+@media (min-width:1024px){
+  .side-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;
+    overflow:visible;scrollbar-width:auto}
+  .side-tabs button{padding:9px 4px;font-size:13px;gap:6px;min-height:44px;white-space:nowrap}
+  .side-tabs button svg{display:block;width:16px;height:16px}
+  .side-tabs button:nth-child(-n+3){border-bottom:1px solid var(--line)}
+  .side-tabs button[aria-selected="true"]{color:var(--ink);
+    background:color-mix(in srgb,var(--ember) 13%,transparent);
+    box-shadow:inset 0 -3px 0 var(--ember)}
+  .side-tabs .side-tools{grid-row:span 2;flex-direction:column;justify-content:center;
+    padding:2px 4px;border-left:1px solid var(--line)}
+  .side-tabs .side-tools button{width:40px;height:40px;min-height:40px}
+}
+.side-tabs button[aria-selected="true"]{color:var(--ink)}
+/* target frequenti almeno 38-40px */
+.btn{min-height:40px}.btn.small{min-height:40px;padding:7px 11px}
+.map-toolbar .btn,.map-tools .btn,.tool-btn{min-height:40px}
+.segmented button,.cond-chip,.preset,.set-btn,.custom-row .btn{min-height:40px}
+.tchip .eye-btn,.tchip .center-btn{width:40px;height:40px}
+.init-row .mini{min-width:40px;min-height:40px}
+.prof-dot{min-width:40px;min-height:40px}
+.history .reroll{width:40px;height:40px}
+.spell-card h4 .fav{width:40px;height:40px}
+#diceOverlay .cap button,#rollToast button{width:40px;height:40px}
+.map-tools-wrap summary{min-height:40px}
+.view-nav button{min-height:40px}
+/* vitals personaggio allineati come i mostri */
+#tab-schede .vital{display:flex;flex-direction:column;align-items:stretch}
+#tab-schede .vital label{min-height:30px;display:flex;align-items:flex-end;
+  justify-content:center;line-height:1.25;text-align:center}
+#tab-schede .vital input,#tab-schede .vital button{margin-top:auto}
+#tab-schede .stat .sn{min-height:30px;display:flex;align-items:flex-end;
+  justify-content:center;line-height:1.25}
+#tab-schede .roll-row{min-height:42px}
+/* card PV/PE coerenti: niente testo schiacciato, input mai tagliati */
+.bar-card .head{gap:8px;flex-wrap:wrap}
+.bar-card .head span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.bar-card .head b{flex:none;white-space:nowrap}
+.bar-card .hp-actions input{flex:0 1 72px;min-width:58px}
+.bar-card .field input{min-width:0}
+.bars{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:560px){.bars{grid-template-columns:minmax(0,1fr)}}
+/* Tiri d20 compatto: niente pill vuota enorme */
+.adv-row{flex-wrap:wrap}
+.segmented{max-width:100%}
+.segmented button{flex:0 1 auto;white-space:nowrap}
+.sheet-id .adv-row{margin-top:0;gap:7px}
+.sheet-id .segmented{flex:1 1 auto}
+.sheet-id .segmented button{flex:1 1 0;padding:7px 6px;font-size:12.5px}
+/* pannello stretto: righe responsive senza overflow */
+.atk-row{grid-template-columns:minmax(0,1fr) 64px minmax(76px,.8fr) auto auto auto}
+.atk-row .field{min-width:0}
+.npc-form{grid-template-columns:minmax(0,1fr) 62px 62px 62px}
+.npc-form input{min-width:0}
+.spell-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+.spell-filters select{min-width:0;text-overflow:ellipsis}
+.dice-editor .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dice-editor .grid>div{min-width:0}
+.monster-grid{grid-template-columns:minmax(0,1fr) 84px 92px}
+.monster-grid .field{min-width:0}
+.attack-grid{grid-template-columns:minmax(0,1fr) 76px minmax(88px,.9fr)}
+.attack-grid .field{min-width:0}
+@media (max-width:430px){
+  .atk-row{grid-template-columns:minmax(0,1fr) 58px minmax(70px,.8fr) auto auto auto;gap:4px}
+  .atk-row .btn{padding:7px 7px}
+  .npc-form{grid-template-columns:minmax(0,1fr) 54px 54px 54px;gap:5px}
+  .monster-grid{grid-template-columns:minmax(0,1fr) 72px 84px}
+  .dice-editor .grid{grid-template-columns:minmax(0,1fr)}
+  .vitals,.monster-vitals{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .roll-list{grid-template-columns:minmax(0,1fr)}
+}
+/* toolbar mappa: una riga scorrevole, non ruba altezza alla mappa */
+.map-toolbar{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.map-toolbar>*{flex:none}
+.map-tools{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.map-tools .grp{flex-wrap:nowrap;flex:none}
+.token-bar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+#tokenChips{flex-wrap:nowrap}
+@media (max-width:1023px){
+  .map-toolbar{flex-wrap:nowrap;overflow-x:auto}
+  .token-bar{flex-wrap:nowrap;overflow-x:auto}
+  #tokenChips{display:flex;flex-wrap:nowrap}
+  .tchip{flex:none}
+}
+/* modale sopra anteprima giocatori; toast globale sopra tutto tranne modale */
+.player-screen{z-index:120}
+.modal-back{z-index:200}
+#globalToast{position:fixed;left:50%;transform:translate(-50%,16px);
+  bottom:calc(18px + var(--bottom-pad));z-index:190;width:min(560px,calc(100vw - 28px));
+  display:flex;align-items:center;gap:11px;background:rgba(36,26,16,.96);color:#f6e8cb;
+  border:1px solid #8a6a24;border-radius:14px;padding:11px 13px;box-shadow:var(--shadow);
+  opacity:0;visibility:hidden;transition:opacity .22s ease,transform .22s ease}
+#globalToast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+#globalToast.err{border-color:var(--bad)}
+#globalToast .txt{flex:1;min-width:0;font-size:13.5px;font-weight:700;line-height:1.45}
+#globalToast button{border:0;background:transparent;color:#d8c49c;width:40px;height:40px;
+  border-radius:50%;font-size:18px;flex:none;cursor:pointer}
+#globalToast[hidden]{display:none}
+html.panel-mode-boot.panel-iniziativa #tab-sessione .session-notes-card{display:none!important}
+#sideSplitter:focus-visible{outline:3px solid var(--ember);outline-offset:-1px}
+.tchip .chip-name{border:0;background:transparent;color:inherit;font:inherit;font-weight:700;
+  min-height:40px;padding:4px 2px;cursor:pointer;text-align:left}
+
+/* 1.3.0 rifinitura: zoom e Stacca mappa sempre visibili, mai fuori schermo */
+.map-toolbar{flex-wrap:wrap;overflow:visible;row-gap:6px}
+.map-toolbar .zoom-ctl{margin-left:auto;display:inline-flex;align-items:center;gap:5px}
+.map-tools{flex-wrap:wrap;overflow:visible}
+.sheet-id .segmented{flex-wrap:nowrap;border-radius:14px}
+.sheet-id .segmented button{white-space:normal;line-height:1.15}
+.sheet-id input{min-width:0}
+
 </style>
 </head>
 <body data-view="mappa">
@@ -941,8 +1074,8 @@ html.panel-mode-boot .panel-head{display:flex}
   <div class="brand">
     <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg></span>
     <span>
-      <span class="t1">Tavolo della sessione</span>
-      <span class="t2">Il tavolo della sessione: mappa, schede, mostri e dadi</span>
+      <span class="t1">Braciere</span>
+      <span class="t2">Tavolo della sessione · versione 1.3.0</span>
     </span>
   </div>
   <nav class="view-nav" aria-label="Sezioni">
@@ -955,8 +1088,8 @@ html.panel-mode-boot .panel-head{display:flex}
     <button type="button" data-view-btn="archivio" aria-pressed="false"><svg class="ic"><use href="#i-archive"/></svg>Archivio</button>
   </nav>
   <button type="button" class="btn small" id="sideToggleBtn" style="margin-left:auto" title="Mostra o nascondi il pannello laterale (schede, dadi…)"><svg class="ic"><use href="#i-panel"/></svg><span>Pannello</span></button>
-  <button type="button" class="campaign-chip" id="campaignChip" style="margin-left:0" title="Campagna: apri l'Archivio per salvare o aprire un file .braciere"><span class="dot"></span><span class="nm" id="campaignChipName">Campagna</span><small id="campaignChipState">salvata</small></button>
-  <span class="autosave-lbl" id="autosaveLbl" role="status" title="Salvataggio automatico"></span>
+  <button type="button" class="campaign-chip" id="campaignChip" style="margin-left:0" title="Campagna: apri l'Archivio per salvare o aprire un file .braciere"><span class="dot"></span><span class="nm" id="campaignChipName">Campagna</span><small id="campaignChipState">copia sul dispositivo</small></button>
+  <span class="autosave-lbl" id="autosaveLbl" role="status" title="Salvataggio automatico">Autosave pronto</span>
   <button type="button" class="last-roll" id="lastRoll" style="margin-left:0" hidden title="Apri i dadi">
     <span class="n" id="lastRollN">–</span><span class="l" id="lastRollL"></span>
   </button>
@@ -982,7 +1115,7 @@ html.panel-mode-boot .panel-head{display:flex}
         <button type="button" class="btn" id="zoomIn" aria-label="Aumenta zoom">+</button>
         <button type="button" class="btn" id="fitBtn" title="Adatta alla vista"><svg class="ic"><use href="#i-fit"/></svg><span>Adatta</span></button>
       </span>
-      <button type="button" class="btn detach-btn" data-detach="mappa" title="Stacca la mappa del DM in una finestra separata (altro monitor). Contiene i segreti: per Discord usa la Finestra giocatori"><svg class="ic"><use href="#i-detach"/></svg>Stacca mappa</button>
+      <button type="button" class="btn detach-btn" data-detach="mappa" aria-label="Stacca la mappa del DM in una finestra separata" title="Stacca la mappa del DM in una finestra separata (altro monitor). Contiene i segreti: per Discord usa la Finestra giocatori"><svg class="ic"><use href="#i-detach"/></svg>Stacca mappa</button>
       <input type="file" id="mapFile" accept="image/*" hidden aria-label="Scegli un'immagine per la mappa">
     </div>
 
@@ -1111,37 +1244,38 @@ html.panel-mode-boot .panel-head{display:flex}
       <button type="button" class="btn small" id="tokenQuickVis">Nascondi ai giocatori</button>
       <label class="sr-only" for="tokenQuickCond">Condizione da applicare o togliere</label>
       <select id="tokenQuickCond" style="border:1px solid var(--line);background:var(--panel2);border-radius:9px;padding:7px;min-height:38px;font-weight:700"></select>
-      <button type="button" class="btn small" id="tokenQuickCondBtn">Condizione ±</button>
+      <button type="button" class="btn small" id="tokenQuickCondBtn">Applica/togli condizione</button>
       <button type="button" class="btn small danger" id="tokenQuickRemove" hidden>Togli pedina</button>
     </div>
   </section>
 
-  <div id="sideSplitter" role="separator" aria-orientation="vertical" title="Trascina per ridimensionare il pannello laterale" aria-label="Ridimensiona pannello laterale"></div>
+  <div id="sideSplitter" role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="300" aria-valuemax="640" aria-valuenow="400" title="Trascina, oppure usa le frecce sinistra/destra, per ridimensionare il pannello laterale" aria-label="Ridimensiona pannello laterale"></div>
   <!-- ============ PANNELLO LATERALE ============ -->
   <aside id="sidePanel">
     <div class="panel-head" style="padding:10px 14px 0"><span class="ttl" id="panelHeadTitle">Braciere</span><span class="sub">Finestra staccata · sincronizzata</span></div>
-    <nav class="side-tabs" aria-label="Pannelli">
-      <button type="button" data-tab-btn="schede" aria-pressed="true"><svg class="ic"><use href="#i-sheet"/></svg>Schede</button>
-      <button type="button" data-tab-btn="mostri" aria-pressed="false"><svg class="ic"><use href="#i-sword"/></svg>Mostri</button>
-      <button type="button" data-tab-btn="dadi" aria-pressed="false"><svg class="ic"><use href="#i-dice"/></svg>Dadi</button>
-      <button type="button" data-tab-btn="sessione" aria-pressed="false"><svg class="ic"><use href="#i-turn"/></svg>Sessione</button>
-      <button type="button" data-tab-btn="incantesimi" aria-pressed="false" aria-label="Incantesimi"><svg class="ic"><use href="#i-object"/></svg>Magie</button>
-      <button type="button" data-tab-btn="archivio" aria-pressed="false"><svg class="ic"><use href="#i-archive"/></svg>Archivio</button>
+    <nav class="side-tabs" role="tablist" aria-label="Pannelli">
+      <button type="button" id="tabbtn-schede" role="tab" data-tab-btn="schede" aria-pressed="true" aria-selected="true" aria-controls="tab-schede"><svg class="ic"><use href="#i-sheet"/></svg>Schede</button>
+      <button type="button" id="tabbtn-mostri" role="tab" data-tab-btn="mostri" aria-pressed="false" aria-selected="false" aria-controls="tab-mostri"><svg class="ic"><use href="#i-sword"/></svg>Mostri</button>
+      <button type="button" id="tabbtn-dadi" role="tab" data-tab-btn="dadi" aria-pressed="false" aria-selected="false" aria-controls="tab-dadi"><svg class="ic"><use href="#i-dice"/></svg>Dadi</button>
+      <button type="button" id="tabbtn-sessione" role="tab" data-tab-btn="sessione" aria-pressed="false" aria-selected="false" aria-controls="tab-sessione"><svg class="ic"><use href="#i-turn"/></svg>Sessione</button>
+      <button type="button" id="tabbtn-incantesimi" role="tab" data-tab-btn="incantesimi" aria-pressed="false" aria-selected="false" aria-controls="tab-incantesimi" aria-label="Incantesimi"><svg class="ic"><use href="#i-object"/></svg>Magie</button>
+      <button type="button" id="tabbtn-archivio" role="tab" data-tab-btn="archivio" aria-pressed="false" aria-selected="false" aria-controls="tab-archivio"><svg class="ic"><use href="#i-archive"/></svg>Archivio</button>
       <span class="side-tools">
-        <button type="button" id="detachSideBtn" title="Stacca questo pannello in una finestra separata"><svg class="ic"><use href="#i-detach"/></svg></button>
-        <button type="button" id="sideCollapseBtn" title="Nascondi il pannello laterale"><svg class="ic"><use href="#i-panel"/></svg></button>
+        <button type="button" id="detachSideBtn" title="Stacca questo pannello in una finestra separata" aria-label="Stacca questo pannello in una finestra separata"><svg class="ic"><use href="#i-detach"/></svg></button>
+        <button type="button" id="sideCollapseBtn" title="Nascondi il pannello laterale" aria-label="Nascondi il pannello laterale"><svg class="ic"><use href="#i-panel"/></svg></button>
       </span>
     </nav>
     <div class="tab-scroll">
 
       <!-- ===== SCHEDE ===== -->
-      <section class="tab-panel" id="tab-schede" aria-label="Schede personaggio">
+      <section class="tab-panel" id="tab-schede" role="tabpanel" aria-labelledby="tabbtn-schede" aria-label="Schede personaggio">
         <div class="char-head">
           <div id="charChips"></div>
           <button type="button" class="btn small" id="addCharBtn"><svg class="ic"><use href="#i-plus"/></svg>Nuovo</button>
         </div>
 
         <article id="sheet">
+          <div class="section-card" aria-label="Identità del personaggio">
           <div class="sheet-top">
             <div class="portrait-wrap">
               <div class="portrait" id="portraitBox"><span class="initial" id="portraitInitial">?</span></div>
@@ -1153,9 +1287,9 @@ html.panel-mode-boot .panel-head{display:flex}
               <input type="file" id="portraitFile" accept="image/*" hidden aria-label="Scegli un'immagine per il ritratto">
             </div>
             <div class="sheet-id">
-              <div class="field"><label for="fName">Nome</label><input id="fName" type="text" autocomplete="off"></div>
+              <div class="field"><label for="fName">Nome</label><input id="fName" type="text" maxlength="60" autocomplete="off"></div>
               <div class="id-grid">
-                <div class="field"><label for="fClass">Classe e stirpe</label><input id="fClass" type="text" autocomplete="off" placeholder="Es. Ranger mezzelfo"></div>
+                <div class="field"><label for="fClass">Classe e stirpe</label><input id="fClass" type="text" maxlength="60" autocomplete="off" placeholder="Es. Ranger mezzelfo"></div>
                 <div class="field"><label for="fLevel">Livello</label><input id="fLevel" type="number" min="1" max="20" step="1"></div>
               </div>
               <div class="adv-row" style="margin-top:2px">
@@ -1168,7 +1302,9 @@ html.panel-mode-boot .panel-head{display:flex}
               </div>
             </div>
           </div>
+          </div>
 
+          <div class="section-card" aria-label="Punti vita, esperienza e valori">
           <div class="bars">
             <div class="bar-card">
               <div class="head"><span>Punti vita</span><b><span id="hpNow">0</span> / <span id="hpMaxLbl">0</span></b></div>
@@ -1192,15 +1328,15 @@ html.panel-mode-boot .panel-head{display:flex}
               </div>
             </div>
             <div class="bar-card">
-              <div class="head"><span>Esperienza</span><b id="xpNow">0 XP</b></div>
+              <div class="head"><span>Esperienza</span><b id="xpNow">0 PE</b></div>
               <div class="bar"><i id="xpFill"></i></div>
               <div class="sub" id="xpSub"></div>
               <div class="hp-actions">
-                <label class="sr-only" for="xpAmount">XP da aggiungere</label>
+                <label class="sr-only" for="xpAmount">PE da aggiungere</label>
                 <input id="xpAmount" type="number" min="0" step="10" value="100">
-                <button type="button" class="btn small" id="xpAddBtn">Aggiungi XP</button>
+                <button type="button" class="btn small" id="xpAddBtn">Aggiungi PE</button>
               </div>
-              <div class="field" style="margin-top:9px"><label for="fXp">XP totali</label><input id="fXp" type="number" min="0" step="1"></div>
+              <div class="field" style="margin-top:9px"><label for="fXp">PE totali</label><input id="fXp" type="number" min="0" step="1"></div>
             </div>
           </div>
 
@@ -1208,37 +1344,48 @@ html.panel-mode-boot .panel-head{display:flex}
             <div class="vital"><label for="fAc">Classe armatura</label><input id="fAc" type="number" step="1"></div>
             <div class="vital"><label>Iniziativa</label><button type="button" id="initRoll" title="Tira iniziativa">+0</button></div>
             <div class="vital"><label for="fSpeed">Velocità (m)</label><input id="fSpeed" type="number" min="0" step="0.5"></div>
-            <div class="vital"><label>Competenza</label><button type="button" id="profLbl" title="Bonus di competenza dal livello">+2</button></div>
+            <div class="vital"><label>Competenza</label><button type="button" id="profLbl" title="Tira 1d20 + bonus di competenza" aria-label="Tira 1d20 più bonus di competenza">+2</button></div>
           </div>
 
           <h3 class="section-title">Condizioni <span class="hint">tocca per applicare o togliere</span></h3>
           <div class="cond-chips" id="condChips"></div>
+          </div>
 
+          <div class="section-card">
           <h3 class="section-title">Caratteristiche <span class="hint">tocca il modificatore per tirare</span></h3>
           <div class="stats-grid" id="statsGrid"></div>
+          </div>
 
+          <div class="section-card">
           <h3 class="section-title">Tiri salvezza <span class="hint">il punto segna la competenza</span></h3>
           <div class="roll-list" id="savesList"></div>
+          </div>
 
+          <div class="section-card">
           <h3 class="section-title">Abilità</h3>
           <div class="roll-list" id="skillsList"></div>
+          </div>
 
+          <div class="section-card">
           <h3 class="section-title">Attacco</h3>
           <div class="attack-card">
             <div class="attack-grid">
-              <div class="field"><label for="fAtkName">Arma / incantesimo</label><input id="fAtkName" type="text" autocomplete="off"></div>
+              <div class="field"><label for="fAtkName">Arma / incantesimo</label><input id="fAtkName" type="text" maxlength="50" autocomplete="off"></div>
               <div class="field"><label for="fAtkBonus">Bonus</label><input id="fAtkBonus" type="number" step="1"></div>
-              <div class="field"><label for="fAtkDamage">Danni</label><input id="fAtkDamage" type="text" autocomplete="off" placeholder="1d8+3"></div>
+              <div class="field"><label for="fAtkDamage">Danni</label><input id="fAtkDamage" type="text" maxlength="30" autocomplete="off" placeholder="1d8+3"></div>
             </div>
             <div class="attack-actions">
               <button type="button" class="btn primary" id="attackHitBtn"><svg class="ic"><use href="#i-sword"/></svg>Colpire</button>
               <button type="button" class="btn" id="attackDmgBtn"><svg class="ic"><use href="#i-dice"/></svg>Danni</button>
             </div>
           </div>
+          </div>
 
+          <div class="section-card">
           <h3 class="section-title">Note</h3>
           <div class="field"><label class="sr-only" for="fNotes">Note, inventario, incantesimi</label>
-            <textarea id="fNotes" placeholder="Inventario, incantesimi preparati, legami, promemoria di sessione…"></textarea>
+            <textarea id="fNotes" maxlength="4000" placeholder="Inventario, incantesimi preparati, legami, promemoria di sessione…"></textarea>
+          </div>
           </div>
 
           <div class="sheet-foot">
@@ -1250,7 +1397,7 @@ html.panel-mode-boot .panel-head{display:flex}
       </section>
 
       <!-- ===== MOSTRI ===== -->
-      <section class="tab-panel" id="tab-mostri" aria-label="Mostri e incontri" hidden>
+      <section class="tab-panel" id="tab-mostri" role="tabpanel" aria-labelledby="tabbtn-mostri" aria-label="Mostri e incontri" hidden>
         <div class="arch-status" id="monsterStatus" role="status"></div>
         <div class="char-head">
           <div class="monster-chips" id="monsterChips" style="flex:1;margin:0"></div>
@@ -1258,35 +1405,45 @@ html.panel-mode-boot .panel-head{display:flex}
         </div>
 
         <article id="monsterEditor">
+          <div class="section-card" aria-label="Editor mostro">
           <div class="monster-grid">
-            <div class="field"><label for="mName">Nome</label><input id="mName" type="text" autocomplete="off"></div>
-            <div class="field"><label for="mCr">Grado sfida</label><input id="mCr" type="text" autocomplete="off" placeholder="1/4"></div>
+            <div class="field"><label for="mName">Nome</label><input id="mName" type="text" maxlength="60" autocomplete="off"></div>
+            <div class="field"><label for="mCr">Grado sfida</label><input id="mCr" type="text" maxlength="12" autocomplete="off" placeholder="1/4"></div>
             <div class="field"><label>Valore</label><input id="mXpLbl" type="text" readonly tabindex="-1" aria-label="Punti esperienza del mostro"></div>
           </div>
-          <div class="field" style="margin-top:8px"><label for="mType">Tipo e taglia</label><input id="mType" type="text" autocomplete="off" placeholder="Es. Umanoide piccolo"></div>
+          <div class="field" style="margin-top:8px"><label for="mType">Tipo e taglia</label><input id="mType" type="text" maxlength="60" autocomplete="off" placeholder="Es. Umanoide piccolo"></div>
           <div class="monster-vitals">
             <div class="vital"><label for="mAc">Classe armatura</label><input id="mAc" type="number" step="1"></div>
             <div class="vital"><label for="mHp">Punti vita</label><input id="mHp" type="number" min="1" step="1"></div>
             <div class="vital"><label for="mSpeed">Velocità (m)</label><input id="mSpeed" type="number" min="0" step="0.5"></div>
-            <div class="vital"><label for="monsterQty">Copie</label><input id="monsterQty" type="number" min="1" max="30" step="1" value="1"></div>
+            <div class="vital"><label for="monsterQty">Quantità da piazzare</label><input id="monsterQty" type="number" min="1" max="30" step="1" value="1"></div>
           </div>
           <div class="attack-actions">
             <button type="button" class="btn primary" id="spawnMonsterBtn"><svg class="ic"><use href="#i-cross"/></svg>Aggiungi alla mappa + iniziativa</button>
           </div>
+          </div>
 
+          <div class="section-card">
           <h3 class="section-title">Caratteristiche <span class="hint">tocca il modificatore per tirare</span></h3>
           <div class="stats-grid" id="mStats"></div>
+          </div>
 
+          <div class="section-card">
           <h3 class="section-title">Tiri salvezza <span class="hint">il punto segna la competenza</span></h3>
           <div class="roll-list" id="mSaves"></div>
+          </div>
 
+          <div class="section-card">
           <h3 class="section-title">Attacchi <span class="hint">spada = colpire, dado = danni</span></h3>
           <div id="mAttacks"></div>
           <button type="button" class="btn small" id="addAttackBtn"><svg class="ic"><use href="#i-plus"/></svg>Aggiungi attacco</button>
+          </div>
 
+          <div class="section-card">
           <h3 class="section-title">Tratti e note del DM</h3>
           <div class="field"><label class="sr-only" for="mTraits">Tratti e note del DM</label>
-            <textarea id="mTraits" placeholder="Resistenze, sensi, tattiche, segreti: i giocatori non vedono mai questa scheda."></textarea>
+            <textarea id="mTraits" maxlength="3000" placeholder="Resistenze, sensi, tattiche, segreti: i giocatori non vedono mai questa scheda."></textarea>
+          </div>
           </div>
 
           <div class="sheet-foot">
@@ -1295,6 +1452,7 @@ html.panel-mode-boot .panel-head{display:flex}
           </div>
         </article>
 
+        <div class="section-card" aria-label="Costruttore di incontri">
         <h3 class="section-title">Costruttore di incontri</h3>
         <p class="dice-hint" style="margin-top:0">Scegli quanti mostri di ciascun tipo, indica numero e livello dei personaggi: Braciere stima la difficoltà con le soglie standard. «Avvia incontro» piazza le pedine e tira l'iniziativa di tutti.</p>
         <div class="party-row">
@@ -1307,10 +1465,12 @@ html.panel-mode-boot .panel-head{display:flex}
           <button type="button" class="btn primary" id="startEncounterBtn"><svg class="ic"><use href="#i-sword"/></svg>Avvia incontro</button>
           <button type="button" class="btn" id="clearEncounterBtn">Azzera quantità</button>
         </div>
+        </div>
       </section>
 
       <!-- ===== DADI ===== -->
-      <section class="tab-panel" id="tab-dadi" aria-label="Dadi" hidden>
+      <section class="tab-panel" id="tab-dadi" role="tabpanel" aria-labelledby="tabbtn-dadi" aria-label="Dadi" hidden>
+        <div class="section-card" aria-label="Vassoio dei dadi">
         <div class="dice-stage">
           <div id="diceStage3d" title="Trascina sul vassoio e rilascia per lanciare, tocca per ripetere l'ultimo tiro">
             <div id="diceCanvasWrap"></div>
@@ -1320,7 +1480,9 @@ html.panel-mode-boot .panel-head{display:flex}
           <div class="rlabel" id="rollLabel" aria-live="polite">Pronto a tirare</div>
           <div class="rdetail" id="rollDetail">Scegli un dado, una formula, oppure tocca un modificatore sulla scheda.</div>
         </div>
+        </div>
 
+        <div class="section-card" aria-label="Finiture e preferenze dei dadi">
         <div class="dice-controls">
           <div>
             <span class="lbl" id="diceSetsLbl">Set di dadi</span>
@@ -1364,10 +1526,12 @@ html.panel-mode-boot .panel-head{display:flex}
         </div>
         <p class="dice-hint">I dadi vengono lanciati davvero nel vassoio: il risultato si legge
           dalla faccia in alto quando si fermano. <b>Trascina sul vassoio e rilascia</b> per imprimere
-          direzione e forza al lancio, tocca il vassoio o premi <b>Spazio</b> per ripetere l'ultimo tiro,
+          direzione e forza al lancio, tocca il vassoio o premi <b>Spazio</b> (fuori dai pulsanti) per ripetere l'ultimo tiro,
           <b>D</b> per un d20. Un dado appoggiato o fuori dal vassoio è viziato e viene rilanciato.
           Formule con tenuta: <b>4d6kh3</b> tiene i tre dadi più alti, <b>2d20kl1</b> il più basso.</p>
+        </div>
 
+        <div class="section-card" aria-label="Formula dei dadi">
         <div class="dice-grid" id="diceGrid"></div>
 
         <div class="adv-row">
@@ -1386,16 +1550,20 @@ html.panel-mode-boot .panel-head{display:flex}
         </form>
         <div class="formula-error" id="formulaError" role="alert"></div>
         <div class="presets" id="formulaPresets"></div>
+        </div>
 
+        <div class="section-card" aria-label="Cronologia dei tiri">
         <div class="history-head">
           <h3 class="section-title" style="margin:14px 0 4px;flex:1">Cronologia</h3>
           <button type="button" class="btn small" id="clearHistoryBtn">Svuota</button>
         </div>
         <ul class="history" id="historyList"></ul>
+        </div>
       </section>
 
       <!-- ===== SESSIONE ===== -->
-      <section class="tab-panel" id="tab-sessione" aria-label="Sessione e iniziativa" hidden>
+      <section class="tab-panel" id="tab-sessione" role="tabpanel" aria-labelledby="tabbtn-sessione" aria-label="Sessione e iniziativa" hidden>
+        <div class="section-card" aria-label="Iniziativa">
         <div class="init-head">
           <h3>Iniziativa</h3>
           <span class="round-badge" id="roundBadge">Round 1</span>
@@ -1407,7 +1575,9 @@ html.panel-mode-boot .panel-head{display:flex}
         </div>
         <ol class="init-list" id="initList"></ol>
         <p class="init-empty" id="initEmpty">Nessuno in iniziativa. Tira per il gruppo oppure aggiungi un avversario qui sotto: l'ordine, il round e il turno attivo restano salvati.</p>
+        </div>
 
+        <div class="section-card" aria-label="Aggiungi avversario">
         <h3 class="section-title">Aggiungi avversario</h3>
         <form class="npc-form" id="npcForm">
           <label class="sr-only" for="npcName">Nome</label>
@@ -1420,15 +1590,19 @@ html.panel-mode-boot .panel-head{display:flex}
           <input id="npcAc" type="number" step="1" value="13" aria-label="Classe armatura">
           <button type="submit" class="btn"><svg class="ic"><use href="#i-plus"/></svg>Aggiungi all'iniziativa</button>
         </form>
-        <p class="dice-hint">Campi: nome, iniziativa, punti vita, classe armatura. Tocca un nome in lista per selezionare la scheda e centrare la pedina.</p>
+        <p class="dice-hint">Campi: nome, iniziativa, punti vita, classe armatura. Tocca un nome in lista per selezionare la scheda e centrare la pedina, senza cambiare turno.</p>
+        </div>
 
+        <div class="section-card session-notes-card" aria-label="Note di sessione">
         <h3 class="section-title">Note di sessione</h3>
         <label class="sr-only" for="sessionNotes">Note di sessione</label>
-        <textarea id="sessionNotes" placeholder="Obiettivi, PNG incontrati, tesori, promesse, fili da riprendere la prossima volta…"></textarea>
+        <textarea id="sessionNotes" maxlength="6000" placeholder="Obiettivi, PNG incontrati, tesori, promesse, fili da riprendere la prossima volta…"></textarea>
+        </div>
       </section>
 
       <!-- ===== INCANTESIMI ===== -->
-      <section class="tab-panel" id="tab-incantesimi" aria-label="Compendio incantesimi" hidden>
+      <section class="tab-panel" id="tab-incantesimi" role="tabpanel" aria-labelledby="tabbtn-incantesimi" aria-label="Compendio incantesimi" hidden>
+        <div class="section-card" aria-label="Filtri incantesimi">
         <input class="spell-search" id="spellSearch" type="search" placeholder="Cerca un incantesimo…" autocomplete="off" aria-label="Cerca un incantesimo">
         <div class="spell-filters">
           <select id="spellLevel" aria-label="Livello"><option value="">Tutti i livelli</option></select>
@@ -1440,11 +1614,14 @@ html.panel-mode-boot .panel-head{display:flex}
           </select>
         </div>
         <p class="dice-hint" style="margin-top:0">Compendio essenziale di incantesimi SRD, riassunti in parole nostre. «Tira» lancia i dadi dell'effetto; «Alla scheda» lo annota sul personaggio selezionato.</p>
+        </div>
+        <div class="section-card" aria-label="Risultati incantesimi">
         <div id="spellList"></div>
+        </div>
       </section>
 
       <!-- ===== ARCHIVIO ===== -->
-      <section class="tab-panel" id="tab-archivio" aria-label="Archivio" hidden>
+      <section class="tab-panel" id="tab-archivio" role="tabpanel" aria-labelledby="tabbtn-archivio" aria-label="Archivio" hidden>
         <div class="arch-status" id="archStatus" role="status"></div>
 
         <div class="arch-card">
@@ -1453,7 +1630,7 @@ html.panel-mode-boot .panel-head{display:flex}
           <div class="campaign-name-row">
             <label class="sr-only" for="campaignNameInput">Nome della campagna</label>
             <input id="campaignNameInput" type="text" maxlength="80" autocomplete="off" placeholder="Nome della campagna">
-            <span class="save-state" id="saveStateLbl">✓ Salvata</span>
+            <span class="save-state" id="saveStateLbl">Copia di lavoro su questo dispositivo</span>
           </div>
           <div class="arch-actions">
             <button type="button" class="btn primary" id="saveCampaignBtn"><svg class="ic"><use href="#i-download"/></svg>Salva campagna</button>
@@ -1476,7 +1653,7 @@ html.panel-mode-boot .panel-head{display:flex}
           <p>Tutte le mappe della campagna: immagini caricate o fogli disegnati, ognuna con il suo disegno, la sua nebbia e le sue sagome. Tocca «Apri» per cambiare mappa al tavolo; il nome si modifica direttamente nella scheda.</p>
           <div class="arch-actions">
             <button type="button" class="btn" id="saveMapAsBtn"><svg class="ic"><use href="#i-plus"/></svg>Salva mappa attuale come nuova</button>
-            <button type="button" class="btn" id="exportMapBtn"><svg class="ic"><use href="#i-download"/></svg>Scarica mappa PNG</button>
+            <button type="button" class="btn" id="exportMapBtn"><svg class="ic"><use href="#i-download"/></svg>Scarica PNG DM con segreti</button>
           </div>
           <div class="library-grid" id="libraryGrid"></div>
         </div>
@@ -1485,12 +1662,12 @@ html.panel-mode-boot .panel-head{display:flex}
           <h3>Finestre staccabili</h3>
           <p>Stacca mappa, schede, dadi o iniziativa in finestre separate, utili con più monitor: restano sincronizzate in tempo reale con questa finestra. Attenzione: la <b>mappa staccata è la mappa del DM</b>, con spilli segreti e pedine nascoste — per condividere su Discord usa la <b>Finestra giocatori</b> qui sotto, che mostra solo ciò che i giocatori devono vedere.</p>
           <div class="detach-grid">
-            <button type="button" class="btn" data-detach="mappa">Stacca mappa</button>
-            <button type="button" class="btn" data-detach="schede">Stacca schede</button>
-            <button type="button" class="btn" data-detach="dadi">Stacca dadi</button>
-            <button type="button" class="btn" data-detach="iniziativa">Stacca iniziativa</button>
-            <button type="button" class="btn" data-detach="mostri">Stacca mostri</button>
-            <button type="button" class="btn" data-detach="sessione">Stacca sessione</button>
+            <button type="button" class="btn" data-detach="mappa" aria-label="Stacca la mappa del DM in una finestra separata">Stacca mappa</button>
+            <button type="button" class="btn" data-detach="schede" aria-label="Stacca le schede in una finestra separata">Stacca schede</button>
+            <button type="button" class="btn" data-detach="dadi" aria-label="Stacca i dadi in una finestra separata">Stacca dadi</button>
+            <button type="button" class="btn" data-detach="iniziativa" aria-label="Stacca l'iniziativa in una finestra separata">Stacca iniziativa</button>
+            <button type="button" class="btn" data-detach="mostri" aria-label="Stacca i mostri in una finestra separata">Stacca mostri</button>
+            <button type="button" class="btn" data-detach="sessione" aria-label="Stacca la sessione in una finestra separata">Stacca sessione</button>
           </div>
         </div>
         <div class="arch-card">
@@ -1503,7 +1680,7 @@ html.panel-mode-boot .panel-head{display:flex}
         </div>
 
         <div class="arch-card">
-          <h3>App desktop e browser</h3>
+          <h3>App desktop e browser · Braciere 1.3.0</h3>
           <p class="kbd-hint">
             Braciere gira come <b>app desktop</b> su Mac, Windows e Linux e allo stesso modo nel <b>browser</b>: il file campagna .braciere è lo stesso ovunque. Nell'app desktop Salva e Apri usano i dialoghi del sistema e un backup automatico silenzioso protegge il lavoro; nel browser Salva scarica il file e Apri lo ricarica dal selettore.
           </p>
@@ -1513,12 +1690,13 @@ html.panel-mode-boot .panel-head{display:flex}
           <h3>Scorciatoie da tastiera</h3>
           <p class="kbd-hint">
             <b>Ctrl/Cmd+S</b> salva la campagna · <b>Ctrl/Cmd+O</b> apri campagna ·
-            <b>Spazio</b> ripete l'ultimo tiro · <b>D</b> tira 1d20 ·
-            <b>1–6</b> cambia sezione (Mappa, Schede, Mostri, Dadi, Sessione, Archivio) ·
+            <b>Spazio</b> ripete l'ultimo tiro (su un pulsante, Spazio lo attiva) · <b>D</b> tira 1d20 ·
+            <b>1–7</b> cambia sezione (Mappa, Schede, Mostri, Dadi, Sessione, Magie, Archivio) ·
             <b>V</b> muovi · <b>R</b> righello · <b>N</b> nebbia rivela · <b>G</b> sagome ·
             <b>P</b> vista giocatori · <b>,</b> e <b>.</b> ruotano la sagoma selezionata ·
             <b>Esc</b> annulla strumento, misura o anteprima ·
             nell'editor <b>Ctrl+Z / Ctrl+Y</b> annulla e ripete, <b>Canc</b> elimina la selezione.
+            Le scorciatoie a lettera/numero valgono fuori dai campi di testo e dai dialoghi.
           </p>
         </div>
 
@@ -1536,7 +1714,7 @@ html.panel-mode-boot .panel-head{display:flex}
   </aside>
 </main>
 
-<div class="player-screen" id="playerPreview" hidden aria-label="Anteprima vista giocatori"></div>
+<div class="player-screen" id="playerPreview" hidden role="dialog" aria-modal="true" aria-label="Anteprima vista giocatori"></div>
 <div class="player-screen" id="playerWindow" hidden aria-label="Vista giocatori">
   <!-- Stato d'attesa statico: visibile subito con #player, anche prima
        (o senza) l'inizializzazione completa. buildPlayerScreen lo sostituisce. -->
@@ -1563,6 +1741,8 @@ html.panel-mode-boot .panel-head{display:flex}
   <button type="button" id="toastClose" aria-label="Chiudi risultato">×</button>
 </div>
 
+<div id="globalToast" role="status" aria-live="polite" hidden><span class="txt" id="globalToastText"></span><button type="button" id="globalToastClose" aria-label="Chiudi avviso">×</button></div>
+
 <div class="modal-back" id="modalBack" hidden>
   <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalText">
     <h3 id="modalTitle"></h3>
@@ -1583,6 +1763,10 @@ html.panel-mode-boot .panel-head{display:flex}
 var $ = function(s, r){ return (r||document).querySelector(s); };
 var $$ = function(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
 var clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
+/* Numero da campo: lo zero legittimo resta zero, il default vale solo
+   per vuoto/non numerico. */
+var numOr = function(v, d){ var n = parseFloat(String(v).replace(",", ".")); return isFinite(n) ? n : d; };
+var intOr = function(v, d){ var n = parseInt(v, 10); return isFinite(n) ? n : d; };
 var uid = function(){ return "id" + Date.now().toString(36) + Math.random().toString(36).slice(2,8); };
 var fmtMod = function(n){ return (n>=0?"+":"") + n; };
 var esc = function(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
@@ -1690,7 +1874,7 @@ function sanitizeCharacter(c, i){
   c = (c && typeof c === "object") ? c : {};
   var out = {
     id: typeof c.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(c.id) ? c.id : uid(),
-    name: String(c.name || "Senza nome").slice(0,60),
+    name: (String(c.name || "").trim() || "Senza nome").slice(0,60),
     cls: String(c.cls || "").slice(0,60),
     level: clamp(parseInt(c.level,10) || 1, 1, 20),
     color: /^#[0-9a-f]{6}$/i.test(c.color||"") ? c.color : PALETTE[(i||0) % PALETTE.length],
@@ -1712,7 +1896,7 @@ function sanitizeCharacter(c, i){
             y:isFinite((c.token||{}).y) ? clamp(+c.token.y,-200,8200) : WORLD.h/2 }
   };
   STATS.forEach(function(s){
-    out.stats[s.k] = clamp(parseInt((c.stats||{})[s.k],10) || 10, 1, 30);
+    out.stats[s.k] = clamp(intOr((c.stats||{})[s.k], 10), 1, 30);
     out.saveProf[s.k] = !!((c.saveProf||{})[s.k]);
   });
   SKILLS.forEach(function(sk){ out.skillProf[sk[0]] = !!((c.skillProf||{})[sk[0]]); });
@@ -1764,7 +1948,7 @@ function sanitizeMap(raw, fallback){
     ? "image" : (raw.type === "blank" ? "blank" : "sketch");
   var m = {
     type: type,
-    seed: parseInt(raw.seed,10) || 1,
+    seed: intOr(raw.seed, 1),
     name: String(raw.name || "Mappa").slice(0,80),
     image: typeof raw.image === "string" && DATA_IMG_RE.test(raw.image) ? raw.image : "",
     w: clamp(+raw.w || WORLD.w, 100, 8000),
@@ -1865,7 +2049,7 @@ function sanitizeMonster(m, i){
   m = (m && typeof m === "object") ? m : {};
   var out = {
     id: typeof m.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(m.id) ? m.id : uid(),
-    name: String(m.name || "Mostro").slice(0,60),
+    name: (String(m.name || "").trim() || "Mostro").slice(0,60),
     type: String(m.type || "").slice(0,60),
     cr: String(m.cr == null ? "1" : m.cr).slice(0,12),
     ac: isFinite(m.ac) ? clamp(+m.ac,0,40) : 12,
@@ -1883,7 +2067,7 @@ function sanitizeMonster(m, i){
     traits: String(m.traits || "").slice(0,3000)
   };
   STATS.forEach(function(s){
-    out.stats[s.k] = clamp(parseInt((m.stats||{})[s.k],10) || 10, 1, 30);
+    out.stats[s.k] = clamp(intOr((m.stats||{})[s.k], 10), 1, 30);
     out.saveProf[s.k] = !!((m.saveProf||{})[s.k]);
   });
   return out;
@@ -1991,7 +2175,7 @@ function sanitizeState(raw){
   s.map = sanitizeMap(raw.map, s.map);
   s.baseBackup = raw.baseBackup ? sanitizeMap(raw.baseBackup, null) : null;
   s.drawing = sanitizeDrawing(raw.drawing);
-  if(raw.grid) s.grid = { on: raw.grid.on !== false, size: clamp(+raw.grid.size || 50, 25, 100) };
+  if(raw.grid) s.grid = { on: raw.grid.on !== false, size: clamp(numOr(raw.grid.size, 50), 25, 100) };
   if(["normale","vantaggio","svantaggio"].indexOf(raw.adv) >= 0) s.adv = raw.adv;
   s.diceCustom = sanitizeDiceCustom(raw.diceCustom);
   if(DICE_SETS.some(function(d){ return d.id === raw.diceSet; }) ||
@@ -2024,8 +2208,8 @@ function sanitizeState(raw){
       }
       return out;
     })(),
-    partyCount: clamp(parseInt((raw.encounter||{}).partyCount,10) || 4, 1, 12),
-    partyLevel: clamp(parseInt((raw.encounter||{}).partyLevel,10) || 3, 1, 20)
+    partyCount: clamp(intOr((raw.encounter||{}).partyCount, 4), 1, 12),
+    partyLevel: clamp(intOr((raw.encounter||{}).partyLevel, 3), 1, 20)
   };
   if(Array.isArray(raw.maps) && raw.maps.length){
     s.maps = raw.maps.slice(0,40).map(sanitizeMapEntry);
@@ -2067,6 +2251,7 @@ function sanitizeState(raw){
       return { id: typeof h.id==="string"?h.id:uid(), time:+h.time||Date.now(),
                label:String(h.label||"").slice(0,120), formula:String(h.formula||"").slice(0,60),
                detail:String(h.detail||"").slice(0,400), total:+h.total,
+               kind: h.kind === "iniziativa" ? "iniziativa" : "",
                nat: isFinite(h.nat)?+h.nat:null, dice:dice };
     });
   }
@@ -2330,6 +2515,8 @@ function doRoll(formula, label, opts, onDone){
   var plan = planRoll(formula, label);
   if(!plan){
     $("#formulaError").textContent = "Formula non valida. Esempi: 1d20+5, 2d6+3, 4d6kh3, 1d8+1d6.";
+    if(typeof showGlobalToast === "function" && $("#tab-dadi").hidden)
+      showGlobalToast("Formula non valida: usa ad esempio 1d20+5, 2d6+3 o 4d6kh3.", true);
     return null;
   }
   $("#formulaError").textContent = "";
@@ -2340,6 +2527,7 @@ function doRoll(formula, label, opts, onDone){
     if(token !== rollToken) return;
     rollInFlight = false;
     var built = entryFromValues(plan, values);
+    built.entry.kind = opts.kind === "iniziativa" ? "iniziativa" : "";
     state.history.unshift(built.entry);
     state.history = state.history.slice(0,60);
     save();
@@ -2471,7 +2659,7 @@ function hideToast(){
 }
 
 /* ================= DADI 3D (three.js + motore fisico) =================
-   I dadi sono corpi rigidi veri (data:application/javascript;base64,LyogQnJhY2llcmUg4oCUIG1vdG9yZSBmaXNpY28gZGVpIGRhZGkuCiAgIENvcnBpIHJpZ2lkaSBwb2xpZWRyaWNpIHZlcmk6IG5lc3N1bmEgZ3VpZGEgdmVyc28gdW4gcmlzdWx0YXRvLgogICBMJ29yaWVudGFtZW50byBpbml6aWFsZSDDqCB1bmlmb3JtZSBzdWxsYSBzZmVyYSBkZWxsZSByb3RhemlvbmksIGlsCiAgIGxhbmNpbyBlbnRyYSBkYSB1biBib3JkbyBkZWwgdmFzc29pbyBlIGlsIHZhbG9yZSBzaSBsZWdnZSBzb2xvIGEKICAgZGFkbyBmZXJtbywgZGFsbGEgZmFjY2lhIHJpdm9sdGEgaW4gYWx0byAoZDQ6IGRhbCB2ZXJ0aWNlIGluIGFsdG8sCiAgIGNvbWUgc3VpIGRhZGkgdmVyaSBjb24gaSBudW1lcmkgYWdsaSBhbmdvbGkpLgogICBTY3JpcHQgY2xhc3NpY286IGluIGJyb3dzZXIgZXNwb25lIERpY2VFbmdpbmUsIGluIE5vZGUgbW9kdWxlLmV4cG9ydHMKICAgKGNvc8OsIGxhIHZhbGlkYXppb25lIGhlYWRsZXNzIHVzYSBlc2F0dGFtZW50ZSBxdWVzdG8gY29kaWNlKS4gKi8KdmFyIERpY2VFbmdpbmUgPSAoZnVuY3Rpb24oKXsKICAidXNlIHN0cmljdCI7CgogIHZhciBCT1VORFMgPSB7IHg6IDMuNjIsIHo6IDIuMDcsIHJhaWxUb3A6IDAuMzYsIHJhaWxXaWR0aDogMC4zMCwgdGFibGVZOiAtMC42MiB9OwogIHZhciBQQVJBTVMgPSB7CiAgICBncmF2aXR5OiAzNCwKICAgIGZsb29yTXU6IDAuNjYsIGZsb29yUmVzdDogMC4zMCwgICAgICAgIC8qIHJlc2luYSBzdSBjdW9pbyAqLwogICAgd2FsbE11OiAwLjI1LCB3YWxsUmVzdDogMC40NiwgICAgICAgICAgLyogbGVnbm8gZGVsIGJvcmRvICovCiAgICB0YWJsZU11OiAwLjQ1LCB0YWJsZVJlc3Q6IDAuMzgsCiAgICBkaWVNdTogMC4xOCwgZGllUmVzdDogMC40NSwgICAgICAgICAgICAvKiByZXNpbmEgc3UgcmVzaW5hICovCiAgICBhaXJMaW46IDAuMDYsIGFpckFuZzogMC4xMCwKICAgIGdyb3VuZExpbkRhbXA6IDAuNDAsIGdyb3VuZEFuZ0RhbXA6IDAuMjUsCiAgICBzbG9wOiAwLjAwMTUsIGJhdW1nYXJ0ZTogMC4yNSwgbWF4QmlhczogMS44LAogICAgaXRlcmF0aW9uczogMTIsCiAgICBzbGVlcExpbjogMC4xNiwgc2xlZXBBbmc6IDAuNTAsIHNsZWVwVGltZTogMC4xNCwgc2xlZXBBbGlnbjogMC45NCwKICAgIGNvY2tlZEFsaWduOiAwLjk2NSwgY29ja2VkU2xvd1RpbWU6IDAuNywKICAgIHJlc3RUaHJlc2hvbGQ6IDEuMgogIH07CgogIC8qIC0tLS0tLS0tLS0gdmV0dG9yaSAvIHF1YXRlcm5pb25pIChvZ2dldHRpIHNlbXBsaWNpLCByaXVzYXRpKSAtLS0tLS0tLS0tICovCiAgZnVuY3Rpb24gdjMoeCx5LHopeyByZXR1cm4geyB4Onh8fDAsIHk6eXx8MCwgejp6fHwwIH07IH0KICBmdW5jdGlvbiBxNCh4LHkseix3KXsgcmV0dXJuIHsgeDp4fHwwLCB5Onl8fDAsIHo6enx8MCwgdzp3PT1udWxsPzE6dyB9OyB9CiAgZnVuY3Rpb24gY2xhbXAodixhLGIpeyByZXR1cm4gdjxhP2E6KHY+Yj9iOnYpOyB9CiAgLyogcnVvdGEgaWwgdmV0dG9yZSB2IGNvbiBpbCBxdWF0ZXJuaW9uZSBxLCBzY3JpdmUgaW4gb3V0ICovCiAgZnVuY3Rpb24gcXJvdChxLCB2LCBvdXQpewogICAgdmFyIHg9cS54LCB5PXEueSwgej1xLnosIHc9cS53OwogICAgdmFyIGl4ID0gIHcqdi54ICsgeSp2LnogLSB6KnYueTsKICAgIHZhciBpeSA9ICB3KnYueSArIHoqdi54IC0geCp2Lno7CiAgICB2YXIgaXogPSAgdyp2LnogKyB4KnYueSAtIHkqdi54OwogICAgdmFyIGl3ID0gLXgqdi54IC0geSp2LnkgLSB6KnYuejsKICAgIG91dC54ID0gaXgqdyArIGl3Ki14ICsgaXkqLXogLSBpeioteTsKICAgIG91dC55ID0gaXkqdyArIGl3Ki15ICsgaXoqLXggLSBpeCotejsKICAgIG91dC56ID0gaXoqdyArIGl3Ki16ICsgaXgqLXkgLSBpeSoteDsKICAgIHJldHVybiBvdXQ7CiAgfQogIGZ1bmN0aW9uIHFyb3RJbnYocSwgdiwgb3V0KXsKICAgIHZhciB4PS1xLngsIHk9LXEueSwgej0tcS56LCB3PXEudzsKICAgIHZhciBpeCA9ICB3KnYueCArIHkqdi56IC0geip2Lnk7CiAgICB2YXIgaXkgPSAgdyp2LnkgKyB6KnYueCAtIHgqdi56OwogICAgdmFyIGl6ID0gIHcqdi56ICsgeCp2LnkgLSB5KnYueDsKICAgIHZhciBpdyA9IC14KnYueCAtIHkqdi55IC0geip2Lno7CiAgICBvdXQueCA9IGl4KncgKyBpdyoteCArIGl5Ki16IC0gaXoqLXk7CiAgICBvdXQueSA9IGl5KncgKyBpdyoteSArIGl6Ki14IC0gaXgqLXo7CiAgICBvdXQueiA9IGl6KncgKyBpdyoteiArIGl4Ki15IC0gaXkqLXg7CiAgICByZXR1cm4gb3V0OwogIH0KICAvKiBvcmllbnRhbWVudG8gZGF2dmVybyB1bmlmb3JtZSAoU2hvZW1ha2UpOiBuaWVudGUgYmlhcyBkYSBhbmdvbGkgZGkgRXVsZXJvICovCiAgZnVuY3Rpb24gcmFuZG9tUXVhdChybmcpewogICAgdmFyIHUxPXJuZygpLCB1Mj1ybmcoKSpNYXRoLlBJKjIsIHUzPXJuZygpKk1hdGguUEkqMjsKICAgIHZhciBhPU1hdGguc3FydCgxLXUxKSwgYj1NYXRoLnNxcnQodTEpOwogICAgcmV0dXJuIHE0KGEqTWF0aC5zaW4odTIpLCBhKk1hdGguY29zKHUyKSwgYipNYXRoLnNpbih1MyksIGIqTWF0aC5jb3ModTMpKTsKICB9CiAgZnVuY3Rpb24gcmFuZG9tRGlyKHJuZyl7CiAgICB2YXIgeiA9IHJuZygpKjItMSwgdCA9IHJuZygpKk1hdGguUEkqMiwgciA9IE1hdGguc3FydChNYXRoLm1heCgwLDEteip6KSk7CiAgICByZXR1cm4gdjMocipNYXRoLmNvcyh0KSwgeiwgcipNYXRoLnNpbih0KSk7CiAgfQoKICAvKiAtLS0tLS0tLS0tIGdlb21ldHJpYSBkZWkgcG9saWVkcmkgLS0tLS0tLS0tLSAqLwogIHZhciBQSEkgPSAoMStNYXRoLnNxcnQoNSkpLzI7CiAgZnVuY3Rpb24gc2hhcGVEZWYoc2lkZXMpewogICAgdmFyIHZlcnRzID0gW10sIGZhY2VzID0gW10sIGksIGosIGs7CiAgICBpZihzaWRlcyA9PT0gNCl7CiAgICAgIHZlcnRzID0gW1sxLDEsMV0sWzEsLTEsLTFdLFstMSwxLC0xXSxbLTEsLTEsMV1dLm1hcChmdW5jdGlvbih2KXsKICAgICAgICByZXR1cm4gW3ZbMF0qMC42MiwgdlsxXSowLjYyLCB2WzJdKjAuNjJdOwogICAgICB9KTsKICAgICAgZmFjZXMgPSBbWzAsMSwyXSxbMCwzLDFdLFswLDIsM10sWzEsMywyXV0ubWFwKGZ1bmN0aW9uKGlkeCl7IHJldHVybiB7IGlkeDppZHggfTsgfSk7CiAgICAgIC8qIGlsIHZhbG9yZSDDqCBkZWwgdmVydGljZTogbGEgZmFjY2lhIG9wcG9zdGEgYWwgdmVydGljZSBpIHZhbGUgaSsxICovCiAgICAgIGZhY2VzLmZvckVhY2goZnVuY3Rpb24oZil7CiAgICAgICAgZm9yKGk9MDtpPDQ7aSsrKSBpZihmLmlkeC5pbmRleE9mKGkpIDwgMCkgZi52YWx1ZSA9IGkrMTsKICAgICAgfSk7CiAgICAgIHJldHVybiBmaW5pc2hTaGFwZShzaWRlcywgdmVydHMsIGZhY2VzLCBbMSwyLDMsNF0pOwogICAgfQogICAgaWYoc2lkZXMgPT09IDYpewogICAgICB2YXIgaCA9IDAuNzg7CiAgICAgIFstMSwxXS5mb3JFYWNoKGZ1bmN0aW9uKGEpeyBbLTEsMV0uZm9yRWFjaChmdW5jdGlvbihiKXsgWy0xLDFdLmZvckVhY2goZnVuY3Rpb24oYyl7CiAgICAgICAgdmVydHMucHVzaChbYSpoLGIqaCxjKmhdKTsKICAgICAgfSk7IH0pOyB9KTsKICAgICAgdmFyIGRlZnMgPSBbW1swLDAsMV0sMV0sW1swLDAsLTFdLDZdLFtbMCwxLDBdLDJdLFtbMCwtMSwwXSw1XSxbWzEsMCwwXSwzXSxbWy0xLDAsMF0sNF1dOwogICAgICBmYWNlcyA9IGRlZnMubWFwKGZ1bmN0aW9uKGQpewogICAgICAgIHZhciBuID0gZFswXSwgYXhpcyA9IG5bMF0hPT0wPzA6KG5bMV0hPT0wPzE6MiksIHNpZ24gPSBuW2F4aXNdOwogICAgICAgIHZhciBpZHggPSBbXTsKICAgICAgICB2ZXJ0cy5mb3JFYWNoKGZ1bmN0aW9uKHYsIHZpKXsgaWYodltheGlzXSpzaWduID4gMCkgaWR4LnB1c2godmkpOyB9KTsKICAgICAgICByZXR1cm4geyBpZHg6IHNvcnRBcm91bmQodmVydHMsIGlkeCwgbiksIHZhbHVlOiBkWzFdIH07CiAgICAgIH0pOwogICAgICByZXR1cm4gZmluaXNoU2hhcGUoc2lkZXMsIHZlcnRzLCBmYWNlcywgbnVsbCk7CiAgICB9CiAgICBpZihzaWRlcyA9PT0gOCl7CiAgICAgIHZlcnRzID0gW1sxLjA0LDAsMF0sWy0xLjA0LDAsMF0sWzAsMS4wNCwwXSxbMCwtMS4wNCwwXSxbMCwwLDEuMDRdLFswLDAsLTEuMDRdXTsKICAgICAgWzEsLTFdLmZvckVhY2goZnVuY3Rpb24oc3gpeyBbMSwtMV0uZm9yRWFjaChmdW5jdGlvbihzeSl7IFsxLC0xXS5mb3JFYWNoKGZ1bmN0aW9uKHN6KXsKICAgICAgICBmYWNlcy5wdXNoKHsgaWR4OltzeD4wPzA6MSwgc3k+MD8yOjMsIHN6PjA/NDo1XSB9KTsKICAgICAgfSk7IH0pOyB9KTsKICAgICAgcmV0dXJuIGZpbmlzaFNoYXBlKHNpZGVzLCB2ZXJ0cywgZmFjZXMsIG51bGwpOwogICAgfQogICAgaWYoc2lkZXMgPT09IDEwKXsKICAgICAgdmFyIHMgPSAwLjg0LCByaW5nID0gW107CiAgICAgIGZvcihpPTA7aTwxMDtpKyspewogICAgICAgIHZhciBhID0gaSpNYXRoLlBJLzUsIHVwcGVyID0gaSUyPT09MDsKICAgICAgICByaW5nLnB1c2goW01hdGguY29zKGEpKnMsICh1cHBlcj8wLjIyOi0wLjIyKSpzLCBNYXRoLnNpbihhKSpzXSk7CiAgICAgIH0KICAgICAgdmVydHMgPSByaW5nLmNvbmNhdChbWzAsMS4yNSpzLDBdLFswLC0xLjI1KnMsMF1dKTsKICAgICAgZm9yKGk9MDtpPDU7aSsrKXsKICAgICAgICB2YXIgdTA9KDIqaSklMTAsIGwwPSgyKmkrMSklMTAsIHUxPSgyKmkrMiklMTAsIGwxPSgyKmkrMyklMTA7CiAgICAgICAgZmFjZXMucHVzaCh7IGlkeDpbMTAsdTAsbDAsdTFdIH0pOwogICAgICAgIGZhY2VzLnB1c2goeyBpZHg6WzExLGwwLHUxLGwxXSB9KTsKICAgICAgfQogICAgICByZXR1cm4gZmluaXNoU2hhcGUoc2lkZXMsIHZlcnRzLCBmYWNlcywgbnVsbCk7CiAgICB9CiAgICBpZihzaWRlcyA9PT0gMTIpewogICAgICBbLTEsMV0uZm9yRWFjaChmdW5jdGlvbihhKXsgWy0xLDFdLmZvckVhY2goZnVuY3Rpb24oYil7IFstMSwxXS5mb3JFYWNoKGZ1bmN0aW9uKGMpewogICAgICAgIHZlcnRzLnB1c2goW2EqMC41NixiKjAuNTYsYyowLjU2XSk7CiAgICAgIH0pOyB9KTsgfSk7CiAgICAgIFstMSwxXS5mb3JFYWNoKGZ1bmN0aW9uKGEpeyBbLTEsMV0uZm9yRWFjaChmdW5jdGlvbihiKXsKICAgICAgICB2ZXJ0cy5wdXNoKFswLGEqUEhJKjAuNTYsYi9QSEkqMC41Nl0pOwogICAgICAgIHZlcnRzLnB1c2goW2EvUEhJKjAuNTYsMCxiKlBISSowLjU2XSk7CiAgICAgICAgdmVydHMucHVzaChbYipQSEkqMC41NixhL1BISSowLjU2LDBdKTsKICAgICAgfSk7IH0pOwogICAgICB2YXIgbm9ybWFsczEyID0gW107CiAgICAgIFstMSwxXS5mb3JFYWNoKGZ1bmN0aW9uKGEpeyBbLTEsMV0uZm9yRWFjaChmdW5jdGlvbihiKXsKICAgICAgICBub3JtYWxzMTIucHVzaChbMCxhLGIqUEhJXSk7IG5vcm1hbHMxMi5wdXNoKFthLGIqUEhJLDBdKTsgbm9ybWFsczEyLnB1c2goW2IqUEhJLDAsYV0pOwogICAgICB9KTsgfSk7CiAgICAgIGZhY2VzID0gZmFjZXNGcm9tTm9ybWFscyh2ZXJ0cywgbm9ybWFsczEyLCA1KTsKICAgICAgcmV0dXJuIGZpbmlzaFNoYXBlKHNpZGVzLCB2ZXJ0cywgZmFjZXMsIG51bGwpOwogICAgfQogICAgLyogMjAgKi8KICAgIFstMSwxXS5mb3JFYWNoKGZ1bmN0aW9uKGEpeyBbLTEsMV0uZm9yRWFjaChmdW5jdGlvbihiKXsKICAgICAgdmVydHMucHVzaChbMCxhKjAuNTIsYipQSEkqMC41Ml0pOwogICAgICB2ZXJ0cy5wdXNoKFthKjAuNTIsYipQSEkqMC41MiwwXSk7CiAgICAgIHZlcnRzLnB1c2goW2IqUEhJKjAuNTIsMCxhKjAuNTJdKTsKICAgIH0pOyB9KTsKICAgIHZhciBub3JtYWxzMjAgPSBbXTsKICAgIFstMSwxXS5mb3JFYWNoKGZ1bmN0aW9uKGEpeyBbLTEsMV0uZm9yRWFjaChmdW5jdGlvbihiKXsgWy0xLDFdLmZvckVhY2goZnVuY3Rpb24oYyl7CiAgICAgIG5vcm1hbHMyMC5wdXNoKFthLGIsY10pOwogICAgfSk7IH0pOyB9KTsKICAgIFstMSwxXS5mb3JFYWNoKGZ1bmN0aW9uKGEpeyBbLTEsMV0uZm9yRWFjaChmdW5jdGlvbihiKXsKICAgICAgbm9ybWFsczIwLnB1c2goWzAsYSpQSEksYi9QSEldKTsgbm9ybWFsczIwLnB1c2goW2EvUEhJLDAsYipQSEldKTsgbm9ybWFsczIwLnB1c2goW2EqUEhJLGIvUEhJLDBdKTsKICAgIH0pOyB9KTsKICAgIGZhY2VzID0gZmFjZXNGcm9tTm9ybWFscyh2ZXJ0cywgbm9ybWFsczIwLCAzKTsKICAgIHJldHVybiBmaW5pc2hTaGFwZShzaWRlcywgdmVydHMsIGZhY2VzLCBudWxsKTsKICB9CiAgZnVuY3Rpb24gc29ydEFyb3VuZCh2ZXJ0cywgaWR4LCBuKXsKICAgIHZhciBjID0gWzAsMCwwXTsKICAgIGlkeC5mb3JFYWNoKGZ1bmN0aW9uKGkpeyBjWzBdKz12ZXJ0c1tpXVswXTsgY1sxXSs9dmVydHNbaV1bMV07IGNbMl0rPXZlcnRzW2ldWzJdOyB9KTsKICAgIGMgPSBjLm1hcChmdW5jdGlvbih4KXsgcmV0dXJuIHgvaWR4Lmxlbmd0aDsgfSk7CiAgICB2YXIgbmwgPSBNYXRoLnNxcnQoblswXSpuWzBdK25bMV0qblsxXStuWzJdKm5bMl0pOwogICAgdmFyIG5uID0gW25bMF0vbmwsIG5bMV0vbmwsIG5bMl0vbmxdOwogICAgdmFyIHJlZiA9IE1hdGguYWJzKG5uWzFdKSA8IDAuOTIgPyBbMCwxLDBdIDogWzAsMCwtMV07CiAgICB2YXIgdXAgPSByZWYubWFwKGZ1bmN0aW9uKHgsaSl7IHJldHVybiB4IC0gbm5baV0qKHJlZlswXSpublswXStyZWZbMV0qbm5bMV0rcmVmWzJdKm5uWzJdKTsgfSk7CiAgICB2YXIgdWwgPSBNYXRoLnNxcnQodXBbMF0qdXBbMF0rdXBbMV0qdXBbMV0rdXBbMl0qdXBbMl0pOwogICAgdXAgPSB1cC5tYXAoZnVuY3Rpb24oeCl7IHJldHVybiB4L3VsOyB9KTsKICAgIHZhciByaWdodCA9IFt1cFsxXSpublsyXS11cFsyXSpublsxXSwgdXBbMl0qbm5bMF0tdXBbMF0qbm5bMl0sIHVwWzBdKm5uWzFdLXVwWzFdKm5uWzBdXTsKICAgIHJldHVybiBpZHguc2xpY2UoKS5zb3J0KGZ1bmN0aW9uKGEsYil7CiAgICAgIHZhciBwYSA9IHZlcnRzW2FdLm1hcChmdW5jdGlvbih4LGkpeyByZXR1cm4geC1jW2ldOyB9KTsKICAgICAgdmFyIHBiID0gdmVydHNbYl0ubWFwKGZ1bmN0aW9uKHgsaSl7IHJldHVybiB4LWNbaV07IH0pOwogICAgICB2YXIgYWEgPSBNYXRoLmF0YW4yKHBhWzBdKnJpZ2h0WzBdK3BhWzFdKnJpZ2h0WzFdK3BhWzJdKnJpZ2h0WzJdLAogICAgICAgICAgICAgICAgICAgICAgICAgIHBhWzBdKnVwWzBdK3BhWzFdKnVwWzFdK3BhWzJdKnVwWzJdKTsKICAgICAgdmFyIGFiID0gTWF0aC5hdGFuMihwYlswXSpyaWdodFswXStwYlsxXSpyaWdodFsxXStwYlsyXSpyaWdodFsyXSwKICAgICAgICAgICAgICAgICAgICAgICAgICBwYlswXSp1cFswXStwYlsxXSp1cFsxXStwYlsyXSp1cFsyXSk7CiAgICAgIHJldHVybiBhYS1hYjsKICAgIH0pOwogIH0KICBmdW5jdGlvbiBmYWNlc0Zyb21Ob3JtYWxzKHZlcnRzLCBub3JtYWxzLCBwZXJGYWNlKXsKICAgIHJldHVybiBub3JtYWxzLm1hcChmdW5jdGlvbihuKXsKICAgICAgdmFyIG5sID0gTWF0aC5zcXJ0KG5bMF0qblswXStuWzFdKm5bMV0rblsyXSpuWzJdKTsKICAgICAgdmFyIG5uID0gW25bMF0vbmwsIG5bMV0vbmwsIG5bMl0vbmxdOwogICAgICB2YXIgb3JkZXIgPSB2ZXJ0cy5tYXAoZnVuY3Rpb24odixpKXsKICAgICAgICByZXR1cm4geyBpOmksIGQ6dlswXSpublswXSt2WzFdKm5uWzFdK3ZbMl0qbm5bMl0gfTsKICAgICAgfSkuc29ydChmdW5jdGlvbihhLGIpeyByZXR1cm4gYi5kLWEuZDsgfSkuc2xpY2UoMCxwZXJGYWNlKQogICAgICAgIC5tYXAoZnVuY3Rpb24obyl7IHJldHVybiBvLmk7IH0pOwogICAgICByZXR1cm4geyBpZHg6IHNvcnRBcm91bmQodmVydHMsIG9yZGVyLCBubikgfTsKICAgIH0pOwogIH0KICBmdW5jdGlvbiBmaW5pc2hTaGFwZShzaWRlcywgdmVydHMsIGZhY2VzLCB2ZXJ0ZXhWYWx1ZXMpewogICAgLyogbm9ybWFsaSwgY2VudHJvaWRpLCBvcmllbnRhbWVudG8gZGVsbGUgZmFjY2UgdmVyc28gbCdlc3Rlcm5vICovCiAgICBmYWNlcy5mb3JFYWNoKGZ1bmN0aW9uKGYpewogICAgICB2YXIgYyA9IFswLDAsMF07CiAgICAgIGYuaWR4LmZvckVhY2goZnVuY3Rpb24oaSl7IGNbMF0rPXZlcnRzW2ldWzBdOyBjWzFdKz12ZXJ0c1tpXVsxXTsgY1syXSs9dmVydHNbaV1bMl07IH0pOwogICAgICBjID0gYy5tYXAoZnVuY3Rpb24oeCl7IHJldHVybiB4L2YuaWR4Lmxlbmd0aDsgfSk7CiAgICAgIHZhciBuID0gWzAsMCwwXTsKICAgICAgZm9yKHZhciBpPTA7aTxmLmlkeC5sZW5ndGg7aSsrKXsKICAgICAgICB2YXIgYSA9IHZlcnRzW2YuaWR4W2ldXSwgYiA9IHZlcnRzW2YuaWR4WyhpKzEpJWYuaWR4Lmxlbmd0aF1dOwogICAgICAgIG5bMF0gKz0gKGFbMV0tYlsxXSkqKGFbMl0rYlsyXSk7CiAgICAgICAgblsxXSArPSAoYVsyXS1iWzJdKSooYVswXStiWzBdKTsKICAgICAgICBuWzJdICs9IChhWzBdLWJbMF0pKihhWzFdK2JbMV0pOwogICAgICB9CiAgICAgIGlmKG5bMF0qY1swXStuWzFdKmNbMV0rblsyXSpjWzJdIDwgMCl7IGYuaWR4ID0gZi5pZHguc2xpY2UoKS5yZXZlcnNlKCk7IG4gPSBuLm1hcChmdW5jdGlvbih4KXsgcmV0dXJuIC14OyB9KTsgfQogICAgICB2YXIgbmwgPSBNYXRoLnNxcnQoblswXSpuWzBdK25bMV0qblsxXStuWzJdKm5bMl0pIHx8IDE7CiAgICAgIGYubm9ybWFsID0gW25bMF0vbmwsIG5bMV0vbmwsIG5bMl0vbmxdOwogICAgICBmLmNlbnRyb2lkID0gYzsKICAgICAgZi5kaXN0ID0gTWF0aC5hYnMoY1swXSpmLm5vcm1hbFswXStjWzFdKmYubm9ybWFsWzFdK2NbMl0qZi5ub3JtYWxbMl0pOwogICAgfSk7CiAgICAvKiB2YWxvcmk6IGZhY2NlIG9wcG9zdGUgc29tbWFubyBzaWRlcysxIChkNCBlIGQ2IGdpw6AgYXNzZWduYXRpKSAqLwogICAgaWYoZmFjZXNbMF0udmFsdWUgPT0gbnVsbCl7CiAgICAgIHZhciB2YWx1ZXMgPSBmYWNlcy5tYXAoZnVuY3Rpb24oKXsgcmV0dXJuIG51bGw7IH0pLCBuZXh0ID0gMTsKICAgICAgZmFjZXMuZm9yRWFjaChmdW5jdGlvbihmLGkpewogICAgICAgIGlmKHZhbHVlc1tpXSAhPT0gbnVsbCkgcmV0dXJuOwogICAgICAgIHZhciBiZXN0PS0xLCBiZXN0RG90PTI7CiAgICAgICAgZmFjZXMuZm9yRWFjaChmdW5jdGlvbihnLGopewogICAgICAgICAgaWYoaj09PWkgfHwgdmFsdWVzW2pdIT09bnVsbCkgcmV0dXJuOwogICAgICAgICAgdmFyIGQgPSBmLm5vcm1hbFswXSpnLm5vcm1hbFswXStmLm5vcm1hbFsxXSpnLm5vcm1hbFsxXStmLm5vcm1hbFsyXSpnLm5vcm1hbFsyXTsKICAgICAgICAgIGlmKGQgPCBiZXN0RG90KXsgYmVzdERvdD1kOyBiZXN0PWo7IH0KICAgICAgICB9KTsKICAgICAgICB2YWx1ZXNbaV0gPSBuZXh0OwogICAgICAgIGlmKGJlc3QgPj0gMCkgdmFsdWVzW2Jlc3RdID0gc2lkZXMrMS1uZXh0OwogICAgICAgIG5leHQrKzsKICAgICAgfSk7CiAgICAgIGZhY2VzLmZvckVhY2goZnVuY3Rpb24oZixpKXsgZi52YWx1ZSA9IHZhbHVlc1tpXTsgfSk7CiAgICB9CiAgICB2YXIgcmFkaXVzID0gMDsKICAgIHZlcnRzLmZvckVhY2goZnVuY3Rpb24odil7CiAgICAgIHJhZGl1cyA9IE1hdGgubWF4KHJhZGl1cywgTWF0aC5zcXJ0KHZbMF0qdlswXSt2WzFdKnZbMV0rdlsyXSp2WzJdKSk7CiAgICB9KTsKICAgIHZhciBpbnJhZGl1cyA9IE1hdGgubWluLmFwcGx5KG51bGwsIGZhY2VzLm1hcChmdW5jdGlvbihmKXsgcmV0dXJuIGYuZGlzdDsgfSkpOwogICAgLyogc3BpZ29saSB1bmljaSAqLwogICAgdmFyIGVkZ2VNYXAgPSB7fSwgZWRnZXMgPSBbXTsKICAgIGZhY2VzLmZvckVhY2goZnVuY3Rpb24oZil7CiAgICAgIGZvcih2YXIgaT0wO2k8Zi5pZHgubGVuZ3RoO2krKyl7CiAgICAgICAgdmFyIGE9Zi5pZHhbaV0sIGI9Zi5pZHhbKGkrMSklZi5pZHgubGVuZ3RoXTsKICAgICAgICB2YXIga2V5ID0gYTxiID8gYSsifCIrYiA6IGIrInwiK2E7CiAgICAgICAgaWYoIWVkZ2VNYXBba2V5XSl7IGVkZ2VNYXBba2V5XT0xOyBlZGdlcy5wdXNoKFthLGJdKTsgfQogICAgICB9CiAgICB9KTsKICAgIC8qIHZvbHVtZSBlIHRlbnNvcmUgZCdpbmVyemlhIChkZWNvbXBvc2l6aW9uZSBpbiB0ZXRyYWVkcmkgZGFsIGNlbnRybykgKi8KICAgIHZhciB2b2x1bWUgPSAwLCBTID0gW1swLDAsMF0sWzAsMCwwXSxbMCwwLDBdXTsKICAgIGZhY2VzLmZvckVhY2goZnVuY3Rpb24oZil7CiAgICAgIGZvcih2YXIgaT0xO2k8Zi5pZHgubGVuZ3RoLTE7aSsrKXsKICAgICAgICB2YXIgYT12ZXJ0c1tmLmlkeFswXV0sIGI9dmVydHNbZi5pZHhbaV1dLCBjPXZlcnRzW2YuaWR4W2krMV1dOwogICAgICAgIHZhciBjeD1iWzFdKmNbMl0tYlsyXSpjWzFdLCBjeT1iWzJdKmNbMF0tYlswXSpjWzJdLCBjej1iWzBdKmNbMV0tYlsxXSpjWzBdOwogICAgICAgIHZhciB2b2wgPSAoYVswXSpjeCthWzFdKmN5K2FbMl0qY3opLzY7CiAgICAgICAgdm9sdW1lICs9IHZvbDsKICAgICAgICB2YXIgUD1bYVswXStiWzBdK2NbMF0sIGFbMV0rYlsxXStjWzFdLCBhWzJdK2JbMl0rY1syXV07CiAgICAgICAgdmFyIHB0cz1bYSxiLGNdOwogICAgICAgIGZvcih2YXIgcj0wO3I8MztyKyspIGZvcih2YXIgczI9MDtzMjwzO3MyKyspewogICAgICAgICAgdmFyIHN1bSA9IFBbcl0qUFtzMl07CiAgICAgICAgICBmb3IodmFyIHQ9MDt0PDM7dCsrKSBzdW0gKz0gcHRzW3RdW3JdKnB0c1t0XVtzMl07CiAgICAgICAgICBTW3JdW3MyXSArPSB2b2wqMC4wNSpzdW07CiAgICAgICAgfQogICAgICB9CiAgICB9KTsKICAgIHZhciBkZW5zaXR5ID0gMC40NTsKICAgIHZhciB0cmFjZSA9IFNbMF1bMF0rU1sxXVsxXStTWzJdWzJdOwogICAgdmFyIGluZXJ0aWEgPSBbWzAsMCwwXSxbMCwwLDBdLFswLDAsMF1dOwogICAgZm9yKHZhciByMj0wO3IyPDM7cjIrKykgZm9yKHZhciBzMz0wO3MzPDM7czMrKykKICAgICAgaW5lcnRpYVtyMl1bczNdID0gZGVuc2l0eSooKHIyPT09czM/dHJhY2U6MCkgLSBTW3IyXVtzM10pOwogICAgcmV0dXJuIHsKICAgICAgc2lkZXM6IHNpZGVzLCB2ZXJ0czogdmVydHMsIGZhY2VzOiBmYWNlcywgZWRnZXM6IGVkZ2VzLAogICAgICB2ZXJ0ZXhWYWx1ZXM6IHZlcnRleFZhbHVlcywgcmFkaXVzOiByYWRpdXMsIGlucmFkaXVzOiBpbnJhZGl1cywKICAgICAgdm9sdW1lOiB2b2x1bWUsIG1hc3M6IGRlbnNpdHkqdm9sdW1lLCBpbmVydGlhOiBpbmVydGlhLAogICAgICBpbnZJbmVydGlhOiBpbnZlcnQzKGluZXJ0aWEpCiAgICB9OwogIH0KICBmdW5jdGlvbiBpbnZlcnQzKG0pewogICAgdmFyIGE9bVswXVswXSxiPW1bMF1bMV0sYz1tWzBdWzJdLGQ9bVsxXVswXSxlPW1bMV1bMV0sZj1tWzFdWzJdLGc9bVsyXVswXSxoPW1bMl1bMV0saT1tWzJdWzJdOwogICAgdmFyIEE9ZSppLWYqaCwgQj0tKGQqaS1mKmcpLCBDPWQqaC1lKmc7CiAgICB2YXIgZGV0PWEqQStiKkIrYypDIHx8IDFlLTEyOwogICAgcmV0dXJuIFsKICAgICAgW0EvZGV0LCAoLShiKmktYypoKSkvZGV0LCAoYipmLWMqZSkvZGV0XSwKICAgICAgW0IvZGV0LCAoYSppLWMqZykvZGV0LCAoLShhKmYtYypkKSkvZGV0XSwKICAgICAgW0MvZGV0LCAoLShhKmgtYipnKSkvZGV0LCAoYSplLWIqZCkvZGV0XQogICAgXTsKICB9CiAgdmFyIHNoYXBlQ2FjaGUgPSB7fTsKICBmdW5jdGlvbiBnZXRTaGFwZShzaWRlcyl7CiAgICBpZighc2hhcGVDYWNoZVtzaWRlc10pIHNoYXBlQ2FjaGVbc2lkZXNdID0gc2hhcGVEZWYoc2lkZXMpOwogICAgcmV0dXJuIHNoYXBlQ2FjaGVbc2lkZXNdOwogIH0KCiAgLyogLS0tLS0tLS0tLSBjb3JwaSAtLS0tLS0tLS0tICovCiAgZnVuY3Rpb24gY3JlYXRlQm9keShzaWRlcywgc2NhbGUpewogICAgdmFyIHNoYXBlID0gZ2V0U2hhcGUoc2lkZXMpOwogICAgdmFyIG1hc3MgPSBzaGFwZS5tYXNzKk1hdGgucG93KHNjYWxlLDMpOwogICAgdmFyIGlTY2FsZSA9IE1hdGgucG93KHNjYWxlLDUpOwogICAgdmFyIGludkkgPSBzaGFwZS5pbnZJbmVydGlhLm1hcChmdW5jdGlvbihyb3cpewogICAgICByZXR1cm4gcm93Lm1hcChmdW5jdGlvbih4KXsgcmV0dXJuIHgvaVNjYWxlOyB9KTsKICAgIH0pOwogICAgdmFyIGluZXJ0aWEgPSBzaGFwZS5pbmVydGlhLm1hcChmdW5jdGlvbihyb3cpewogICAgICByZXR1cm4gcm93Lm1hcChmdW5jdGlvbih4KXsgcmV0dXJuIHgqaVNjYWxlOyB9KTsKICAgIH0pOwogICAgdmFyIGJvZHkgPSB7CiAgICAgIHNpZGVzOiBzaWRlcywgc2hhcGU6IHNoYXBlLCBzY2FsZTogc2NhbGUsCiAgICAgIHZlcnRzOiBzaGFwZS52ZXJ0cy5tYXAoZnVuY3Rpb24odil7IHJldHVybiB2Myh2WzBdKnNjYWxlLCB2WzFdKnNjYWxlLCB2WzJdKnNjYWxlKTsgfSksCiAgICAgIHJhZGl1czogc2hhcGUucmFkaXVzKnNjYWxlLCBpbnJhZGl1czogc2hhcGUuaW5yYWRpdXMqc2NhbGUsCiAgICAgIG1hc3M6IG1hc3MsIGludk1hc3M6IDEvbWFzcywgaW5lcnRpYTogaW5lcnRpYSwgaW52SW5lcnRpYTogaW52SSwKICAgICAgcDogdjMoMCwzLDApLCBxOiBxNCgpLCB2OiB2MygpLCB3OiB2MygpLAogICAgICBwcmV2UDogdjMoMCwzLDApLCBwcmV2UTogcTQoKSwKICAgICAgd29ybGRWZXJ0czogc2hhcGUudmVydHMubWFwKGZ1bmN0aW9uKCl7IHJldHVybiB2MygpOyB9KSwKICAgICAgZGVsYXk6IDAsIGFjdGl2ZTogZmFsc2UsIGFzbGVlcDogZmFsc2UsIGNvY2tlZDogZmFsc2UsIG91dDogZmFsc2UsCiAgICAgIGdyb3VuZGVkOiBmYWxzZSwgc2xlZXBUOiAwLCBzbG93VDogMCwgYWdlOiAwLCByZXRocm93czogMCwKICAgICAgZ3Jhdml0eVNjYWxlOiAxLCBkYW1wU2NhbGU6IDEsIHNldHRsZWQ6IGZhbHNlLAogICAgICByb2xsRGFtcDogc2lkZXM9PT0xMiA/IDEuOSA6IHNpZGVzPT09MjAgPyAxLjM1IDogc2lkZXM9PT0xMCA/IDEuMiA6IDEKICAgIH07CiAgICB1cGRhdGVXb3JsZFZlcnRzKGJvZHkpOwogICAgcmV0dXJuIGJvZHk7CiAgfQogIGZ1bmN0aW9uIHVwZGF0ZVdvcmxkVmVydHMoYm9keSl7CiAgICBmb3IodmFyIGk9MDtpPGJvZHkudmVydHMubGVuZ3RoO2krKyl7CiAgICAgIHZhciB3diA9IGJvZHkud29ybGRWZXJ0c1tpXTsKICAgICAgcXJvdChib2R5LnEsIGJvZHkudmVydHNbaV0sIHd2KTsKICAgICAgd3YueCArPSBib2R5LnAueDsgd3YueSArPSBib2R5LnAueTsgd3YueiArPSBib2R5LnAuejsKICAgIH0KICB9CiAgZnVuY3Rpb24gYXBwbHlJbnZJbmVydGlhKGJvZHksIHZlYywgb3V0KXsKICAgIHZhciB0bXAgPSBhcHBseUludkluZXJ0aWEuX3QgfHwgKGFwcGx5SW52SW5lcnRpYS5fdCA9IHYzKCkpOwogICAgcXJvdEludihib2R5LnEsIHZlYywgdG1wKTsKICAgIHZhciBtID0gYm9keS5pbnZJbmVydGlhOwogICAgdmFyIHggPSBtWzBdWzBdKnRtcC54ICsgbVswXVsxXSp0bXAueSArIG1bMF1bMl0qdG1wLno7CiAgICB2YXIgeSA9IG1bMV1bMF0qdG1wLnggKyBtWzFdWzFdKnRtcC55ICsgbVsxXVsyXSp0bXAuejsKICAgIHZhciB6ID0gbVsyXVswXSp0bXAueCArIG1bMl1bMV0qdG1wLnkgKyBtWzJdWzJdKnRtcC56OwogICAgdG1wLng9eDsgdG1wLnk9eTsgdG1wLno9ejsKICAgIHJldHVybiBxcm90KGJvZHkucSwgdG1wLCBvdXQpOwogIH0KICBmdW5jdGlvbiBhcHBseUluZXJ0aWEoYm9keSwgdmVjLCBvdXQpewogICAgdmFyIHRtcCA9IGFwcGx5SW5lcnRpYS5fdCB8fCAoYXBwbHlJbmVydGlhLl90ID0gdjMoKSk7CiAgICBxcm90SW52KGJvZHkucSwgdmVjLCB0bXApOwogICAgdmFyIG0gPSBib2R5LmluZXJ0aWE7CiAgICB2YXIgeCA9IG1bMF1bMF0qdG1wLnggKyBtWzBdWzFdKnRtcC55ICsgbVswXVsyXSp0bXAuejsKICAgIHZhciB5ID0gbVsxXVswXSp0bXAueCArIG1bMV1bMV0qdG1wLnkgKyBtWzFdWzJdKnRtcC56OwogICAgdmFyIHogPSBtWzJdWzBdKnRtcC54ICsgbVsyXVsxXSp0bXAueSArIG1bMl1bMl0qdG1wLno7CiAgICB0bXAueD14OyB0bXAueT15OyB0bXAuej16OwogICAgcmV0dXJuIHFyb3QoYm9keS5xLCB0bXAsIG91dCk7CiAgfQoKICAvKiAtLS0tLS0tLS0tIGxhbmNpbyAtLS0tLS0tLS0tICovCiAgZnVuY3Rpb24gc2NhbGVGb3JDb3VudChuKXsKICAgIGlmKG48PTEpIHJldHVybiAxLjA7CiAgICBpZihuPT09MikgcmV0dXJuIDAuODg7CiAgICBpZihuPD00KSByZXR1cm4gMC43NjsKICAgIGlmKG48PTYpIHJldHVybiAwLjY4OwogICAgaWYobjw9OSkgcmV0dXJuIDAuNTg7CiAgICBpZihuPD0xMikgcmV0dXJuIDAuNTA7CiAgICBpZihuPD0xNikgcmV0dXJuIDAuNDI7CiAgICByZXR1cm4gMC4zNjsKICB9CiAgLyogUHJlcGFyYSB1biBsYW5jaW8gdmVybzogaSBkYWRpIGVudHJhbm8gaW4gdm9sbyBkYSB1biBib3JkbywgY29tZQogICAgIGxhbmNpYXRpIGRhIHVuYSBtYW5vIGZ1b3JpIGNhbXBvLiBvcHRzOiB7ZGlyWCxkaXJaLHNwZWVkLHJlZHVjZWQsCiAgICAgZ2VudGxlfSBvcHB1cmUgdnVvdG8gcGVyIGlsIGxhbmNpbyBzdGFuZGFyZCBhIGVuZXJnaWEgdmFyaWFiaWxlLiAqLwogIGZ1bmN0aW9uIG1ha2VUaHJvdyhib2RpZXMsIG9wdHMsIHJuZyl7CiAgICBvcHRzID0gb3B0cyB8fCB7fTsgcm5nID0gcm5nIHx8IE1hdGgucmFuZG9tOwogICAgLyogcmlsYW5jaW8gZGkgdW4gZGFkbyB2aXppYXRvOiBzaSBtaXJhIGFsbG8gc3BhemlvIGxpYmVybyBkZWwKICAgICAgIHZhc3NvaW8sIGNvbWUgZmFyZWJiZSB1bmEgbWFubyDigJQgbWFpIGFsIHJpc3VsdGF0byAqLwogICAgaWYob3B0cy5hdm9pZCAmJiBvcHRzLmF2b2lkLmxlbmd0aCAmJiBib2RpZXMubGVuZ3RoIDw9IDQgJiYgIW9wdHMuX2FpbWVkKXsKICAgICAgdmFyIGF2b2lkID0gb3B0cy5hdm9pZC5zbGljZSgpOwogICAgICBib2RpZXMuZm9yRWFjaChmdW5jdGlvbihib2R5KXsKICAgICAgICB2YXIgYmVzdD1udWxsLCBiZXN0U2NvcmU9LTE7CiAgICAgICAgZm9yKHZhciBneD0tQk9VTkRTLngrMC43NTsgZ3g8PUJPVU5EUy54LTAuNzsgZ3grPTAuNTUpewogICAgICAgICAgZm9yKHZhciBnej0tQk9VTkRTLnorMC42NTsgZ3o8PUJPVU5EUy56LTAuNjsgZ3orPTAuNSl7CiAgICAgICAgICAgIHZhciBtZD1JbmZpbml0eTsKICAgICAgICAgICAgYXZvaWQuZm9yRWFjaChmdW5jdGlvbihhKXsKICAgICAgICAgICAgICB2YXIgZD1NYXRoLnNxcnQoKGd4LWEueCkqKGd4LWEueCkrKGd6LWEueikqKGd6LWEueikpOwogICAgICAgICAgICAgIGlmKGQ8bWQpIG1kPWQ7CiAgICAgICAgICAgIH0pOwogICAgICAgICAgICB2YXIgc2NvcmU9bWQrKHJuZygpLTAuNSkqMC4zNTsKICAgICAgICAgICAgaWYoc2NvcmU+YmVzdFNjb3JlKXsgYmVzdFNjb3JlPXNjb3JlOyBiZXN0PXt4Omd4LHo6Z3p9OyB9CiAgICAgICAgICB9CiAgICAgICAgfQogICAgICAgIGF2b2lkLnB1c2goYmVzdCk7CiAgICAgICAgLyogZW50cmEgZGFsIGJvcmRvIHBpw7kgdmljaW5vIGFsIGJlcnNhZ2xpbyAqLwogICAgICAgIHZhciBkRnJvbnQ9Qk9VTkRTLnotYmVzdC56LCBkQmFjaz1iZXN0LnorQk9VTkRTLno7CiAgICAgICAgdmFyIGRMZWZ0PWJlc3QueCtCT1VORFMueCwgZFJpZ2h0PUJPVU5EUy54LWJlc3QueDsKICAgICAgICB2YXIgbT1NYXRoLm1pbihkRnJvbnQsZEJhY2ssZExlZnQsZFJpZ2h0KTsKICAgICAgICB2YXIgZGlyWD0wLCBkaXJaPS0xLCBwZXJwT2ZmPWJlc3QueDsKICAgICAgICBpZihtPT09ZEJhY2speyBkaXJaPTE7IHBlcnBPZmY9LWJlc3QueDsgfQogICAgICAgIGVsc2UgaWYobT09PWRMZWZ0KXsgZGlyWD0xOyBkaXJaPTA7IHBlcnBPZmY9LWJlc3QuejsgfQogICAgICAgIGVsc2UgaWYobT09PWRSaWdodCl7IGRpclg9LTE7IGRpclo9MDsgcGVycE9mZj1iZXN0Lno7IH0KICAgICAgICB2YXIgZGlzdD1tKzAuODU7CiAgICAgICAgbWFrZVRocm93KFtib2R5XSwgeyBkaXJYOmRpclgsIGRpclo6ZGlyWiwgcGVycE9mZjpwZXJwT2ZmLAogICAgICAgICAgc3BlZWQ6Y2xhbXAoZGlzdCowLjk1LDMuMyw1LjApLCByZWR1Y2VkOm9wdHMucmVkdWNlZCwgX2FpbWVkOnRydWUgfSwgcm5nKTsKICAgICAgfSk7CiAgICAgIHJldHVybiB7IGRpclg6MCwgZGlyWjotMSwgc3BlZWQ6NCB9OwogICAgfQogICAgdmFyIG4gPSBib2RpZXMubGVuZ3RoOwogICAgdmFyIGRpclgsIGRpclosIHNwZWVkOwogICAgaWYob3B0cy5kaXJYICE9IG51bGwgJiYgb3B0cy5kaXJaICE9IG51bGwpewogICAgICB2YXIgZGwgPSBNYXRoLnNxcnQob3B0cy5kaXJYKm9wdHMuZGlyWCArIG9wdHMuZGlyWipvcHRzLmRpclopIHx8IDE7CiAgICAgIGRpclggPSBvcHRzLmRpclgvZGw7IGRpclogPSBvcHRzLmRpclovZGw7CiAgICAgIHNwZWVkID0gb3B0cy5zcGVlZCAhPSBudWxsID8gb3B0cy5zcGVlZCA6IDU7CiAgICB9ZWxzZXsKICAgICAgdmFyIGVkZ2VzID0gWwogICAgICAgIHsgeDowLCB6Oi0xLCB3OjAuNDYgfSwgICAvKiBkYWwgbGF0byB2aWNpbm8sIHZlcnNvIGlsIGZvbmRvICovCiAgICAgICAgeyB4OjEsIHo6MCwgdzowLjI3IH0sICAgIC8qIGRhIHNpbmlzdHJhICovCiAgICAgICAgeyB4Oi0xLCB6OjAsIHc6MC4xNyB9LCAgIC8qIGRhIGRlc3RyYSAqLwogICAgICAgIHsgeDowLCB6OjEsIHc6MC4xMCB9ICAgICAvKiBkYWwgZm9uZG8sIHZlcnNvIGNoaSBndWFyZGEgKi8KICAgICAgXTsKICAgICAgdmFyIHBpY2sgPSBybmcoKSwgYWNjID0gMCwgZWRnZSA9IGVkZ2VzWzBdOwogICAgICBmb3IodmFyIGk9MDtpPGVkZ2VzLmxlbmd0aDtpKyspeyBhY2MgKz0gZWRnZXNbaV0udzsgaWYocGljayA8PSBhY2MpeyBlZGdlID0gZWRnZXNbaV07IGJyZWFrOyB9IH0KICAgICAgdmFyIGppdHRlciA9IChybmcoKS0wLjUpKjAuNTU7CiAgICAgIGRpclggPSBlZGdlLnggKyAoZWRnZS56IT09MCA/IGppdHRlciA6IDApOwogICAgICBkaXJaID0gZWRnZS56ICsgKGVkZ2UueCE9PTAgPyBqaXR0ZXIgOiAwKTsKICAgICAgdmFyIGRsMiA9IE1hdGguc3FydChkaXJYKmRpclgrZGlyWipkaXJaKTsKICAgICAgZGlyWC89ZGwyOyBkaXJaLz1kbDI7CiAgICAgIHZhciBlbmVyZ3kgPSBybmcoKTsKICAgICAgaWYob3B0cy5zcGVlZCAhPSBudWxsKSBzcGVlZCA9IG9wdHMuc3BlZWQ7CiAgICAgIGVsc2UgaWYob3B0cy5nZW50bGUpIHNwZWVkID0gMy42ICsgcm5nKCkqMS41OwogICAgICBlbHNlIGlmKG9wdHMucmVkdWNlZCkgc3BlZWQgPSAzLjMgKyBybmcoKSoxLjE7CiAgICAgIGVsc2UgaWYoZW5lcmd5IDwgMC4yMCkgc3BlZWQgPSAzLjIgKyBybmcoKSoxLjA7ICAgICAgICAvKiBsYW5jaW8gc2VjY28gKi8KICAgICAgZWxzZSBpZihlbmVyZ3kgPCAwLjgwKSBzcGVlZCA9IDQuMiArIHJuZygpKjEuNTsgICAgICAgIC8qIG5vcm1hbGUgKi8KICAgICAgZWxzZSBzcGVlZCA9IDUuOCArIHJuZygpKjEuMzsgICAgICAgICAgICAgICAgICAgICAgICAgICAvKiBmb3J0ZSwgcGFyZXRpICovCiAgICAgIGlmKG4gPiA2KSBzcGVlZCAqPSAwLjkyOwogICAgfQogICAgdmFyIHBlcnBYID0gLWRpclosIHBlcnBaID0gZGlyWDsKICAgIHZhciBleHRlbnQgPSBNYXRoLmFicyhkaXJYKSpCT1VORFMueCArIE1hdGguYWJzKGRpclopKkJPVU5EUy56OwogICAgdmFyIHBlcnBFeHRlbnQgPSBNYXRoLmFicyhwZXJwWCkqQk9VTkRTLnggKyBNYXRoLmFicyhwZXJwWikqQk9VTkRTLno7CiAgICAvKiBncmFwcG9sbyBjb21lIGluIHVuYSBtYW5vOiBkYWRpIHZpY2luaSBtYSBtYWkgY29tcGVuZXRyYXRpLAogICAgICAgZGlzcG9zdGkgaW4gZmlsZSBkaWV0cm8gaWwgYm9yZG87IGxlIHZlbG9jaXTDoCBkaXZlcnNlIGxpCiAgICAgICBkaXNwZXJkb25vIGluIHZvbG8gZSBuZWdsaSB1cnRpICovCiAgICB2YXIgc3BhY2luZyA9IDA7CiAgICBib2RpZXMuZm9yRWFjaChmdW5jdGlvbihiKXsgc3BhY2luZyA9IE1hdGgubWF4KHNwYWNpbmcsIGIucmFkaXVzKjIqMC44OCk7IH0pOwogICAgdmFyIGNvbHMgPSBNYXRoLm1heCgxLCBNYXRoLm1pbihuLAogICAgICBNYXRoLmZsb29yKHBlcnBFeHRlbnQqMS40NS9NYXRoLm1heChzcGFjaW5nLDAuMikpKzEsCiAgICAgIE1hdGguY2VpbChNYXRoLnNxcnQobioxLjYpKSkpOwogICAgdmFyIHJvd3MgPSBNYXRoLmNlaWwobi9jb2xzKTsKICAgIHZhciBvcmRlciA9IGJvZGllcy5tYXAoZnVuY3Rpb24oXyxpKXsgcmV0dXJuIGk7IH0pOwogICAgZm9yKHZhciBzPW9yZGVyLmxlbmd0aC0xO3M+MDtzLS0pewogICAgICB2YXIgaiA9IE1hdGguZmxvb3Iocm5nKCkqKHMrMSkpLCB0bXAgPSBvcmRlcltzXTsgb3JkZXJbc109b3JkZXJbal07IG9yZGVyW2pdPXRtcDsKICAgIH0KICAgIGJvZGllcy5mb3JFYWNoKGZ1bmN0aW9uKGJvZHksIGlkeCl7CiAgICAgIHZhciBzbG90ID0gb3JkZXIuaW5kZXhPZihpZHgpOwogICAgICB2YXIgY29sID0gc2xvdCAlIGNvbHMsIHJvdyA9IE1hdGguZmxvb3Ioc2xvdC9jb2xzKTsKICAgICAgdmFyIHJvd0NvdW50ID0gTWF0aC5taW4oY29scywgbi1yb3cqY29scyk7CiAgICAgIHZhciBwZXJwT2ZmID0gKGNvbC0ocm93Q291bnQtMSkvMikqc3BhY2luZyArIChybmcoKS0wLjUpKjAuMTY7CiAgICAgIGlmKG49PT0xKSBwZXJwT2ZmID0gb3B0cy5wZXJwT2ZmICE9IG51bGwgPyBvcHRzLnBlcnBPZmYgOiAocm5nKCktMC41KSpwZXJwRXh0ZW50KjAuNzsKICAgICAgdmFyIGJhY2sgPSBleHRlbnQgKyAwLjc1ICsgcm93KnNwYWNpbmcqMC45MiArIHJuZygpKjAuMzU7CiAgICAgIGJvZHkucC54ID0gLWRpclgqYmFjayArIHBlcnBYKnBlcnBPZmY7CiAgICAgIGJvZHkucC56ID0gLWRpcloqYmFjayArIHBlcnBaKnBlcnBPZmY7CiAgICAgIGJvZHkucC55ID0gKG9wdHMucmVkdWNlZCA/IDEuMiA6IDEuNCkgKyBybmcoKSowLjc1ICsgc3BlZWQqMC4wNiArIChyb3clMikqMC4yMjsKICAgICAgYm9keS5xID0gcmFuZG9tUXVhdChybmcpOwogICAgICB2YXIgc3AgPSBzcGVlZCoobj40ID8gMC44MitybmcoKSowLjM2IDogMC45MCtybmcoKSowLjIwKTsKICAgICAgYm9keS52LnggPSBkaXJYKnNwICsgcGVycFgqKHJuZygpLTAuNSkqKG4+ND8zLjA6MS41KTsKICAgICAgYm9keS52LnogPSBkaXJaKnNwICsgcGVycFoqKHJuZygpLTAuNSkqKG4+ND8zLjA6MS41KTsKICAgICAgYm9keS52LnkgPSAob3B0cy5yZWR1Y2VkID8gMC4wNSA6IDAuMjUpICsgcm5nKCkqMC45NSAtIChzcGVlZDw0ID8gMC40NSA6IDApOwogICAgICB2YXIgYXhpcyA9IHJhbmRvbURpcihybmcpOwogICAgICB2YXIgc3BpbiA9IChvcHRzLnJlZHVjZWQgPyA1IDogNikgKyBybmcoKSoxMSArIHNwZWVkKjAuNjsKICAgICAgYm9keS53LnggPSBheGlzLngqc3BpbjsgYm9keS53LnkgPSBheGlzLnkqc3BpbjsgYm9keS53LnogPSBheGlzLnoqc3BpbjsKICAgICAgLyogdW5hIGNvbXBvbmVudGUgZGkgcm90YXppb25lIGNvZXJlbnRlIGNvbCB2b2xvICh0b3BzcGluIG8gYmFja3NwaW4pICovCiAgICAgIHZhciByb2xsQW10ID0gKHNwL01hdGgubWF4KGJvZHkucmFkaXVzLDAuMykpKihybmcoKSoxLjA1LTAuMzApOwogICAgICBib2R5LncueCArPSAtZGlyWipyb2xsQW10OwogICAgICBib2R5LncueiArPSBkaXJYKnJvbGxBbXQ7CiAgICAgIGJvZHkuZGVsYXkgPSBybmcoKSowLjA1OwogICAgICBib2R5LmFjdGl2ZSA9IGJvZHkuZGVsYXkgPD0gMDsKICAgICAgYm9keS5hc2xlZXAgPSBmYWxzZTsgYm9keS5jb2NrZWQgPSBmYWxzZTsgYm9keS5vdXQgPSBmYWxzZTsKICAgICAgYm9keS5zZXR0bGVkID0gZmFsc2U7IGJvZHkuZ3JvdW5kZWQgPSBmYWxzZTsKICAgICAgYm9keS5zbGVlcFQgPSAwOyBib2R5LnNsb3dUID0gMDsgYm9keS5hZ2UgPSAwOyBib2R5LmVudGVyZWQgPSBmYWxzZTsKICAgICAgYm9keS5ncmF2aXR5U2NhbGUgPSBvcHRzLnJlZHVjZWQgPyAxLjMgOiAxOwogICAgICBib2R5LmRhbXBTY2FsZSA9IG9wdHMucmVkdWNlZCA/IDIuMyA6IDE7CiAgICAgIGJvZHkucHJldlAueD1ib2R5LnAueDsgYm9keS5wcmV2UC55PWJvZHkucC55OyBib2R5LnByZXZQLno9Ym9keS5wLno7CiAgICAgIGJvZHkucHJldlEueD1ib2R5LnEueDsgYm9keS5wcmV2US55PWJvZHkucS55OyBib2R5LnByZXZRLno9Ym9keS5xLno7IGJvZHkucHJldlEudz1ib2R5LnEudzsKICAgICAgdXBkYXRlV29ybGRWZXJ0cyhib2R5KTsKICAgIH0pOwogICAgcmV0dXJuIHsgZGlyWDpkaXJYLCBkaXJaOmRpclosIHNwZWVkOnNwZWVkIH07CiAgfQoKICAvKiAtLS0tLS0tLS0tIGNvbnRhdHRpIC0tLS0tLS0tLS0gKi8KICB2YXIgY29udGFjdFBvb2wgPSBbXSwgY29udGFjdENvdW50ID0gMDsKICBmdW5jdGlvbiBuZXdDb250YWN0KCl7CiAgICBpZihjb250YWN0Q291bnQgPCBjb250YWN0UG9vbC5sZW5ndGgpewogICAgICB2YXIgYyA9IGNvbnRhY3RQb29sW2NvbnRhY3RDb3VudCsrXTsKICAgICAgYy5hY2NOID0gMDsgYy5hY2NUeCA9IDA7IGMuYWNjVHkgPSAwOyBjLmFjY1R6ID0gMDsKICAgICAgcmV0dXJuIGM7CiAgICB9CiAgICB2YXIgbmMgPSB7IGE6bnVsbCwgYjpudWxsLCBweDowLHB5OjAscHo6MCwgbng6MCxueToxLG56OjAsIHBlbjowLAogICAgICAgICAgICAgICBtdTowLjUsIHJlc3Q6MC40LCB0eXBlOiJmbG9vciIsIGFjY046MCwgYWNjVHg6MCxhY2NUeTowLGFjY1R6OjAsCiAgICAgICAgICAgICAgIGJpYXM6MCwga246MSwgcmF4OjAscmF5OjAscmF6OjAsIHJieDowLHJieTowLHJiejowIH07CiAgICBjb250YWN0UG9vbC5wdXNoKG5jKTsgY29udGFjdENvdW50Kys7CiAgICByZXR1cm4gbmM7CiAgfQogIGZ1bmN0aW9uIGZsb29ySGVpZ2h0QXQoeCwgeil7CiAgICB2YXIgYXggPSBNYXRoLmFicyh4KSwgYXogPSBNYXRoLmFicyh6KTsKICAgIGlmKGF4IDw9IEJPVU5EUy54ICYmIGF6IDw9IEJPVU5EUy56KSByZXR1cm4gMDsKICAgIGlmKGF4IDw9IEJPVU5EUy54K0JPVU5EUy5yYWlsV2lkdGggJiYgYXogPD0gQk9VTkRTLnorQk9VTkRTLnJhaWxXaWR0aCkKICAgICAgcmV0dXJuIEJPVU5EUy5yYWlsVG9wOwogICAgcmV0dXJuIEJPVU5EUy50YWJsZVk7CiAgfQogIHZhciBfdG1wViA9IHYzKCksIF90bXBWMiA9IHYzKCksIF90bXBWMyA9IHYzKCk7CiAgZnVuY3Rpb24gZ2VuZXJhdGVDb250YWN0cyhib2RpZXMsIGV2ZW50cyl7CiAgICBjb250YWN0Q291bnQgPSAwOwogICAgdmFyIGksIGosIGs7CiAgICBmb3IoaT0wO2k8Ym9kaWVzLmxlbmd0aDtpKyspewogICAgICB2YXIgYm9keSA9IGJvZGllc1tpXTsKICAgICAgaWYoIWJvZHkuYWN0aXZlKSBjb250aW51ZTsKICAgICAgaWYoYm9keS5hc2xlZXAgfHwgYm9keS5jb2NrZWQpeyBib2R5Lmdyb3VuZGVkID0gdHJ1ZTsgY29udGludWU7IH0KICAgICAgYm9keS5ncm91bmRlZCA9IGZhbHNlOwogICAgICAvKiBmb25kbyAoY3VvaW8gLyBib3JkbyAvIHRhdm9sbykgZSBwYXJldGk6IGNvbnRhdHRpIHN1aSB2ZXJ0aWNpLAogICAgICAgICBjb3PDrCBsbyBzcGlnb2xvIGFnZ2FuY2lhIGUgcmliYWx0YSBpbCBkYWRvIGNvbWUgZGFsIHZlcm8gKi8KICAgICAgZm9yKGo9MDtqPGJvZHkud29ybGRWZXJ0cy5sZW5ndGg7aisrKXsKICAgICAgICB2YXIgd3YgPSBib2R5LndvcmxkVmVydHNbal07CiAgICAgICAgdmFyIGZoID0gZmxvb3JIZWlnaHRBdCh3di54LCB3di56KTsKICAgICAgICBpZih3di55IDwgZmgpewogICAgICAgICAgdmFyIGMgPSBuZXdDb250YWN0KCk7CiAgICAgICAgICBjLmEgPSBib2R5OyBjLmIgPSBudWxsOwogICAgICAgICAgYy5weD13di54OyBjLnB5PWZoOyBjLnB6PXd2Lno7CiAgICAgICAgICBjLm54PTA7IGMubnk9MTsgYy5uej0wOyBjLnBlbiA9IGZoLXd2Lnk7CiAgICAgICAgICBpZihmaCA9PT0gMCl7IGMubXU9UEFSQU1TLmZsb29yTXU7IGMucmVzdD1QQVJBTVMuZmxvb3JSZXN0OyBjLnR5cGU9ImZsb29yIjsgfQogICAgICAgICAgZWxzZSBpZihmaCA9PT0gQk9VTkRTLnJhaWxUb3ApeyBjLm11PVBBUkFNUy50YWJsZU11OyBjLnJlc3Q9UEFSQU1TLndhbGxSZXN0OyBjLnR5cGU9IndhbGwiOyB9CiAgICAgICAgICBlbHNlIHsgYy5tdT1QQVJBTVMudGFibGVNdTsgYy5yZXN0PVBBUkFNUy50YWJsZVJlc3Q7IGMudHlwZT0idGFibGUiOyB9CiAgICAgICAgICBib2R5Lmdyb3VuZGVkID0gdHJ1ZTsKICAgICAgICB9CiAgICAgICAgaWYod3YueSA8IEJPVU5EUy5yYWlsVG9wKXsKICAgICAgICAgIGlmKHd2LnggPCAtQk9VTkRTLnggJiYgTWF0aC5hYnMod3YueikgPCBCT1VORFMueitCT1VORFMucmFpbFdpZHRoKXsKICAgICAgICAgICAgdmFyIGMxID0gbmV3Q29udGFjdCgpOwogICAgICAgICAgICBjMS5hPWJvZHk7IGMxLmI9bnVsbDsgYzEucHg9LUJPVU5EUy54OyBjMS5weT13di55OyBjMS5wej13di56OwogICAgICAgICAgICBjMS5ueD0xOyBjMS5ueT0wOyBjMS5uej0wOyBjMS5wZW49LUJPVU5EUy54LXd2Lng7CiAgICAgICAgICAgIGMxLm11PVBBUkFNUy53YWxsTXU7IGMxLnJlc3Q9UEFSQU1TLndhbGxSZXN0OyBjMS50eXBlPSJ3YWxsIjsKICAgICAgICAgIH1lbHNlIGlmKHd2LnggPiBCT1VORFMueCAmJiBNYXRoLmFicyh3di56KSA8IEJPVU5EUy56K0JPVU5EUy5yYWlsV2lkdGgpewogICAgICAgICAgICB2YXIgYzIgPSBuZXdDb250YWN0KCk7CiAgICAgICAgICAgIGMyLmE9Ym9keTsgYzIuYj1udWxsOyBjMi5weD1CT1VORFMueDsgYzIucHk9d3YueTsgYzIucHo9d3YuejsKICAgICAgICAgICAgYzIubng9LTE7IGMyLm55PTA7IGMyLm56PTA7IGMyLnBlbj13di54LUJPVU5EUy54OwogICAgICAgICAgICBjMi5tdT1QQVJBTVMud2FsbE11OyBjMi5yZXN0PVBBUkFNUy53YWxsUmVzdDsgYzIudHlwZT0id2FsbCI7CiAgICAgICAgICB9CiAgICAgICAgICBpZih3di56IDwgLUJPVU5EUy56ICYmIE1hdGguYWJzKHd2LngpIDwgQk9VTkRTLngrQk9VTkRTLnJhaWxXaWR0aCl7CiAgICAgICAgICAgIHZhciBjMyA9IG5ld0NvbnRhY3QoKTsKICAgICAgICAgICAgYzMuYT1ib2R5OyBjMy5iPW51bGw7IGMzLnB4PXd2Lng7IGMzLnB5PXd2Lnk7IGMzLnB6PS1CT1VORFMuejsKICAgICAgICAgICAgYzMubng9MDsgYzMubnk9MDsgYzMubno9MTsgYzMucGVuPS1CT1VORFMuei13di56OwogICAgICAgICAgICBjMy5tdT1QQVJBTVMud2FsbE11OyBjMy5yZXN0PVBBUkFNUy53YWxsUmVzdDsgYzMudHlwZT0id2FsbCI7CiAgICAgICAgICB9ZWxzZSBpZih3di56ID4gQk9VTkRTLnogJiYgTWF0aC5hYnMod3YueCkgPCBCT1VORFMueCtCT1VORFMucmFpbFdpZHRoKXsKICAgICAgICAgICAgdmFyIGM0ID0gbmV3Q29udGFjdCgpOwogICAgICAgICAgICBjNC5hPWJvZHk7IGM0LmI9bnVsbDsgYzQucHg9d3YueDsgYzQucHk9d3YueTsgYzQucHo9Qk9VTkRTLno7CiAgICAgICAgICAgIGM0Lm54PTA7IGM0Lm55PTA7IGM0Lm56PS0xOyBjNC5wZW49d3Yuei1CT1VORFMuejsKICAgICAgICAgICAgYzQubXU9UEFSQU1TLndhbGxNdTsgYzQucmVzdD1QQVJBTVMud2FsbFJlc3Q7IGM0LnR5cGU9IndhbGwiOwogICAgICAgICAgfQogICAgICAgIH0KICAgICAgfQogICAgfQogICAgLyogZGFkby1kYWRvOiB2ZXJ0aWNpIGRpIHVubyBkZW50cm8gbCdhbHRybyAoZmFjY2lhLCBzcGlnb2xvIG8gdmVydGljZSkgKi8KICAgIGZvcihpPTA7aTxib2RpZXMubGVuZ3RoO2krKyl7CiAgICAgIHZhciBBID0gYm9kaWVzW2ldOwogICAgICBpZighQS5hY3RpdmUpIGNvbnRpbnVlOwogICAgICBmb3Ioaj1pKzE7ajxib2RpZXMubGVuZ3RoO2orKyl7CiAgICAgICAgdmFyIEIgPSBib2RpZXNbal07CiAgICAgICAgaWYoIUIuYWN0aXZlKSBjb250aW51ZTsKICAgICAgICBpZihBLmFzbGVlcCAmJiBCLmFzbGVlcCkgY29udGludWU7CiAgICAgICAgdmFyIGR4PUIucC54LUEucC54LCBkeT1CLnAueS1BLnAueSwgZHo9Qi5wLnotQS5wLno7CiAgICAgICAgdmFyIHJyPUEucmFkaXVzK0IucmFkaXVzOwogICAgICAgIGlmKGR4KmR4K2R5KmR5K2R6KmR6ID4gcnIqcnIpIGNvbnRpbnVlOwogICAgICAgIHZhciBmb3VuZCA9IHZlcnRleEluQm9keShBLCBCKSArIHZlcnRleEluQm9keShCLCBBKTsKICAgICAgICBpZighZm91bmQpewogICAgICAgICAgLyogc3BpZ29saSBpbmNyb2NpYXRpIHNlbnphIHZlcnRpY2kgZGVudHJvOiBzcGludGEgbW9yYmlkYSBjZW50cmFsZSAqLwogICAgICAgICAgdmFyIGRpc3QgPSBNYXRoLnNxcnQoZHgqZHgrZHkqZHkrZHoqZHopOwogICAgICAgICAgdmFyIG1pbkRpc3QgPSAoQS5pbnJhZGl1cytCLmlucmFkaXVzKSowLjkyOwogICAgICAgICAgaWYoZGlzdCA+IDFlLTYgJiYgZGlzdCA8IG1pbkRpc3QpewogICAgICAgICAgICB2YXIgYzUgPSBuZXdDb250YWN0KCk7CiAgICAgICAgICAgIGM1LmE9QTsgYzUuYj1COwogICAgICAgICAgICBjNS5weD0oQS5wLngrQi5wLngpLzI7IGM1LnB5PShBLnAueStCLnAueSkvMjsgYzUucHo9KEEucC56K0IucC56KS8yOwogICAgICAgICAgICBjNS5ueD0tZHgvZGlzdDsgYzUubnk9LWR5L2Rpc3Q7IGM1Lm56PS1kei9kaXN0OwogICAgICAgICAgICBjNS5wZW49bWluRGlzdC1kaXN0OwogICAgICAgICAgICBjNS5tdT1QQVJBTVMuZGllTXU7IGM1LnJlc3Q9UEFSQU1TLmRpZVJlc3Q7IGM1LnR5cGU9ImRpZSI7CiAgICAgICAgICB9CiAgICAgICAgfQogICAgICB9CiAgICB9CiAgICAvKiBwcmVwYXJhemlvbmU6IGJyYWNjaSwgbWFzc2Egbm9ybWFsZSwgYmlhcywgZXZlbnRpIGQnaW1wYXR0byAqLwogICAgZm9yKGs9MDtrPGNvbnRhY3RDb3VudDtrKyspewogICAgICB2YXIgY3QgPSBjb250YWN0UG9vbFtrXTsKICAgICAgdmFyIGE9Y3QuYSwgYj1jdC5iOwogICAgICBjdC5yYXg9Y3QucHgtYS5wLng7IGN0LnJheT1jdC5weS1hLnAueTsgY3QucmF6PWN0LnB6LWEucC56OwogICAgICBpZihiKXsgY3QucmJ4PWN0LnB4LWIucC54OyBjdC5yYnk9Y3QucHktYi5wLnk7IGN0LnJiej1jdC5wei1iLnAuejsgfQogICAgICBlbHNlIHsgY3QucmJ4PTA7IGN0LnJieT0wOyBjdC5yYno9MDsgfQogICAgICB2YXIgdm4gPSByZWxWZWxOb3JtYWwoY3QpOwogICAgICAvKiBzdmVnbGlhIHVuIGRhZG8gZmVybW8gc29sbyBzZSBsJ3VydG8gw6ggdmVybyAqLwogICAgICBpZih2biA8IC0wLjkpewogICAgICAgIGlmKGEuYXNsZWVwKXsgYS5hc2xlZXA9ZmFsc2U7IGEuc2V0dGxlZD1mYWxzZTsgYS5zbGVlcFQ9MDsgYS5zbG93VD0wOyB9CiAgICAgICAgaWYoYiAmJiBiLmFzbGVlcCl7IGIuYXNsZWVwPWZhbHNlOyBiLnNldHRsZWQ9ZmFsc2U7IGIuc2xlZXBUPTA7IGIuc2xvd1Q9MDsgfQogICAgICB9CiAgICAgIGN0LmtuID0gbm9ybWFsTWFzcyhjdCk7CiAgICAgIHZhciBiaWFzID0gUEFSQU1TLmJhdW1nYXJ0ZS9TVEVQX0RUKk1hdGgubWF4KDAsIGN0LnBlbi1QQVJBTVMuc2xvcCk7CiAgICAgIGlmKGJpYXMgPiBQQVJBTVMubWF4QmlhcykgYmlhcyA9IFBBUkFNUy5tYXhCaWFzOwogICAgICBpZih2biA8IC1QQVJBTVMucmVzdFRocmVzaG9sZCl7CiAgICAgICAgdmFyIHJlc3RUYXJnZXQgPSAtY3QucmVzdCp2bjsKICAgICAgICBpZihyZXN0VGFyZ2V0ID4gYmlhcykgYmlhcyA9IHJlc3RUYXJnZXQ7CiAgICAgIH0KICAgICAgY3QuYmlhcyA9IGJpYXM7CiAgICAgIGlmKGV2ZW50cyAmJiB2biA8IC0wLjU1KXsKICAgICAgICBldmVudHMucHVzaCh7IHR5cGU6Y3QudHlwZSwgaW1wYWN0Oi12biwgeDpjdC5weCwgejpjdC5weiB9KTsKICAgICAgfQogICAgfQogIH0KICBmdW5jdGlvbiB3YWtlSWZIaXQoc2xlZXBlciwgbW92ZXIsIGN0KXsKICAgIHZhciBzcCA9IE1hdGguc3FydChtb3Zlci52LngqbW92ZXIudi54K21vdmVyLnYueSptb3Zlci52LnkrbW92ZXIudi56Km1vdmVyLnYueik7CiAgICBpZihzcCA+IDAuNyl7IHNsZWVwZXIuYXNsZWVwPWZhbHNlOyBzbGVlcGVyLnNldHRsZWQ9ZmFsc2U7IHNsZWVwZXIuc2xlZXBUPTA7IHNsZWVwZXIuc2xvd1Q9MDsgfQogIH0KICBmdW5jdGlvbiBlZmZJbnZNYXNzKGJvZHkpeyByZXR1cm4gYm9keS5hc2xlZXAgPyAwIDogYm9keS5pbnZNYXNzOyB9CiAgZnVuY3Rpb24gbm9ybWFsTWFzcyhjdCl7CiAgICB2YXIgYT1jdC5hLCBiPWN0LmI7CiAgICB2YXIga24gPSBlZmZJbnZNYXNzKGEpICsgKGI/ZWZmSW52TWFzcyhiKTowKTsKICAgIC8qIG4gwrcgKChJ4oG7wrkocsOXbikpIMOXIHIpIHBlciBjaWFzY3VuIGNvcnBvICovCiAgICBrbiArPSBhbmd1bGFyVGVybShhLCBjdC5yYXgsY3QucmF5LGN0LnJheiwgY3QubngsY3QubnksY3QubnopOwogICAgaWYoYikga24gKz0gYW5ndWxhclRlcm0oYiwgY3QucmJ4LGN0LnJieSxjdC5yYnosIGN0Lm54LGN0Lm55LGN0Lm56KTsKICAgIHJldHVybiBrbiA+IDFlLTkgPyBrbiA6IDFlLTk7CiAgfQogIGZ1bmN0aW9uIGFuZ3VsYXJUZXJtKGJvZHksIHJ4LHJ5LHJ6LCBueCxueSxueil7CiAgICBpZihib2R5LmFzbGVlcCkgcmV0dXJuIDA7CiAgICBfdG1wVi54ID0gcnkqbnotcnoqbnk7IF90bXBWLnkgPSByeipueC1yeCpuejsgX3RtcFYueiA9IHJ4Km55LXJ5Km54OwogICAgYXBwbHlJbnZJbmVydGlhKGJvZHksIF90bXBWLCBfdG1wVjIpOwogICAgdmFyIGN4ID0gX3RtcFYyLnkqcnotX3RtcFYyLnoqcnk7CiAgICB2YXIgY3kgPSBfdG1wVjIueipyeC1fdG1wVjIueCpyejsKICAgIHZhciBjeiA9IF90bXBWMi54KnJ5LV90bXBWMi55KnJ4OwogICAgcmV0dXJuIG54KmN4K255KmN5K256KmN6OwogIH0KICBmdW5jdGlvbiByZWxWZWwoY3QsIG91dCl7CiAgICB2YXIgYT1jdC5hLCBiPWN0LmI7CiAgICBvdXQueCA9IGEudi54ICsgKGEudy55KmN0LnJheiAtIGEudy56KmN0LnJheSk7CiAgICBvdXQueSA9IGEudi55ICsgKGEudy56KmN0LnJheCAtIGEudy54KmN0LnJheik7CiAgICBvdXQueiA9IGEudi56ICsgKGEudy54KmN0LnJheSAtIGEudy55KmN0LnJheCk7CiAgICBpZihiKXsKICAgICAgb3V0LnggLT0gYi52LnggKyAoYi53LnkqY3QucmJ6IC0gYi53LnoqY3QucmJ5KTsKICAgICAgb3V0LnkgLT0gYi52LnkgKyAoYi53LnoqY3QucmJ4IC0gYi53LngqY3QucmJ6KTsKICAgICAgb3V0LnogLT0gYi52LnogKyAoYi53LngqY3QucmJ5IC0gYi53LnkqY3QucmJ4KTsKICAgIH0KICAgIHJldHVybiBvdXQ7CiAgfQogIGZ1bmN0aW9uIHJlbFZlbE5vcm1hbChjdCl7CiAgICByZWxWZWwoY3QsIF90bXBWMyk7CiAgICByZXR1cm4gX3RtcFYzLngqY3QubnggKyBfdG1wVjMueSpjdC5ueSArIF90bXBWMy56KmN0Lm56OwogIH0KICBmdW5jdGlvbiBhcHBseUltcHVsc2UoYm9keSwgaXgsaXksaXosIHJ4LHJ5LHJ6LCBzaWduKXsKICAgIGlmKGJvZHkuYXNsZWVwKSByZXR1cm47CiAgICB2YXIgaW0gPSBib2R5Lmludk1hc3Mqc2lnbjsKICAgIGJvZHkudi54ICs9IGl4KmltOyBib2R5LnYueSArPSBpeSppbTsgYm9keS52LnogKz0gaXoqaW07CiAgICBfdG1wVi54ID0gcnkqaXotcnoqaXk7IF90bXBWLnkgPSByeippeC1yeCppejsgX3RtcFYueiA9IHJ4Kml5LXJ5Kml4OwogICAgYXBwbHlJbnZJbmVydGlhKGJvZHksIF90bXBWLCBfdG1wVjIpOwogICAgYm9keS53LnggKz0gX3RtcFYyLngqc2lnbjsgYm9keS53LnkgKz0gX3RtcFYyLnkqc2lnbjsgYm9keS53LnogKz0gX3RtcFYyLnoqc2lnbjsKICB9CiAgLyogdmVydGljaSBkaSBgaW5uZXJgIGRlbnRybyBgb3V0ZXJgOiBjb250YXR0byBjb24gbGEgZmFjY2lhIGQndXNjaXRhIHBpw7kgdmljaW5hICovCiAgZnVuY3Rpb24gdmVydGV4SW5Cb2R5KGlubmVyLCBvdXRlcil7CiAgICB2YXIgbWFkZSA9IDA7CiAgICB2YXIgZmFjZXMgPSBvdXRlci5zaGFwZS5mYWNlczsKICAgIGZvcih2YXIgaT0wO2k8aW5uZXIud29ybGRWZXJ0cy5sZW5ndGg7aSsrKXsKICAgICAgdmFyIHd2ID0gaW5uZXIud29ybGRWZXJ0c1tpXTsKICAgICAgdmFyIGR4PXd2Lngtb3V0ZXIucC54LCBkeT13di55LW91dGVyLnAueSwgZHo9d3Yuei1vdXRlci5wLno7CiAgICAgIGlmKGR4KmR4K2R5KmR5K2R6KmR6ID4gb3V0ZXIucmFkaXVzKm91dGVyLnJhZGl1cykgY29udGludWU7CiAgICAgIF90bXBWLng9ZHg7IF90bXBWLnk9ZHk7IF90bXBWLno9ZHo7CiAgICAgIHFyb3RJbnYob3V0ZXIucSwgX3RtcFYsIF90bXBWMik7IC8qIG5lbCByaWZlcmltZW50byBkaSBvdXRlciAqLwogICAgICB2YXIgbHg9X3RtcFYyLngvb3V0ZXIuc2NhbGUsIGx5PV90bXBWMi55L291dGVyLnNjYWxlLCBsej1fdG1wVjIuei9vdXRlci5zY2FsZTsKICAgICAgdmFyIGJlc3RQZW4gPSBJbmZpbml0eSwgYmVzdEZhY2UgPSBudWxsLCBpbnNpZGUgPSB0cnVlOwogICAgICBmb3IodmFyIGY9MDtmPGZhY2VzLmxlbmd0aDtmKyspewogICAgICAgIHZhciBmYWNlID0gZmFjZXNbZl07CiAgICAgICAgdmFyIGQgPSBmYWNlLm5vcm1hbFswXSoobHgtZmFjZS5jZW50cm9pZFswXSkgKwogICAgICAgICAgICAgICAgZmFjZS5ub3JtYWxbMV0qKGx5LWZhY2UuY2VudHJvaWRbMV0pICsKICAgICAgICAgICAgICAgIGZhY2Uubm9ybWFsWzJdKihsei1mYWNlLmNlbnRyb2lkWzJdKTsKICAgICAgICBpZihkID4gMCl7IGluc2lkZSA9IGZhbHNlOyBicmVhazsgfQogICAgICAgIGlmKC1kIDwgYmVzdFBlbil7IGJlc3RQZW4gPSAtZDsgYmVzdEZhY2UgPSBmYWNlOyB9CiAgICAgIH0KICAgICAgaWYoIWluc2lkZSB8fCAhYmVzdEZhY2UpIGNvbnRpbnVlOwogICAgICBfdG1wVi54PWJlc3RGYWNlLm5vcm1hbFswXTsgX3RtcFYueT1iZXN0RmFjZS5ub3JtYWxbMV07IF90bXBWLno9YmVzdEZhY2Uubm9ybWFsWzJdOwogICAgICBxcm90KG91dGVyLnEsIF90bXBWLCBfdG1wVjIpOwogICAgICB2YXIgYyA9IG5ld0NvbnRhY3QoKTsKICAgICAgYy5hPWlubmVyOyBjLmI9b3V0ZXI7CiAgICAgIGMucHg9d3YueDsgYy5weT13di55OyBjLnB6PXd2Lno7CiAgICAgIGMubng9X3RtcFYyLng7IGMubnk9X3RtcFYyLnk7IGMubno9X3RtcFYyLno7CiAgICAgIGMucGVuPWJlc3RQZW4qb3V0ZXIuc2NhbGU7CiAgICAgIGMubXU9UEFSQU1TLmRpZU11OyBjLnJlc3Q9UEFSQU1TLmRpZVJlc3Q7IGMudHlwZT0iZGllIjsKICAgICAgaW5uZXIuZ3JvdW5kZWQgPSBpbm5lci5ncm91bmRlZCB8fCBjLm55ID4gMC41OwogICAgICBtYWRlKys7CiAgICB9CiAgICByZXR1cm4gbWFkZTsKICB9CgogIC8qIC0tLS0tLS0tLS0gcGFzc28gZmlzaWNvIC0tLS0tLS0tLS0gKi8KICB2YXIgU1RFUF9EVCA9IDEvMjQwOwogIGZ1bmN0aW9uIHN0ZXAoYm9kaWVzLCBkdCwgZXZlbnRzKXsKICAgIFNURVBfRFQgPSBkdDsKICAgIHZhciBpLCBrOwogICAgZm9yKGk9MDtpPGJvZGllcy5sZW5ndGg7aSsrKXsKICAgICAgdmFyIGJvZHkgPSBib2RpZXNbaV07CiAgICAgIGJvZHkucHJldlAueD1ib2R5LnAueDsgYm9keS5wcmV2UC55PWJvZHkucC55OyBib2R5LnByZXZQLno9Ym9keS5wLno7CiAgICAgIGJvZHkucHJldlEueD1ib2R5LnEueDsgYm9keS5wcmV2US55PWJvZHkucS55OyBib2R5LnByZXZRLno9Ym9keS5xLno7IGJvZHkucHJldlEudz1ib2R5LnEudzsKICAgICAgaWYoIWJvZHkuYWN0aXZlKXsKICAgICAgICBib2R5LmRlbGF5IC09IGR0OwogICAgICAgIGlmKGJvZHkuZGVsYXkgPD0gMCkgYm9keS5hY3RpdmUgPSB0cnVlOwogICAgICAgIGVsc2UgY29udGludWU7CiAgICAgIH0KICAgICAgaWYoYm9keS5hc2xlZXAgfHwgYm9keS5jb2NrZWQpIGNvbnRpbnVlOwogICAgICBib2R5LmFnZSArPSBkdDsKICAgICAgYm9keS52LnkgLT0gUEFSQU1TLmdyYXZpdHkqYm9keS5ncmF2aXR5U2NhbGUqZHQ7CiAgICAgIHZhciBsaW5EYW1wID0gTWF0aC5leHAoLVBBUkFNUy5haXJMaW4qYm9keS5kYW1wU2NhbGUqZHQpOwogICAgICB2YXIgYW5nRGFtcCA9IE1hdGguZXhwKC1QQVJBTVMuYWlyQW5nKmJvZHkuZGFtcFNjYWxlKmR0KTsKICAgICAgaWYoYm9keS5ncm91bmRlZCl7CiAgICAgICAgbGluRGFtcCAqPSBNYXRoLmV4cCgtUEFSQU1TLmdyb3VuZExpbkRhbXAqYm9keS5kYW1wU2NhbGUqZHQpOwogICAgICAgIGFuZ0RhbXAgKj0gTWF0aC5leHAoLVBBUkFNUy5ncm91bmRBbmdEYW1wKmJvZHkucm9sbERhbXAqYm9keS5kYW1wU2NhbGUqZHQpOwogICAgICB9CiAgICAgIGJvZHkudi54Kj1saW5EYW1wOyBib2R5LnYueSo9bGluRGFtcDsgYm9keS52LnoqPWxpbkRhbXA7CiAgICAgIGJvZHkudy54Kj1hbmdEYW1wOyBib2R5LncueSo9YW5nRGFtcDsgYm9keS53LnoqPWFuZ0RhbXA7CiAgICAgIC8qIGVmZmV0dG8gZ2lyb3Njb3BpY286IHfMhyA9IEnigbvCuSjiiJJ3IMOXIEl3KSAqLwogICAgICBhcHBseUluZXJ0aWEoYm9keSwgYm9keS53LCBfdG1wVik7CiAgICAgIF90bXBWMi54ID0gLShib2R5LncueSpfdG1wVi56IC0gYm9keS53LnoqX3RtcFYueSk7CiAgICAgIF90bXBWMi55ID0gLShib2R5LncueipfdG1wVi54IC0gYm9keS53LngqX3RtcFYueik7CiAgICAgIF90bXBWMi56ID0gLShib2R5LncueCpfdG1wVi55IC0gYm9keS53LnkqX3RtcFYueCk7CiAgICAgIGFwcGx5SW52SW5lcnRpYShib2R5LCBfdG1wVjIsIF90bXBWMyk7CiAgICAgIGJvZHkudy54ICs9IF90bXBWMy54KmR0OyBib2R5LncueSArPSBfdG1wVjMueSpkdDsgYm9keS53LnogKz0gX3RtcFYzLnoqZHQ7CiAgICAgIC8qIGludGVncmF6aW9uZSAqLwogICAgICBib2R5LnAueCArPSBib2R5LnYueCpkdDsgYm9keS5wLnkgKz0gYm9keS52LnkqZHQ7IGJvZHkucC56ICs9IGJvZHkudi56KmR0OwogICAgICB2YXIgcT1ib2R5LnEsIHc9Ym9keS53OwogICAgICB2YXIgZHF4ID0gMC41Kiggdy54KnEudyArIHcueSpxLnogLSB3LnoqcS55KTsKICAgICAgdmFyIGRxeSA9IDAuNSooLXcueCpxLnogKyB3LnkqcS53ICsgdy56KnEueCk7CiAgICAgIHZhciBkcXogPSAwLjUqKCB3LngqcS55IC0gdy55KnEueCArIHcueipxLncpOwogICAgICB2YXIgZHF3ID0gMC41Kigtdy54KnEueCAtIHcueSpxLnkgLSB3LnoqcS56KTsKICAgICAgcS54Kz1kcXgqZHQ7IHEueSs9ZHF5KmR0OyBxLnorPWRxeipkdDsgcS53Kz1kcXcqZHQ7CiAgICAgIHZhciBxbCA9IE1hdGguc3FydChxLngqcS54K3EueSpxLnkrcS56KnEueitxLncqcS53KSB8fCAxOwogICAgICBxLngvPXFsOyBxLnkvPXFsOyBxLnovPXFsOyBxLncvPXFsOwogICAgICB1cGRhdGVXb3JsZFZlcnRzKGJvZHkpOwogICAgfQogICAgZ2VuZXJhdGVDb250YWN0cyhib2RpZXMsIGV2ZW50cyk7CiAgICAvKiBpbXB1bHNpIHNlcXVlbnppYWxpOiBub3JtYWxlICsgYXR0cml0byAqLwogICAgZm9yKHZhciBpdGVyPTA7aXRlcjxQQVJBTVMuaXRlcmF0aW9ucztpdGVyKyspewogICAgICBmb3Ioaz0wO2s8Y29udGFjdENvdW50O2srKyl7CiAgICAgICAgdmFyIGN0ID0gY29udGFjdFBvb2xba107CiAgICAgICAgaWYoY3Qua24gPCAxZS03KSBjb250aW51ZTsKICAgICAgICB2YXIgdm4gPSByZWxWZWxOb3JtYWwoY3QpOwogICAgICAgIHZhciBsYW1iZGEgPSAtKHZuLWN0LmJpYXMpL2N0LmtuOwogICAgICAgIHZhciBuZXdBY2MgPSBNYXRoLm1heCgwLCBjdC5hY2NOK2xhbWJkYSk7CiAgICAgICAgbGFtYmRhID0gbmV3QWNjLWN0LmFjY047IGN0LmFjY04gPSBuZXdBY2M7CiAgICAgICAgaWYobGFtYmRhICE9PSAwKXsKICAgICAgICAgIGFwcGx5SW1wdWxzZShjdC5hLCBjdC5ueCpsYW1iZGEsIGN0Lm55KmxhbWJkYSwgY3QubnoqbGFtYmRhLCBjdC5yYXgsY3QucmF5LGN0LnJheiwgMSk7CiAgICAgICAgICBpZihjdC5iKSBhcHBseUltcHVsc2UoY3QuYiwgY3QubngqbGFtYmRhLCBjdC5ueSpsYW1iZGEsIGN0Lm56KmxhbWJkYSwgY3QucmJ4LGN0LnJieSxjdC5yYnosIC0xKTsKICAgICAgICB9CiAgICAgICAgLyogYXR0cml0bzogaW1wdWxzbyB0YW5nZW56aWFsZSBsaW1pdGF0byBkYSDOvMK3TiAqLwogICAgICAgIHJlbFZlbChjdCwgX3RtcFYzKTsKICAgICAgICB2YXIgdm5Ob3cgPSBfdG1wVjMueCpjdC5ueCtfdG1wVjMueSpjdC5ueStfdG1wVjMueipjdC5uejsKICAgICAgICB2YXIgdHg9X3RtcFYzLngtdm5Ob3cqY3QubngsIHR5PV90bXBWMy55LXZuTm93KmN0Lm55LCB0ej1fdG1wVjMuei12bk5vdypjdC5uejsKICAgICAgICB2YXIgdFNwZWVkID0gTWF0aC5zcXJ0KHR4KnR4K3R5KnR5K3R6KnR6KTsKICAgICAgICBpZih0U3BlZWQgPiAxZS02ICYmIGN0LmFjY04gPiAwKXsKICAgICAgICAgIHR4Lz10U3BlZWQ7IHR5Lz10U3BlZWQ7IHR6Lz10U3BlZWQ7CiAgICAgICAgICB2YXIga3QgPSBlZmZJbnZNYXNzKGN0LmEpKyhjdC5iP2VmZkludk1hc3MoY3QuYik6MCkgKwogICAgICAgICAgICBhbmd1bGFyVGVybShjdC5hLCBjdC5yYXgsY3QucmF5LGN0LnJheiwgdHgsdHksdHopICsKICAgICAgICAgICAgKGN0LmI/YW5ndWxhclRlcm0oY3QuYiwgY3QucmJ4LGN0LnJieSxjdC5yYnosIHR4LHR5LHR6KTowKTsKICAgICAgICAgIGlmKGt0ID4gMWUtOSl7CiAgICAgICAgICAgIHZhciBqdCA9IC10U3BlZWQva3Q7CiAgICAgICAgICAgIHZhciBtYXhGID0gY3QubXUqY3QuYWNjTjsKICAgICAgICAgICAgdmFyIG50eD1jdC5hY2NUeCt0eCpqdCwgbnR5PWN0LmFjY1R5K3R5Kmp0LCBudHo9Y3QuYWNjVHordHoqanQ7CiAgICAgICAgICAgIHZhciBmTWFnID0gTWF0aC5zcXJ0KG50eCpudHgrbnR5Km50eStudHoqbnR6KTsKICAgICAgICAgICAgaWYoZk1hZyA+IG1heEYpeyB2YXIgc2M9bWF4Ri9mTWFnOyBudHgqPXNjOyBudHkqPXNjOyBudHoqPXNjOyB9CiAgICAgICAgICAgIHZhciBkdHg9bnR4LWN0LmFjY1R4LCBkdHk9bnR5LWN0LmFjY1R5LCBkdHo9bnR6LWN0LmFjY1R6OwogICAgICAgICAgICBjdC5hY2NUeD1udHg7IGN0LmFjY1R5PW50eTsgY3QuYWNjVHo9bnR6OwogICAgICAgICAgICBhcHBseUltcHVsc2UoY3QuYSwgZHR4LGR0eSxkdHosIGN0LnJheCxjdC5yYXksY3QucmF6LCAxKTsKICAgICAgICAgICAgaWYoY3QuYikgYXBwbHlJbXB1bHNlKGN0LmIsIGR0eCxkdHksZHR6LCBjdC5yYngsY3QucmJ5LGN0LnJieiwgLTEpOwogICAgICAgICAgfQogICAgICAgIH0KICAgICAgfQogICAgfQogICAgLyogZ3VhcmRpYSBudW1lcmljYTogbmVzc3VuYSB2ZWxvY2l0w6AgYXNzdXJkYSBkZXZlIHByb3BhZ2Fyc2kgKi8KICAgIGZvcihpPTA7aTxib2RpZXMubGVuZ3RoO2krKyl7CiAgICAgIHZhciBidj1ib2RpZXNbaV07CiAgICAgIHZhciBscz1idi52LngqYnYudi54K2J2LnYueSpidi52LnkrYnYudi56KmJ2LnYuejsKICAgICAgaWYobHMgPiAyNTYpeyB2YXIgbGY9MTYvTWF0aC5zcXJ0KGxzKTsgYnYudi54Kj1sZjsgYnYudi55Kj1sZjsgYnYudi56Kj1sZjsgfQogICAgICB2YXIgYXM9YnYudy54KmJ2LncueCtidi53LnkqYnYudy55K2J2Lncueipidi53Lno7CiAgICAgIGlmKGFzID4gMTE1Nil7IHZhciBhZj0zNC9NYXRoLnNxcnQoYXMpOyBidi53LngqPWFmOyBidi53LnkqPWFmOyBidi53LnoqPWFmOyB9CiAgICAgIGlmKCFpc0Zpbml0ZShscythcykpeyBidi52Lng9YnYudi55PWJ2LnYuej0wOyBidi53Lng9YnYudy55PWJ2Lncuej0wOyBidi5jb2NrZWQ9dHJ1ZTsgYnYuc2V0dGxlZD10cnVlOyB9CiAgICB9CiAgICAvKiBjb3JyZXppb25lIHBvc2l6aW9uYWxlIGFudGktYWZmb25kYW1lbnRvOiBzb21tYSBkZWkgY29udGF0dGkgbWEKICAgICAgIGNvbiB0ZXR0bywgYWx0cmltZW50aSBpIHZlcnRpY2kgZGkgdW5hIGZhY2NpYSBzaSBzb21tYW5vIGUgaWwKICAgICAgIGRhZG8gdmllbmUgc3BhcmF0byBpbiBhbHRvOyBuZWxsZSBwaWxlIHNlcnZlIHBpw7kgZGkgdW4gY29udGF0dG8gKi8KICAgIGZvcihpPTA7aTxib2RpZXMubGVuZ3RoO2krKyl7IGJvZGllc1tpXS5fY29yck1heD0wOyBib2RpZXNbaV0uX2N4PTA7IGJvZGllc1tpXS5fY3k9MDsgYm9kaWVzW2ldLl9jej0wOyB9CiAgICBmb3Ioaz0wO2s8Y29udGFjdENvdW50O2srKyl7CiAgICAgIHZhciBjcCA9IGNvbnRhY3RQb29sW2tdOwogICAgICBpZihjcC5wZW4gPD0gUEFSQU1TLnNsb3ApIGNvbnRpbnVlOwogICAgICB2YXIgaW1hPWVmZkludk1hc3MoY3AuYSksIGltYj1jcC5iP2VmZkludk1hc3MoY3AuYik6MDsKICAgICAgdmFyIHRvdD1pbWEraW1iOwogICAgICBpZih0b3QgPD0gMCkgY29udGludWU7CiAgICAgIHZhciBwdXNoPShjcC5wZW4tUEFSQU1TLnNsb3ApKjAuODU7CiAgICAgIGlmKGltYT4wKXsKICAgICAgICB2YXIgcGE9cHVzaCooaW1hL3RvdCk7CiAgICAgICAgY3AuYS5fY3grPWNwLm54KnBhOyBjcC5hLl9jeSs9Y3AubnkqcGE7IGNwLmEuX2N6Kz1jcC5ueipwYTsKICAgICAgICBpZihwYT5jcC5hLl9jb3JyTWF4KSBjcC5hLl9jb3JyTWF4PXBhOwogICAgICB9CiAgICAgIGlmKGNwLmIgJiYgaW1iPjApewogICAgICAgIHZhciBwYj1wdXNoKihpbWIvdG90KTsKICAgICAgICBjcC5iLl9jeC09Y3AubngqcGI7IGNwLmIuX2N5LT1jcC5ueSpwYjsgY3AuYi5fY3otPWNwLm56KnBiOwogICAgICAgIGlmKHBiPmNwLmIuX2NvcnJNYXgpIGNwLmIuX2NvcnJNYXg9cGI7CiAgICAgIH0KICAgIH0KICAgIGZvcihpPTA7aTxib2RpZXMubGVuZ3RoO2krKyl7CiAgICAgIHZhciBjYj1ib2RpZXNbaV07CiAgICAgIHZhciBjbT1NYXRoLnNxcnQoY2IuX2N4KmNiLl9jeCtjYi5fY3kqY2IuX2N5K2NiLl9jeipjYi5fY3opOwogICAgICB2YXIgY2FwPWNiLl9jb3JyTWF4KjEuMzsKICAgICAgaWYoY20+Y2FwICYmIGNtPjApeyB2YXIgY3M9Y2FwL2NtOyBjYi5fY3gqPWNzOyBjYi5fY3kqPWNzOyBjYi5fY3oqPWNzOyB9CiAgICAgIGNiLnAueCs9Y2IuX2N4OyBjYi5wLnkrPWNiLl9jeTsgY2IucC56Kz1jYi5fY3o7CiAgICB9CiAgICBmb3IoaT0wO2k8Ym9kaWVzLmxlbmd0aDtpKyspewogICAgICB2YXIgYmQgPSBib2RpZXNbaV07CiAgICAgIGlmKGJkLmFjdGl2ZSAmJiAhYmQuYXNsZWVwKSB1cGRhdGVXb3JsZFZlcnRzKGJkKTsKICAgICAgdXBkYXRlUmVzdFN0YXRlKGJkLCBkdCk7CiAgICB9CiAgfQogIGZ1bmN0aW9uIHVwZGF0ZVJlc3RTdGF0ZShib2R5LCBkdCl7CiAgICBpZighYm9keS5hY3RpdmUgfHwgYm9keS5hc2xlZXAgfHwgYm9keS5jb2NrZWQpIHJldHVybjsKICAgIHZhciBsaW4gPSBNYXRoLnNxcnQoYm9keS52LngqYm9keS52LngrYm9keS52LnkqYm9keS52LnkrYm9keS52LnoqYm9keS52LnopOwogICAgdmFyIGFuZyA9IE1hdGguc3FydChib2R5LncueCpib2R5LncueCtib2R5LncueSpib2R5LncueStib2R5Lncueipib2R5Lncueik7CiAgICBpZihNYXRoLmFicyhib2R5LnAueCkgPCBCT1VORFMueCswLjYgJiYgTWF0aC5hYnMoYm9keS5wLnopIDwgQk9VTkRTLnorMC42KQogICAgICBib2R5LmVudGVyZWQgPSB0cnVlOwogICAgdmFyIG91dHNpZGUgPSBNYXRoLmFicyhib2R5LnAueCkgPiBCT1VORFMueCswLjEwIHx8IE1hdGguYWJzKGJvZHkucC56KSA+IEJPVU5EUy56KzAuMTA7CiAgICBpZigoYm9keS5lbnRlcmVkIHx8IGJvZHkuYWdlID4gMi41KSAmJgogICAgICAgKE1hdGguYWJzKGJvZHkucC54KSA+IEJPVU5EUy54KzIuNCB8fCBNYXRoLmFicyhib2R5LnAueikgPiBCT1VORFMueisyLjQgfHwKICAgICAgICBib2R5LnAueSA8IEJPVU5EUy50YWJsZVktMikpewogICAgICBib2R5LmNvY2tlZCA9IHRydWU7IGJvZHkub3V0ID0gdHJ1ZTsgYm9keS5zZXR0bGVkID0gdHJ1ZTsKICAgICAgYm9keS52Lng9Ym9keS52Lnk9Ym9keS52Lno9MDsgYm9keS53Lng9Ym9keS53Lnk9Ym9keS53Lno9MDsKICAgICAgcmV0dXJuOwogICAgfQogICAgdmFyIHNsb3cgPSBsaW4gPCBQQVJBTVMuc2xlZXBMaW4gJiYgYW5nIDwgUEFSQU1TLnNsZWVwQW5nOwogICAgaWYoc2xvdyAmJiBib2R5Lmdyb3VuZGVkKXsKICAgICAgdmFyIHIgPSByZWFkKGJvZHkpOwogICAgICB2YXIgbWFyZ2luT2sgPSBib2R5LnNpZGVzID09PSA0ID8gci5tYXJnaW4gPiAwLjMwKmJvZHkuc2NhbGUgOiByLm1hcmdpbiA+IDAuMTI7CiAgICAgIHZhciBjYW5TbGVlcCA9ICFvdXRzaWRlICYmIHIuYWxpZ25tZW50ID4gUEFSQU1TLnNsZWVwQWxpZ24gJiYgbWFyZ2luT2sgJiYKICAgICAgICBib2R5LnAueSA8IGJvZHkuaW5yYWRpdXMgKyAwLjMwKmJvZHkuc2NhbGUgKyAwLjA2OwogICAgICBpZihjYW5TbGVlcCl7CiAgICAgICAgYm9keS5zbGVlcFQgKz0gZHQ7IGJvZHkuc2xvd1QgPSAwOwogICAgICAgIGlmKGJvZHkuc2xlZXBUID49IFBBUkFNUy5zbGVlcFRpbWUpewogICAgICAgICAgYm9keS5hc2xlZXAgPSB0cnVlOyBib2R5LnNldHRsZWQgPSB0cnVlOwogICAgICAgICAgYm9keS52Lng9Ym9keS52Lnk9Ym9keS52Lno9MDsgYm9keS53Lng9Ym9keS53Lnk9Ym9keS53Lno9MDsKICAgICAgICB9CiAgICAgICAgcmV0dXJuOwogICAgICB9CiAgICAgIC8qIGxlbnRvIG1hIGluIHBvc2EgaW1wb3NzaWJpbGU6IGFwcG9nZ2lhdG8sIGltcGlsYXRvIG8gZnVvcmkuCiAgICAgICAgIE5vbiBzaSBjb3JyZWdnZTogw6ggdW4gZGFkbyB2aXppYXRvLCB2YSByaWxhbmNpYXRvLiAqLwogICAgICBib2R5LnNsb3dUICs9IGR0OyBib2R5LnNsZWVwVCA9IDA7CiAgICAgIGlmKGJvZHkuc2xvd1QgPj0gUEFSQU1TLmNvY2tlZFNsb3dUaW1lKXsKICAgICAgICBib2R5LmNvY2tlZCA9IHRydWU7IGJvZHkub3V0ID0gb3V0c2lkZTsgYm9keS5zZXR0bGVkID0gdHJ1ZTsKICAgICAgICBib2R5LnYueD1ib2R5LnYueT1ib2R5LnYuej0wOyBib2R5LncueD1ib2R5LncueT1ib2R5Lncuej0wOwogICAgICB9CiAgICB9ZWxzZXsKICAgICAgYm9keS5zbGVlcFQgPSAwOyBib2R5LnNsb3dUID0gMDsKICAgIH0KICAgIGlmKGJvZHkuYWdlID4gNyl7CiAgICAgIHZhciByMiA9IHJlYWQoYm9keSk7CiAgICAgIGlmKCFvdXRzaWRlICYmIHIyLmFsaWdubWVudCA+IFBBUkFNUy5jb2NrZWRBbGlnbiAmJiBsaW4gPCAwLjcpewogICAgICAgIGJvZHkuYXNsZWVwID0gdHJ1ZTsgYm9keS5zZXR0bGVkID0gdHJ1ZTsKICAgICAgfWVsc2V7CiAgICAgICAgYm9keS5jb2NrZWQgPSB0cnVlOyBib2R5Lm91dCA9IG91dHNpZGU7IGJvZHkuc2V0dGxlZCA9IHRydWU7CiAgICAgIH0KICAgICAgYm9keS52Lng9Ym9keS52Lnk9Ym9keS52Lno9MDsgYm9keS53Lng9Ym9keS53Lnk9Ym9keS53Lno9MDsKICAgIH0KICB9CgogIC8qIC0tLS0tLS0tLS0gbGV0dHVyYSBkZWwgcmlzdWx0YXRvIChzb2xvIGEgZGFkbyBmZXJtbykgLS0tLS0tLS0tLSAqLwogIGZ1bmN0aW9uIHJlYWQoYm9keSl7CiAgICB2YXIgZmFjZXMgPSBib2R5LnNoYXBlLmZhY2VzOwogICAgdmFyIGJlc3Q9LTIsIHNlY29uZD0tMiwgYmVzdEZhY2U9bnVsbCwgd29yc3Q9MjsKICAgIGZvcih2YXIgaT0wO2k8ZmFjZXMubGVuZ3RoO2krKyl7CiAgICAgIHZhciBmID0gZmFjZXNbaV07CiAgICAgIF90bXBWLng9Zi5ub3JtYWxbMF07IF90bXBWLnk9Zi5ub3JtYWxbMV07IF90bXBWLno9Zi5ub3JtYWxbMl07CiAgICAgIHFyb3QoYm9keS5xLCBfdG1wViwgX3RtcFYyKTsKICAgICAgdmFyIG55ID0gX3RtcFYyLnk7CiAgICAgIGlmKG55ID4gYmVzdCl7IHNlY29uZD1iZXN0OyBiZXN0PW55OyBiZXN0RmFjZT1mOyB9CiAgICAgIGVsc2UgaWYobnkgPiBzZWNvbmQpeyBzZWNvbmQ9bnk7IH0KICAgICAgaWYobnkgPCB3b3JzdCkgd29yc3Q9bnk7CiAgICB9CiAgICBpZihib2R5LnNpZGVzID09PSA0KXsKICAgICAgLyogZDQ6IHNpIGxlZ2dlIGlsIG51bWVybyBhbCB2ZXJ0aWNlIGluIGFsdG8gKi8KICAgICAgdmFyIHRvcElkeD0wLCB0b3BZPS1JbmZpbml0eSwgc2Vjb25kWT0tSW5maW5pdHk7CiAgICAgIGZvcih2YXIgaj0wO2o8Ym9keS53b3JsZFZlcnRzLmxlbmd0aDtqKyspewogICAgICAgIHZhciB5ID0gYm9keS53b3JsZFZlcnRzW2pdLnk7CiAgICAgICAgaWYoeSA+IHRvcFkpeyBzZWNvbmRZPXRvcFk7IHRvcFk9eTsgdG9wSWR4PWo7IH0KICAgICAgICBlbHNlIGlmKHkgPiBzZWNvbmRZKXsgc2Vjb25kWT15OyB9CiAgICAgIH0KICAgICAgcmV0dXJuIHsKICAgICAgICB2YWx1ZTogYm9keS5zaGFwZS52ZXJ0ZXhWYWx1ZXNbdG9wSWR4XSwKICAgICAgICBhbGlnbm1lbnQ6IC13b3JzdCwgICAgICAgICAgICAgICAvKiBmYWNjaWEgaW4gYmFzc28gcGlhdHRhICovCiAgICAgICAgbWFyZ2luOiB0b3BZLXNlY29uZFksCiAgICAgICAgZmFjZTogYmVzdEZhY2UKICAgICAgfTsKICAgIH0KICAgIHJldHVybiB7IHZhbHVlOiBiZXN0RmFjZS52YWx1ZSwgYWxpZ25tZW50OiBiZXN0LCBtYXJnaW46IGJlc3Qtc2Vjb25kLCBmYWNlOiBiZXN0RmFjZSB9OwogIH0KICBmdW5jdGlvbiBhbGxTZXR0bGVkKGJvZGllcyl7CiAgICByZXR1cm4gYm9kaWVzLmV2ZXJ5KGZ1bmN0aW9uKGIpeyByZXR1cm4gYi5hY3RpdmUgJiYgYi5zZXR0bGVkOyB9KTsKICB9CgogIC8qIC0tLS0tLS0tLS0gc2ltdWxhemlvbmUgY29tcGxldGEgKHZhbGlkYXppb25lIC8gZmFsbGJhY2spIC0tLS0tLS0tLS0gKi8KICBmdW5jdGlvbiBzaW11bGF0ZShzcGVjcywgb3B0cywgcm5nKXsKICAgIG9wdHMgPSBvcHRzIHx8IHt9OyBybmcgPSBybmcgfHwgTWF0aC5yYW5kb207CiAgICB2YXIgc2NhbGUgPSBzY2FsZUZvckNvdW50KHNwZWNzLmxlbmd0aCk7CiAgICB2YXIgYm9kaWVzID0gc3BlY3MubWFwKGZ1bmN0aW9uKHMpeyByZXR1cm4gY3JlYXRlQm9keShzLnNpZGVzLCBzLnNjYWxlfHxzY2FsZSk7IH0pOwogICAgbWFrZVRocm93KGJvZGllcywgb3B0cywgcm5nKTsKICAgIHZhciBkdCA9IDEvMjQwLCB0ID0gMCwgcmV0aHJvd3MgPSAwLCBlc2NhcGVzID0gMCwgaW1wYWN0cyA9IDA7CiAgICB2YXIgZXZlbnRzID0gW107CiAgICB3aGlsZSh0IDwgMzApewogICAgICBldmVudHMubGVuZ3RoID0gMDsKICAgICAgc3RlcChib2RpZXMsIGR0LCBldmVudHMpOwogICAgICBpbXBhY3RzICs9IGV2ZW50cy5sZW5ndGg7CiAgICAgIHQgKz0gZHQ7CiAgICAgIGlmKGFsbFNldHRsZWQoYm9kaWVzKSl7CiAgICAgICAgdmFyIGJhZCA9IGJvZGllcy5maWx0ZXIoZnVuY3Rpb24oYil7IHJldHVybiBiLmNvY2tlZDsgfSk7CiAgICAgICAgaWYoIWJhZC5sZW5ndGgpIGJyZWFrOwogICAgICAgIGJhZC5mb3JFYWNoKGZ1bmN0aW9uKGIpewogICAgICAgICAgcmV0aHJvd3MrKzsgaWYoYi5vdXQpIGVzY2FwZXMrKzsKICAgICAgICAgIGIucmV0aHJvd3MrKzsKICAgICAgICB9KTsKICAgICAgICBtYWtlVGhyb3coYmFkLCB7IGdlbnRsZTp0cnVlLCByZWR1Y2VkOm9wdHMucmVkdWNlZCwKICAgICAgICAgIGF2b2lkOmJvZGllcy5maWx0ZXIoZnVuY3Rpb24oYil7IHJldHVybiAhYi5jb2NrZWQ7IH0pCiAgICAgICAgICAgIC5tYXAoZnVuY3Rpb24oYil7IHJldHVybiB7eDpiLnAueCx6OmIucC56fTsgfSkgfSwgcm5nKTsKICAgICAgfQogICAgfQogICAgcmV0dXJuIHsKICAgICAgdmFsdWVzOiBib2RpZXMubWFwKGZ1bmN0aW9uKGIpeyByZXR1cm4gcmVhZChiKS52YWx1ZTsgfSksCiAgICAgIGFsaWdubWVudHM6IGJvZGllcy5tYXAoZnVuY3Rpb24oYil7IHJldHVybiByZWFkKGIpLmFsaWdubWVudDsgfSksCiAgICAgIGR1cmF0aW9uOiB0LCByZXRocm93czogcmV0aHJvd3MsIGVzY2FwZXM6IGVzY2FwZXMsIGltcGFjdHM6IGltcGFjdHMsCiAgICAgIGJvZGllczogYm9kaWVzCiAgICB9OwogIH0KCiAgcmV0dXJuIHsKICAgIEJPVU5EUzogQk9VTkRTLCBQQVJBTVM6IFBBUkFNUywKICAgIGdldFNoYXBlOiBnZXRTaGFwZSwgY3JlYXRlQm9keTogY3JlYXRlQm9keSwgbWFrZVRocm93OiBtYWtlVGhyb3csCiAgICBzdGVwOiBzdGVwLCByZWFkOiByZWFkLCBhbGxTZXR0bGVkOiBhbGxTZXR0bGVkLCBzaW11bGF0ZTogc2ltdWxhdGUsCiAgICBzY2FsZUZvckNvdW50OiBzY2FsZUZvckNvdW50LCByYW5kb21RdWF0OiByYW5kb21RdWF0LAogICAgZmxvb3JIZWlnaHRBdDogZmxvb3JIZWlnaHRBdCwgdXBkYXRlV29ybGRWZXJ0czogdXBkYXRlV29ybGRWZXJ0cwogIH07Cn0pKCk7CmlmKHR5cGVvZiBtb2R1bGUgIT09ICJ1bmRlZmluZWQiICYmIG1vZHVsZS5leHBvcnRzKSBtb2R1bGUuZXhwb3J0cyA9IERpY2VFbmdpbmU7Cg==): entrano in
+   I dadi sono corpi rigidi veri (motore fisico incorporato): partono in
    volo da un bordo del vassoio, rimbalzano, urtano pareti e tra loro,
    e il valore si legge dalla faccia in alto solo quando sono fermi.
    Nessuna guida verso un risultato predeterminato. Un dado appoggiato,
@@ -4005,8 +4193,12 @@ function tokenChipHTML(kind, c){
   return '<span class="tchip' + (isSel ? " selected" : "") +
     (c.visible === false ? " hidden-token" : "") +
     (c.hp <= 0 ? " defeated" : "") + '" style="--tc:' + esc(c.color) + '">' +
-    '<span class="avatar">' + inner + "</span>" + esc(kind === "creature" ? c.name : c.name.split(" ")[0]) +
-    ' <span style="color:var(--muted);font-size:12px">' + c.hp + "/" + c.hpMax + "</span>" +
+    '<span class="avatar">' + inner + "</span>" +
+    '<button type="button" class="chip-name" data-chip-select="' + esc(c.id) +
+    '" data-chip-kind="' + kind + '" title="Seleziona ' + esc(c.name) +
+    '" aria-label="Seleziona ' + esc(c.name) + '">' +
+    esc(kind === "creature" ? c.name : c.name.split(" ")[0]) +
+    ' <span style="color:var(--muted);font-size:12px">' + c.hp + "/" + c.hpMax + "</span></button>" +
     (c.conditions && c.conditions.length
       ? ' <span class="tcond-txt">' + esc(c.conditions.join(", ")) + "</span>" : "") +
     '<button type="button" class="eye-btn" data-vis-kind="' + kind + '" data-vis-id="' + esc(c.id) +
@@ -4385,6 +4577,10 @@ function bindMapPointer(){
     }
   }, { passive:false });
   vp.addEventListener("dblclick", function(e){
+    /* doppio clic su pedina (apre la scheda) o col righello (chiude la
+       misura): niente zoom in aggiunta */
+    if(e.target.closest && e.target.closest(".token")) return;
+    if(typeof toolMode !== "undefined" && toolMode === "righello") return;
     if(typeof editor !== "undefined" && editor.on){
       var p = clampWorld(screenToWorld(e));
       var hit = hitObject(p);
@@ -4405,6 +4601,7 @@ function bindMapPointer(){
   /* Tastiera: frecce muovono la mappa (le pedine la seguono), +/- zoom,
      0 adatta. Se il fuoco è su una pedina, le frecce muovono la pedina. */
   vp.addEventListener("keydown", function(e){
+    if(!$("#modalBack").hidden || !$("#playerPreview").hidden) return;
     var tag = (e.target && e.target.tagName) || "";
     if(tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     var tokenEl = e.target.closest ? e.target.closest(".token") : null;
@@ -4540,15 +4737,15 @@ function updateDerived(){
   if(document.activeElement !== $("#fHp")) $("#fHp").value = c.hp;
   if(document.activeElement !== $("#fHpMax")) $("#fHpMax").value = c.hpMax;
   if(document.activeElement !== $("#fXp")) $("#fXp").value = c.xp;
-  /* XP */
+  /* PE */
   var lvl = clamp(c.level,1,20);
   var cur = XP_TABLE[lvl-1], next = lvl < 20 ? XP_TABLE[lvl] : null;
-  $("#xpNow").textContent = c.xp.toLocaleString("it-IT") + " XP";
+  $("#xpNow").textContent = c.xp.toLocaleString("it-IT") + " PE";
   if(next){
     $("#xpFill").style.width = clamp((c.xp-cur)/(next-cur)*100,0,100) + "%";
     $("#xpSub").textContent = c.xp >= next
-      ? "XP sufficienti per il livello " + (lvl+1) + "!"
-      : (next-c.xp).toLocaleString("it-IT") + " XP al livello " + (lvl+1);
+      ? "PE sufficienti per il livello " + (lvl+1) + "!"
+      : (next-c.xp).toLocaleString("it-IT") + " PE al livello " + (lvl+1);
   }else{
     $("#xpFill").style.width = "100%";
     $("#xpSub").textContent = "Livello massimo raggiunto.";
@@ -4611,10 +4808,36 @@ function refreshAll(){
 }
 
 /* ================= ARCHIVIO / file ================= */
+var globalToastTimer = null;
+function hideGlobalToast(){
+  var el = $("#globalToast");
+  if(!el) return;
+  el.classList.remove("show");
+  clearTimeout(globalToastTimer);
+  globalToastTimer = setTimeout(function(){
+    if(!el.classList.contains("show")) el.hidden = true;
+  }, 240);
+}
+function showGlobalToast(msg, isErr){
+  var el = $("#globalToast");
+  if(!el || !msg) return;
+  $("#globalToastText").textContent = msg;
+  el.classList.toggle("err", !!isErr);
+  el.hidden = false;
+  requestAnimationFrame(function(){ el.classList.add("show"); });
+  clearTimeout(globalToastTimer);
+  globalToastTimer = setTimeout(hideGlobalToast, isErr ? 9000 : 5500);
+}
+(function(){
+  var btn = $("#globalToastClose");
+  if(btn) btn.addEventListener("click", hideGlobalToast);
+})();
 function setArchStatus(msg, isErr){
   var el = $("#archStatus");
   el.textContent = msg || "";
   el.classList.toggle("err", !!isErr);
+  /* mai un errore (o una conferma importante) solo in una scheda nascosta */
+  if(msg && (isErr || $("#tab-archivio").hidden)) showGlobalToast(msg, isErr);
 }
 function downloadBlob(blob, filename){
   var a = document.createElement("a");
@@ -4653,6 +4876,13 @@ function readImageFile(file, maxDim, square, done){
   img.src = url;
 }
 function exportMapPNG(){
+  confirmDialog("Scaricare il PNG DM con segreti?",
+    "Questa immagine è la mappa del DM: include pedine nascoste, spilli segreti, etichette segrete e la nebbia vista dal DM. Non condividerla con i giocatori: per loro usa la Vista giocatori.",
+    "Scarica PNG DM").then(function(ok){
+      if(ok) doExportMapPNG();
+    });
+}
+function doExportMapPNG(){
   var ws = worldSize();
   var canvas = document.createElement("canvas");
   canvas.width = ws.w; canvas.height = ws.h;
@@ -4682,15 +4912,31 @@ function exportMapPNG(){
     ctx.restore();
   });
   canvas.toBlob(function(blob){
-    if(blob) downloadBlob(blob, slugName(state.map.name) + ".png");
+    if(blob){
+      downloadBlob(blob, slugName(state.map.name) + "-dm-con-segreti.png");
+      showGlobalToast("PNG DM con segreti scaricato: non condividerlo con i giocatori.");
+    }else{
+      showGlobalToast("Esportazione PNG non riuscita: riprova.", true);
+    }
   }, "image/png");
 }
 
 /* ================= navigazione viste ================= */
 function setTab(tab){
   $$("[data-tab-btn]").forEach(function(b){
-    b.setAttribute("aria-pressed", b.getAttribute("data-tab-btn") === tab ? "true" : "false");
+    var on = b.getAttribute("data-tab-btn") === tab;
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.setAttribute("aria-selected", on ? "true" : "false");
   });
+  var detachBtn = $("#detachSideBtn");
+  if(detachBtn){
+    var noDetach = tab === "archivio";
+    detachBtn.disabled = noDetach;
+    detachBtn.title = noDetach
+      ? "L'Archivio non si stacca: resta nella finestra principale"
+      : "Stacca questo pannello in una finestra separata";
+    detachBtn.setAttribute("aria-label", detachBtn.title);
+  }
   ["schede","mostri","dadi","sessione","incantesimi","archivio"].forEach(function(t){
     $("#tab-" + t).hidden = t !== tab;
   });
@@ -4708,32 +4954,71 @@ function setView(name){
   else requestAnimationFrame(function(){ if(!view.fitted) fitView(); else drawMap(); });
 }
 
-/* ================= conferma in pagina ================= */
+/* ================= conferma in pagina =================
+   Coda di dialoghi: una seconda richiesta non ruba la prima. Focus
+   intrappolato nel dialogo e ripristinato alla chiusura; Esc annulla. */
 var modalResolve = null;
-function confirmDialog(title, text, okLabel){
-  $("#modalTitle").textContent = title;
-  $("#modalText").textContent = text;
-  $("#modalOk").textContent = okLabel || "Conferma";
-  $("#modalAlt").hidden = true;
+var modalQueue = [];
+var modalOpen = false;
+var modalReturnFocus = null;
+function pumpModalQueue(){
+  if(modalOpen || !modalQueue.length) return;
+  var item = modalQueue.shift();
+  modalOpen = true;
+  modalResolve = item.resolve;
+  modalReturnFocus = document.activeElement;
+  $("#modalTitle").textContent = item.title;
+  $("#modalText").textContent = item.text;
+  $("#modalOk").textContent = item.okLabel || "Conferma";
+  var alt = $("#modalAlt");
+  alt.textContent = item.altLabel || "";
+  alt.hidden = !item.altLabel;
   $("#modalBack").hidden = false;
-  $("#modalCancel").focus();
-  return new Promise(function(res){ modalResolve = res; });
+  (item.focusOk ? $("#modalOk") : $("#modalCancel")).focus();
+}
+function queueModal(title, text, okLabel, altLabel, focusOk){
+  return new Promise(function(res){
+    modalQueue.push({ title:title, text:text, okLabel:okLabel,
+                      altLabel:altLabel, focusOk:focusOk, resolve:res });
+    pumpModalQueue();
+  });
+}
+function confirmDialog(title, text, okLabel){
+  return queueModal(title, text, okLabel, "", false);
 }
 function choiceDialog(title, text, okLabel, altLabel){
-  $("#modalTitle").textContent = title;
-  $("#modalText").textContent = text;
-  $("#modalOk").textContent = okLabel || "Conferma";
-  var alt = $("#modalAlt");
-  alt.textContent = altLabel || "";
-  alt.hidden = !altLabel;
-  $("#modalBack").hidden = false;
-  $("#modalOk").focus();
-  return new Promise(function(res){ modalResolve = res; });
+  return queueModal(title, text, okLabel, altLabel, true);
 }
 function closeModal(val){
+  if(!modalOpen) return;
   $("#modalBack").hidden = true;
-  if(modalResolve){ modalResolve(val); modalResolve = null; }
+  modalOpen = false;
+  var res = modalResolve; modalResolve = null;
+  if(modalReturnFocus && document.contains(modalReturnFocus) &&
+     typeof modalReturnFocus.focus === "function") modalReturnFocus.focus();
+  modalReturnFocus = null;
+  if(res) res(val);
+  pumpModalQueue();
 }
+document.addEventListener("keydown", function(e){
+  if($("#modalBack").hidden) return;
+  if(e.key === "Escape"){
+    e.preventDefault(); e.stopPropagation();
+    closeModal($("#modalAlt").hidden ? false : "cancel");
+  }else if(e.key === "Tab"){
+    var btns = [$("#modalCancel"), $("#modalAlt"), $("#modalOk")]
+      .filter(function(b){ return b && !b.hidden && !b.disabled; });
+    if(!btns.length) return;
+    var first = btns[0], last = btns[btns.length - 1];
+    if(e.shiftKey && document.activeElement === first){
+      e.preventDefault(); last.focus();
+    }else if(!e.shiftKey && document.activeElement === last){
+      e.preventDefault(); first.focus();
+    }else if(btns.indexOf(document.activeElement) < 0){
+      e.preventDefault(); first.focus();
+    }
+  }
+}, true);
 
 
 /* ================= EDITOR DI MAPPE ================= */
@@ -4934,7 +5219,11 @@ function openLabelRow(point, existing){
 }
 function confirmLabel(){
   var text = $("#labelInput").value.trim().slice(0,48);
-  if(!text){ hideLabelRow(); return; }
+  if(!text){
+    showGlobalToast("Scrivi il testo dell'etichetta, oppure annulla.", true);
+    $("#labelInput").focus();
+    return;
+  }
   if(editor.labelEditId){
     var o = state.drawing.objects.filter(function(x){ return x.id === editor.labelEditId; })[0];
     if(o){ pushUndo(); o.text = text;
@@ -5188,6 +5477,7 @@ function bindEditorEvents(){
   document.addEventListener("keydown", function(e){
     if(!editor.on) return;
     if(!$("#modalBack").hidden) return;
+    if(!$("#playerPreview").hidden) return;
     var tag = (e.target && e.target.tagName) || "";
     if(tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z"){
@@ -5288,7 +5578,10 @@ function rollGroupInitiative(throwOpts, participants, label){
     });
     label = label || "Iniziativa del gruppo";
   }
-  if(!participants.length) return;
+  if(!participants.length){
+    showGlobalToast("Nessun partecipante per l'iniziativa.", true);
+    return;
+  }
   label = label || "Iniziativa";
   var hadActiveTurn = !!(state.initiative.activeId &&
     state.initiative.entries.length);
@@ -5315,7 +5608,7 @@ function rollGroupInitiative(throwOpts, participants, label){
       state.initiative.activeId = order.length ? order[0].id : null;
     }
     var entry = {
-      id: uid(), time: Date.now(), label: label,
+      id: uid(), time: Date.now(), label: label, kind: "iniziativa",
       formula: "1d20+DES ciascuno",
       detail: rolls.map(function(r){
         return r.c.name.split(" ")[0] + " " + r.total + " (" + r.raw + fmtMod(r.mod) + ")";
@@ -5355,7 +5648,10 @@ function rollGroupInitiative(throwOpts, participants, label){
 }
 function nextTurn(){
   var order = sortedInitiative();
-  if(!order.length) return;
+  if(!order.length){
+    showGlobalToast("Nessuno in iniziativa: tira per il gruppo o aggiungi un avversario prima di passare il turno.", true);
+    return;
+  }
   var idx = order.map(function(e){ return e.id; }).indexOf(state.initiative.activeId);
   idx++;
   if(idx >= order.length){ idx = 0; state.initiative.round++; }
@@ -5515,12 +5811,7 @@ function bindEvents(){
   $("#modalCancel").addEventListener("click", function(){
     closeModal($("#modalAlt").hidden ? false : "cancel");
   });
-  $("#modalBack").addEventListener("click", function(e){ if(e.target === this) closeModal(false); });
-  document.addEventListener("keydown", function(e){
-    if(e.key === "Escape" && !$("#modalBack").hidden)
-      closeModal($("#modalAlt").hidden ? false : "cancel");
-  });
-
+  $("#modalBack").addEventListener("click", function(e){ if(e.target === this) closeModal($("#modalAlt").hidden ? false : "cancel"); });
   /* --- mappa --- */
   $("#uploadMapBtn").addEventListener("click", function(){ $("#mapFile").click(); });
   $("#mapFile").addEventListener("change", function(){
@@ -5528,6 +5819,7 @@ function bindEvents(){
     if(!file) return;
     readImageFile(file, 2400, false, function(dataUrl, w, h){
       if(!dataUrl){ setArchStatus("Immagine non leggibile: prova con un PNG o JPG.", true); return; }
+      var applyMap = function(){
       state.map = { type:"image", seed:state.map.seed,
         name: file.name.replace(/\.[^.]+$/,"").slice(0,80) || "Mappa caricata",
         image:dataUrl, w:w, h:h };
@@ -5549,9 +5841,21 @@ function bindEvents(){
       });
       save();
       loadMapImage(function(){ refreshAll(); fitView(); });
+      };
+      var kept = typeof preserveCurrentMapInLibrary === "function"
+        ? preserveCurrentMapInLibrary() : null;
+      if(kept){
+        applyMap();
+        showGlobalToast("Mappa caricata. La precedente è conservata in libreria come «" + kept + "».");
+      }else{
+        confirmDialog("Sostituire la mappa attuale?",
+          "La libreria è piena e la mappa attuale non può essere conservata: caricando la nuova immagine, mappa, disegno e nebbia attuali andranno persi.",
+          "Sostituisci mappa").then(function(ok){ if(ok) applyMap(); });
+      }
     });
   });
   $("#genMapBtn").addEventListener("click", function(){
+    var applySketch = function(){
     var seed = Math.floor(Math.random()*1e9);
     state.map = { type:"sketch", seed:seed, name:"Cripta del braciere", image:"", w:WORLD.w, h:WORLD.h };
     state.fog = { mode:"none", ops: [] };
@@ -5565,6 +5869,17 @@ function bindEvents(){
       c.token.y = clamp(ent.cy - 70 - Math.floor(i/5)*state.grid.size*1.15, 30, WORLD.h-30);
     });
     mapImg = null; save(); refreshAll(); fitView();
+    };
+    var keptSketch = typeof preserveCurrentMapInLibrary === "function"
+      ? preserveCurrentMapInLibrary() : null;
+    if(keptSketch){
+      applySketch();
+      showGlobalToast("Nuovo schizzo pronto. La mappa precedente è conservata in libreria come «" + keptSketch + "».");
+    }else{
+      confirmDialog("Generare un nuovo schizzo?",
+        "La libreria è piena e la mappa attuale non può essere conservata: mappa, disegno e nebbia attuali andranno persi.",
+        "Nuovo schizzo").then(function(ok){ if(ok) applySketch(); });
+    }
   });
   $("#gridToggle").addEventListener("click", function(){
     state.grid.on = !state.grid.on; save();
@@ -5585,12 +5900,35 @@ function bindEvents(){
   $("#fitBtn").addEventListener("click", fitView);
   $("#centerAllBtn").addEventListener("click", function(){
     var all = state.characters.concat(state.creatures);
-    all.forEach(function(c,i){
-      placeAtCenter(c, (i-(all.length-1)/2)*84, 0);
-    });
-    save(); positionTokens();
+    if(!all.length){ showGlobalToast("Nessuna pedina da centrare.", true); return; }
+    confirmDialog("Spostare tutte le pedine al centro?",
+      all.length + " pedine verranno raccolte al centro della vista, perdendo le posizioni attuali.",
+      "Tutte al centro").then(function(ok){
+        if(!ok) return;
+        all.forEach(function(c,i){
+          placeAtCenter(c, (i-(all.length-1)/2)*84, 0);
+        });
+        save(); positionTokens();
+      });
   });
   $("#tokenChips").addEventListener("click", function(e){
+    var chipName = e.target.closest("[data-chip-select]");
+    if(chipName){
+      var chipKind = chipName.getAttribute("data-chip-kind") || "char";
+      var chipList = chipKind === "creature" ? state.creatures : state.characters;
+      var chipEnt = chipList.filter(function(x){
+        return x.id === chipName.getAttribute("data-chip-select");
+      })[0];
+      if(chipEnt){
+        if(chipKind === "char") selectCharacter(chipEnt.id, false);
+        else if(typeof selectedTokenRef !== "undefined"){
+          selectedTokenRef = { kind:"creature", id:chipEnt.id };
+          renderTokens();
+        }
+        if(typeof renderTokenQuick === "function") renderTokenQuick();
+      }
+      return;
+    }
     var eye = e.target.closest("[data-vis-id]");
     if(eye){
       var eKind = eye.getAttribute("data-vis-kind") || "char";
@@ -5629,30 +5967,50 @@ function bindEvents(){
   /* --- schede: campi --- */
   function onField(id, fn){
     $(id).addEventListener("input", function(){ fn(selected(), this); save(); updateDerived(); });
+    /* a fine modifica il campo viene riscritto col valore davvero
+       salvato (clampato), così ciò che si legge è ciò che resta */
+    $(id).addEventListener("change", function(){
+      var c = selected(); fn(c, this);
+      var values = { "#fName":c.name, "#fClass":c.cls, "#fLevel":c.level,
+        "#fHp":c.hp, "#fHpMax":c.hpMax, "#fXp":c.xp, "#fAc":c.ac,
+        "#fSpeed":c.speed, "#fAtkName":c.attack.name,
+        "#fAtkBonus":c.attack.bonus, "#fAtkDamage":c.attack.damage,
+        "#fNotes":c.notes };
+      if(id in values) this.value = values[id];
+      save(); updateDerived(); renderCharChips(); renderTokens(); renderInitiative();
+    });
   }
-  onField("#fName", function(c,el){ c.name = el.value; renderPortrait(c); renderCharChips(); renderTokens(); renderInitiative(); });
-  onField("#fClass", function(c,el){ c.cls = el.value; });
-  onField("#fLevel", function(c,el){ c.level = clamp(parseInt(el.value,10)||1,1,20); });
-  onField("#fHp", function(c,el){ c.hp = clamp(parseInt(el.value,10)||0,0,c.hpMax); renderCharChips(); renderTokens(); });
-  onField("#fHpMax", function(c,el){ c.hpMax = Math.max(1,parseInt(el.value,10)||1); c.hp = clamp(c.hp,0,c.hpMax); renderCharChips(); renderTokens(); });
-  onField("#fXp", function(c,el){ c.xp = Math.max(0,parseInt(el.value,10)||0); });
-  onField("#fAc", function(c,el){ c.ac = parseInt(el.value,10)||0; });
-  onField("#fSpeed", function(c,el){ c.speed = parseFloat(el.value)||0; });
-  onField("#fAtkName", function(c,el){ c.attack.name = el.value; });
-  onField("#fAtkBonus", function(c,el){ c.attack.bonus = parseInt(el.value,10)||0; });
-  onField("#fAtkDamage", function(c,el){ c.attack.damage = el.value; });
-  onField("#fNotes", function(c,el){ c.notes = el.value; });
+  onField("#fName", function(c,el){
+    var v = el.value.slice(0,60);
+    c.name = v.trim() ? v : (c.name && c.name.trim() ? c.name : "Senza nome");
+    if(el.value.trim()) c.name = v;
+    renderPortrait(c); renderCharChips(); renderTokens(); renderInitiative();
+  });
+  onField("#fClass", function(c,el){ c.cls = el.value.slice(0,60); });
+  onField("#fLevel", function(c,el){ c.level = clamp(intOr(el.value, c.level),1,20); });
+  onField("#fHp", function(c,el){ c.hp = clamp(intOr(el.value, c.hp),0,c.hpMax); renderCharChips(); renderTokens(); });
+  onField("#fHpMax", function(c,el){ c.hpMax = clamp(intOr(el.value, c.hpMax),1,9999); c.hp = clamp(c.hp,0,c.hpMax); renderCharChips(); renderTokens(); });
+  onField("#fXp", function(c,el){ c.xp = clamp(intOr(el.value, c.xp),0,9999999); });
+  onField("#fAc", function(c,el){ c.ac = clamp(intOr(el.value, c.ac),0,40); });
+  onField("#fSpeed", function(c,el){ c.speed = clamp(numOr(el.value, c.speed),0,60); });
+  onField("#fAtkName", function(c,el){ c.attack.name = el.value.slice(0,50); });
+  onField("#fAtkBonus", function(c,el){ c.attack.bonus = clamp(intOr(el.value, c.attack.bonus),-20,20); });
+  onField("#fAtkDamage", function(c,el){ c.attack.damage = el.value.slice(0,30); });
+  onField("#fNotes", function(c,el){ c.notes = el.value.slice(0,4000); });
 
   $("#damageBtn").addEventListener("click", function(){
-    var c = selected(), amt = Math.max(0, parseInt($("#hpAmount").value,10)||0);
+    var c = selected(), amt = Math.max(0, intOr($("#hpAmount").value, 0));
+    if(!amt){ showGlobalToast("Quantità 0: nessun danno applicato. Scrivi quanti PV togliere.", true); return; }
     c.hp = clamp(c.hp - amt, 0, c.hpMax); save(); updateDerived(); renderCharChips(); renderTokens(); renderInitiative();
   });
   $("#healBtn").addEventListener("click", function(){
-    var c = selected(), amt = Math.max(0, parseInt($("#hpAmount").value,10)||0);
+    var c = selected(), amt = Math.max(0, intOr($("#hpAmount").value, 0));
+    if(!amt){ showGlobalToast("Quantità 0: nessuna cura applicata. Scrivi quanti PV ripristinare.", true); return; }
     c.hp = clamp(c.hp + amt, 0, c.hpMax); save(); updateDerived(); renderCharChips(); renderTokens(); renderInitiative();
   });
   $("#xpAddBtn").addEventListener("click", function(){
-    var c = selected(), amt = Math.max(0, parseInt($("#xpAmount").value,10)||0);
+    var c = selected(), amt = Math.max(0, intOr($("#xpAmount").value, 0));
+    if(!amt){ showGlobalToast("Quantità 0: nessun PE aggiunto.", true); return; }
     c.xp += amt; save(); updateDerived();
   });
   $("#portraitBtn").addEventListener("click", function(){ $("#portraitFile").click(); });
@@ -5660,7 +6018,10 @@ function bindEvents(){
     var file = this.files[0]; this.value = "";
     if(!file) return;
     readImageFile(file, 512, true, function(dataUrl){
-      if(!dataUrl) return;
+      if(!dataUrl){
+        showGlobalToast("Ritratto non leggibile: prova con un PNG o JPG.", true);
+        return;
+      }
       selected().portrait = dataUrl; save(); renderSheet(); renderTokens();
     });
   });
@@ -5703,6 +6064,12 @@ function bindEvents(){
         state.initiative.entries = state.initiative.entries.filter(function(e){
           return e.charId !== c.id;
         });
+        if(!state.initiative.entries.some(function(e){
+             return e.id === state.initiative.activeId; })){
+          var orderAfterDelete = sortedInitiative();
+          state.initiative.activeId = orderAfterDelete.length
+            ? orderAfterDelete[0].id : null;
+        }
         state.selectedId = state.characters[0].id;
         if(typeof selectedTokenRef !== "undefined")
           selectedTokenRef = { kind:"char", id:state.selectedId };
@@ -5753,12 +6120,27 @@ function bindEvents(){
     var inp = e.target.closest ? e.target.closest("[data-stat-score]") : null;
     if(!inp) return;
     var c = selected();
-    c.stats[inp.getAttribute("data-stat-score")] = clamp(parseInt(inp.value,10)||10,1,30);
+    var statKey = inp.getAttribute("data-stat-score");
+    if(inp.value.trim() !== "")
+      c.stats[statKey] = clamp(intOr(inp.value, c.stats[statKey]),1,30);
     save(); updateDerived();
+  });
+  document.addEventListener("change", function(e){
+    var inp = e.target.closest ? e.target.closest("[data-stat-score]") : null;
+    if(!inp) return;
+    var c = selected(), k = inp.getAttribute("data-stat-score");
+    c.stats[k] = clamp(intOr(inp.value, c.stats[k]),1,30);
+    inp.value = c.stats[k];
+    save(); updateDerived();
+  });
+  $("#profLbl").addEventListener("click", function(){
+    var c = selected(), bonus = profBonus(c.level);
+    doRoll("1d20" + fmtMod(bonus),
+           c.name.split(" ")[0] + " — competenza (" + fmtMod(bonus) + ")");
   });
   $("#initRoll").addEventListener("click", function(){
     var c = selected(), m = statMod(c.stats.DES);
-    doRoll("1d20" + (m ? fmtMod(m) : ""), c.name.split(" ")[0] + " — iniziativa", null,
+    doRoll("1d20" + (m ? fmtMod(m) : ""), c.name.split(" ")[0] + " — iniziativa", { kind:"iniziativa" },
       function(entry){ upsertInitiative(c, entry.total); renderInitiative(); save(); });
   });
   $("#attackHitBtn").addEventListener("click", function(){
@@ -5796,7 +6178,17 @@ function bindEvents(){
     doRoll(btn.getAttribute("data-preset"), btn.getAttribute("data-preset"));
   });
   $("#clearHistoryBtn").addEventListener("click", function(){
-    state.history = []; save(); renderHistory();
+    if(!state.history.length){
+      showGlobalToast("La cronologia è già vuota.");
+      return;
+    }
+    confirmDialog("Svuotare la cronologia dei tiri?",
+      state.history.length + " tiri verranno rimossi dalla cronologia e dalla vista giocatori.",
+      "Svuota cronologia").then(function(ok){
+        if(!ok) return;
+        state.history = []; save(); renderHistory();
+        showGlobalToast("Cronologia dei tiri svuotata.");
+      });
   });
   $("#historyList").addEventListener("click", function(e){
     var btn = e.target.closest("[data-reroll]");
@@ -5834,13 +6226,20 @@ function bindEvents(){
   });
   $("#npcForm").addEventListener("submit", function(e){
     e.preventDefault();
-    var name = $("#npcName").value.trim().slice(0,48) || "Avversario";
-    var hp = clamp(parseInt($("#npcHp").value,10) || 10, 1, 9999);
+    var rawName = $("#npcName").value.trim().slice(0,48);
+    var name = rawName || "Avversario";
+    if(!rawName) showGlobalToast("Nome vuoto: l'avversario si chiamerà «Avversario».");
+    var hp = clamp(intOr($("#npcHp").value, 10), 1, 9999);
+    var npcInitVal = clamp(intOr($("#npcInit").value, 10), -20, 60);
+    var npcAcVal = clamp(intOr($("#npcAc").value, 10), 0, 40);
+    $("#npcHp").value = hp;
+    $("#npcInit").value = npcInitVal;
+    $("#npcAc").value = npcAcVal;
     state.initiative.entries.push({
       id: uid(), charId: null, name: name,
-      init: clamp(parseInt($("#npcInit").value,10) || 10, -20, 60),
+      init: npcInitVal,
       hp: hp, hpMax: hp, creatureId: null, visible: true,
-      ac: clamp(parseInt($("#npcAc").value,10) || 10, 0, 40)
+      ac: npcAcVal
     });
     if(!state.initiative.activeId)
       state.initiative.activeId = sortedInitiative()[0].id;
@@ -5876,7 +6275,7 @@ function bindEvents(){
       var sel = state.initiative.entries.filter(function(x){
         return x.id === btn.getAttribute("data-init-select");
       })[0];
-      state.initiative.activeId = sel ? sel.id : state.initiative.activeId;
+      /* selezionare/centrare non cambia il turno attivo */
       if(sel && sel.charId){
         var c = state.characters.filter(function(x){ return x.id === sel.charId; })[0];
         if(c){ selectCharacter(c.id, false); centerOnToken(c); }
@@ -5896,16 +6295,20 @@ function bindEvents(){
     save();
   });
 
-  /* --- scorciatoie --- */
+  /* --- scorciatoie: politica unica ---
+     Lettere/numeri valgono fuori da campi editabili, dialoghi e
+     anteprima giocatori; Spazio su pulsante/link/summary resta loro. */
   document.addEventListener("keydown", function(e){
     if(e.ctrlKey || e.metaKey || e.altKey) return;
     var tag = (e.target && e.target.tagName) || "";
     if(tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if(e.target && e.target.isContentEditable) return;
     if(!$("#modalBack").hidden) return;
-    if(e.key === " " && tag !== "BUTTON" && tag !== "A"){
+    if(!$("#playerPreview").hidden) return;
+    if(e.key === " "){
+      if(tag === "BUTTON" || tag === "A" || tag === "SUMMARY") return;
       e.preventDefault(); rerollLast();
     }else if(e.key === "d" || e.key === "D"){
-      if(tag === "BUTTON") return;
       doRoll("1d20", "d20");
     }else if(["1","2","3","4","5","6","7"].indexOf(e.key) >= 0){
       setView(["mappa","schede","mostri","dadi","sessione","incantesimi","archivio"][+e.key-1]);
@@ -5931,6 +6334,8 @@ function bindEvents(){
           selectedTokenRef = { kind:"char", id:state.selectedId };
         mapImg = null; resetEditorState();
         if(typeof setCampaignPath === "function") setCampaignPath(null);
+        if(typeof autosaveAllowFile !== "undefined") autosaveAllowFile = false;
+        if(typeof lastAutosaveContents !== "undefined") lastAutosaveContents = null;
         save(); refreshAll(); fitView();
         if(typeof noteCampaignSaved === "function") noteCampaignSaved(false);
         setArchStatus("Cripta e personaggi ripristinati.");
@@ -5996,6 +6401,19 @@ var lastAutosaveContents = null;
 var autosaveTimer = null;
 var campaignPath = null;
 var campaignFileSaved = false;
+var autosaveBaselineJSON = null; /* stato a inizio sessione/caricamento */
+var autosaveAllowFile = false;   /* salvataggio esplicito o file aperto */
+var autosaveRevision = 0;
+var autosaveWrittenRevision = 0;
+var campaignWriteChain = Promise.resolve();
+function enqueueCampaignWrite(job){
+  var run = campaignWriteChain.then(job, job);
+  campaignWriteChain = run.catch(function(){});
+  return run;
+}
+function markAutosaveBaseline(json){
+  autosaveBaselineJSON = json != null ? json : JSON.stringify(state);
+}
 var CAMPAIGN_PATH_KEY = "braciere-campagna-path-v1";
 function setCampaignPath(path){
   campaignPath = path || null;
@@ -6056,7 +6474,6 @@ function selectedEntity(){
   var c = selected();
   return c ? { kind:"char", obj:c } : null;
 }
-function entityDefeated(e){ return e.obj.hp <= 0; }
 function applyHp(kind, obj, delta){
   obj.hp = clamp(obj.hp + delta, 0, obj.hpMax);
   if(kind === "creature"){
@@ -6071,8 +6488,16 @@ function applyHp(kind, obj, delta){
   }
   renderTokenQuick();
 }
+function lastDamageRoll(){
+  var found = (state.history || []).filter(function(h){
+    return h && h.kind !== "iniziativa" &&
+      !/iniziativa/i.test(String(h.label || ""));
+  })[0];
+  return found || null;
+}
 function lastRollTotal(){
-  return state.history.length ? state.history[0].total : null;
+  var h = lastDamageRoll();
+  return h ? h.total : null;
 }
 
 /* ---------- libreria mappe: sincronizzazione voce attiva ---------- */
@@ -6101,6 +6526,19 @@ function syncLibraryEntry(){
   entry.fog = deepClone(state.fog);
   entry.templates = deepClone(state.templates);
   entry.dmPins = deepClone(state.dmPins);
+}
+function preserveCurrentMapInLibrary(){
+  ensureCampaignShape();
+  syncLibraryEntry();
+  if(!Array.isArray(state.maps) || state.maps.length >= 40) return null;
+  var current = currentMapEntry();
+  if(!current) return null;
+  var copy = deepClone(current);
+  copy.id = uid();
+  copy.name = ((current.name || state.map.name || "Mappa") + " (precedente)").slice(0,80);
+  copy.map.name = copy.name;
+  state.maps.push(copy);
+  return copy.name;
 }
 function loadMapEntry(entry){
   state.currentMapId = entry.id;
@@ -6169,17 +6607,19 @@ function updateCampaignUI(){
       ? "● Modifiche non salvate su file"
       : campaignFileSaved
         ? "✓ Salvata su file" + (campaignPath ? " · " + campaignPath : "")
-        : "✓ Copia di lavoro su questo dispositivo — non ancora salvata come file .braciere";
+        : "Copia di lavoro su questo dispositivo — non ancora salvata come file .braciere";
     lbl.classList.toggle("dirty", campaignDirty);
   }
   var nameInput = $("#campaignNameInput");
   if(nameInput && document.activeElement !== nameInput)
     nameInput.value = state.campaignName || "";
 }
-function noteCampaignSaved(fileSaved){
+function noteCampaignSaved(fileSaved, writtenJSON){
   if(fileSaved !== undefined) campaignFileSaved = !!fileSaved;
-  lastSavedJSON = JSON.stringify(state);
-  campaignDirty = false;
+  lastSavedJSON = writtenJSON != null ? writtenJSON : JSON.stringify(state);
+  /* dirty solo se lo stato attuale è oltre la revisione scritta */
+  campaignDirty = JSON.stringify(state) !== lastSavedJSON;
+  markAutosaveBaseline(lastSavedJSON);
   updateCampaignUI();
 }
 function confirmDiscardIfDirty(actionLabel){
@@ -6200,8 +6640,11 @@ function loadCampaignParsed(parsed, path){
   fogCache.key = "";
   resetEditorState();
   setToolMode("muovi");
+  ensureCampaignShape(); syncLibraryEntry();
   save();
   loadMapImage(function(){ refreshAll(); fitView(); });
+  autosaveAllowFile = !!path;
+  lastAutosaveContents = JSON.stringify(state);
   noteCampaignSaved(true);
   rememberRecentBrowser(state.campaignName);
   refreshRecents();
@@ -6223,14 +6666,51 @@ function newCampaign(){
     resetEditorState();
     setToolMode("muovi");
     save(); refreshAll(); fitView();
+    autosaveAllowFile = false;
+    lastAutosaveContents = null;
     noteCampaignSaved(false);
     setArchStatus("Nuova campagna pronta: rinominala e salvala come file .braciere.");
     var inp = $("#campaignNameInput");
     if(inp){ inp.focus(); inp.select(); }
   });
 }
+function saveCampaignSmart(){
+  /* Salva: sul percorso già noto, senza dialogo; altrimenti Salva con nome */
+  if(isTauri() && campaignPath){
+    var contents = campaignContents();
+    var stateJSON = JSON.stringify(state);
+    var revision = ++autosaveRevision;
+    if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("saving");
+    return enqueueCampaignWrite(function(){
+      return tauriInvoke("save_campaign_path",
+        { path: campaignPath, contents: contents })
+        .then(function(res){
+          if(res && res.path) setCampaignPath(res.path);
+          autosaveAllowFile = true;
+          lastAutosaveContents = stateJSON;
+          autosaveWrittenRevision = revision;
+          noteCampaignSaved(true, stateJSON);
+          if(window.__braciereAutosaveUi)
+            window.__braciereAutosaveUi(
+              revision === autosaveRevision ? "saved" : "saving");
+          refreshRecents();
+          setArchStatus("Campagna salvata in " + campaignPath + ".");
+        })
+        .catch(function(err){
+          if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("error");
+          campaignDirty = JSON.stringify(state) !== lastSavedJSON;
+          updateCampaignUI();
+          setArchStatus("Salvataggio non riuscito: " +
+            (err && err.message ? err.message : err), true);
+        });
+    });
+  }
+  return saveCampaignFile();
+}
 function saveCampaignFile(){
+  /* Salva con nome…: sempre dialogo (desktop) o download (browser) */
   var contents = campaignContents();
+  var writtenJSON = JSON.stringify(state);
   var suggested = slugName(state.campaignName || "campagna") + ".braciere";
   if(isTauri()){
     tauriInvoke("save_campaign_file", { suggestedName:suggested, contents:contents })
@@ -6238,7 +6718,10 @@ function saveCampaignFile(){
         if(!res) return; /* annullato */
         setCampaignPath(res.path || null);
         if(res.name) state.campaignName = String(res.name).replace(/\.braciere$/i,"").slice(0,80);
+        autosaveAllowFile = true;
+        lastAutosaveContents = JSON.stringify(state);
         noteCampaignSaved(true);
+        if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("saved");
         refreshRecents();
         setArchStatus("Campagna salvata" + (res.path ? " in " + res.path : "") + ".");
       })
@@ -6248,7 +6731,9 @@ function saveCampaignFile(){
     return;
   }
   downloadBlob(new Blob([contents], { type:"application/json" }), suggested);
-  noteCampaignSaved(true);
+  autosaveAllowFile = true;
+  lastAutosaveContents = writtenJSON;
+  noteCampaignSaved(true, writtenJSON);
   rememberRecentBrowser(state.campaignName);
   refreshRecents();
   setArchStatus("File " + suggested + " scaricato: è la tua campagna, riaprila con «Apri…».");
@@ -6292,7 +6777,9 @@ function rememberRecentBrowser(name){
     list = list.filter(function(r){ return r.name !== name; });
     list.unshift({ name:name, modified:new Date().toISOString() });
     window.localStorage.setItem(RECENTS_KEY, JSON.stringify(list.slice(0,8)));
-  }catch(e){}
+  }catch(e){
+    showGlobalToast("Non riesco ad aggiornare l'elenco delle campagne recenti su questo dispositivo.", true);
+  }
 }
 function refreshRecents(){
   var ul = $("#recentList");
@@ -6336,63 +6823,132 @@ function refreshRecents(){
   if(isTauri()){
     tauriInvoke("list_recent_campaigns", {})
       .then(function(list){ render(Array.isArray(list) ? list : [], true); })
-      .catch(function(){ render([], true); });
+      .catch(function(err){
+        render([], true);
+        setArchStatus("Elenco recenti non disponibile: " +
+          (err && err.message ? err.message : err), true);
+      });
   }else{
     var list = [];
-    try{ list = JSON.parse(window.localStorage.getItem(RECENTS_KEY) || "[]"); }catch(e){}
+    try{ list = JSON.parse(window.localStorage.getItem(RECENTS_KEY) || "[]"); }
+    catch(e){
+      list = [];
+      showGlobalToast("Elenco delle campagne recenti illeggibile su questo dispositivo.", true);
+    }
     render(Array.isArray(list) ? list : [], false);
   }
+}
+function runTauriAutosave(){
+  if(state.autosaveOn === false) return Promise.resolve(false);
+  if(/panel=/.test(window.location.hash || "")){
+    /* lo fa la finestra principale: qui niente «Salvato» inventato */
+    if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("ready");
+    return Promise.resolve(false);
+  }
+  var contents = campaignContents();
+  var stateJSON = JSON.stringify(state);
+  if(stateJSON === lastAutosaveContents){
+    if(window.__braciereAutosaveUi)
+      window.__braciereAutosaveUi(autosaveWrittenRevision ? "saved" : "ready");
+    return Promise.resolve(false);
+  }
+  /* Niente autosave su file finché in questa sessione non c'è una
+     modifica reale rispetto alla baseline (o un salvataggio esplicito /
+     apertura da file): la copia locale divergente non sovrascrive il file. */
+  var hasRealEdit = autosaveBaselineJSON == null ||
+    stateJSON !== autosaveBaselineJSON;
+  if(isTauri() && campaignPath && !autosaveAllowFile && !hasRealEdit){
+    if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("ready");
+    return Promise.resolve(false);
+  }
+  var revision = ++autosaveRevision;
+  var pathAtStart = campaignPath;
+  if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("saving");
+  return enqueueCampaignWrite(function(){
+    var markWritten = function(fileSaved){
+      lastAutosaveContents = stateJSON;
+      autosaveWrittenRevision = revision;
+      if(fileSaved) noteCampaignSaved(true, stateJSON);
+      else{
+        campaignDirty = lastSavedJSON !== null &&
+          JSON.stringify(state) !== lastSavedJSON;
+        updateCampaignUI();
+      }
+      /* indicatore «Salvato» solo dopo conferma, e solo se questa è
+         ancora l'ultima revisione: una più nuova è già in coda */
+      if(window.__braciereAutosaveUi)
+        window.__braciereAutosaveUi(
+          revision === autosaveRevision ? "saved" : "saving");
+    };
+    var fail = function(err){
+      if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("error");
+      campaignDirty = lastSavedJSON !== null &&
+        JSON.stringify(state) !== lastSavedJSON;
+      updateCampaignUI();
+      showGlobalToast("Autosave non riuscito: " +
+        (err && err.message ? err.message : err) +
+        " — usa «Salva campagna» dall'Archivio.", true);
+    };
+    var backupOnly = function(fileErr){
+      return tauriInvoke("autosave_campaign",
+        { name: state.campaignName || "Campagna", contents: contents })
+        .then(function(){
+          if(fileErr){
+            /* backup riuscito NON significa salvato su file */
+            lastAutosaveContents = stateJSON;
+            autosaveWrittenRevision = revision;
+            campaignDirty = true;
+            if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("error");
+            updateCampaignUI();
+            showGlobalToast("Autosave sul file campagna non riuscito (" +
+              (fileErr && fileErr.message ? fileErr.message : fileErr) +
+              "): salvato solo il backup di sicurezza, la campagna resta non salvata su file.", true);
+          }else markWritten(false);
+        })
+        .catch(fail);
+    };
+    if(isTauri() && pathAtStart){
+      return tauriInvoke("save_campaign_path",
+        { path: pathAtStart, contents: contents })
+        .then(function(res){
+          if(res && res.path) setCampaignPath(res.path);
+          autosaveAllowFile = true;
+          markWritten(true);
+        })
+        .catch(backupOnly);
+    }
+    if(isTauri()) return backupOnly(null);
+    markWritten(false); /* browser: copia locale già scritta da save() */
+    return Promise.resolve(true);
+  });
 }
 function scheduleTauriAutosave(){
   if(state.autosaveOn === false) return;
   if(/panel=/.test(window.location.hash || "")){
-    /* lo fa la principale; qui l'indicatore non deve restare su
-       «Salvataggio…» per sempre */
     setTimeout(function(){
-      if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("saved");
+      if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("ready");
     }, 350);
     return;
   }
   clearTimeout(autosaveTimer);
-  autosaveTimer = setTimeout(function(){
-    var stateJSON = JSON.stringify(state);
-    if(stateJSON === lastAutosaveContents){
-      if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("saved");
-      return;
-    }
-    var contents = campaignContents();
-    if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("saving");
-    var done = function(){
-      lastAutosaveContents = stateJSON;
-      if(campaignPath && JSON.stringify(state) !== lastSavedJSON)
-        noteCampaignSaved(true);
-      if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("saved");
-    };
-    var fail = function(){
-      if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("error");
-    };
-    var backup = function(){
-      /* backup a rotazione esistente: rete di sicurezza se il comando
-         sul percorso non c'e' ancora (guscio desktop precedente) */
-      tauriInvoke("autosave_campaign",
-        { name: state.campaignName || "Campagna", contents: contents })
-        .then(done).catch(fail);
-    };
-    if(isTauri() && campaignPath){
-      /* autosalva sul file .braciere aperto: save_campaign_path -> {path} */
-      tauriInvoke("save_campaign_path", { path: campaignPath, contents: contents })
-        .then(function(res){
-          if(res && res.path) setCampaignPath(res.path);
-          done();
-        })
-        .catch(backup);
-    }else if(isTauri()){
-      backup();
-    }else{
-      done(); /* browser: copia locale gia' scritta da save() */
-    }
-  }, 900);
+  autosaveTimer = setTimeout(runTauriAutosave, 900);
 }
+function flushAutosave(){
+  if(window.__BRACIERE_PLAYER_MODE__) return;
+  if(/panel=/.test(window.location.hash || "")) return; /* lo fa la principale */
+  clearTimeout(autosaveTimer);
+  try{
+    if(typeof syncLibraryEntry === "function") syncLibraryEntry();
+    window.localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  }catch(e){
+    showGlobalToast("Non riesco a scrivere la copia locale della campagna.", true);
+  }
+  runTauriAutosave();
+}
+window.addEventListener("pagehide", flushAutosave);
+document.addEventListener("visibilitychange", function(){
+  if(document.visibilityState === "hidden") flushAutosave();
+});
 function bindTauriOpenEvent(){
   if(!isTauri()) return;
   var ev = window.__TAURI__.event;
@@ -6406,7 +6962,10 @@ function bindTauriOpenEvent(){
     if(payload.name && parsed.kind === "campagna")
       parsed.name = String(payload.name).replace(/\.braciere$/i,"");
     handleOpenedParsed(parsed, payload.path || null, payload.name);
-  }).catch(function(){});
+  }).catch(function(err){
+    setArchStatus("Apertura campagna da file non agganciata: " +
+      (err && err.message ? err.message : err), true);
+  });
 }
 
 /* ---------- nebbia di guerra ---------- */
@@ -6466,9 +7025,16 @@ function drawFog(ctx, fog, ws, player){
     ctx.restore();
   }
 }
+var fogLimitWarnedAt = 0;
 function addFogOp(op, shape){
   if(state.fog.mode !== "fog"){ state.fog = { mode:"fog", ops: [] }; }
-  if(state.fog.ops.length >= 1500) return false;
+  if(state.fog.ops.length >= 1500){
+    if(Date.now() - fogLimitWarnedAt > 5000){
+      fogLimitWarnedAt = Date.now();
+      showGlobalToast("Limite della nebbia raggiunto (1500 pennellate): usa «Copri tutto» o «Rivela tutto» per ripartire pulito.", true);
+    }
+    return false;
+  }
   state.fog.ops.push({ op:op, shape:shape });
   fogCache.key = "";
   return true;
@@ -6847,23 +7413,39 @@ function bindTokenQuickEvents(){
     var at = sel.obj.conditions.indexOf(cond);
     if(at >= 0) sel.obj.conditions.splice(at, 1);
     else sel.obj.conditions.push(cond);
+    showGlobalToast(cond + (at >= 0 ? " tolta a " : " applicata a ") + sel.obj.name + ".");
     save(); renderTokens(); renderInitiative(); renderTokenQuick();
     if(sel.kind === "char" && sel.obj.id === state.selectedId)
       renderConditions();
   });
 /* pedina selezionata: danno/cura rapidi */
 function quickAmount(){
-  return Math.max(0, parseInt($("#tokenQuickAmount").value, 10) || 0);
+  return Math.max(0, intOr($("#tokenQuickAmount").value, 0));
 }
 $("#tokenQuickDamage").addEventListener("click", function(){
-  var sel = selectedEntity(); if(sel) applyHp(sel.kind, sel.obj, -quickAmount());
+  var sel = selectedEntity(); if(!sel) return;
+  if(!quickAmount()){
+    showGlobalToast("Quantità 0: nessun danno applicato a " + sel.obj.name + ".", true);
+    return;
+  }
+  applyHp(sel.kind, sel.obj, -quickAmount());
 });
 $("#tokenQuickHeal").addEventListener("click", function(){
-  var sel = selectedEntity(); if(sel) applyHp(sel.kind, sel.obj, quickAmount());
+  var sel = selectedEntity(); if(!sel) return;
+  if(!quickAmount()){
+    showGlobalToast("Quantità 0: nessuna cura applicata a " + sel.obj.name + ".", true);
+    return;
+  }
+  applyHp(sel.kind, sel.obj, quickAmount());
 });
 $("#tokenQuickLast").addEventListener("click", function(){
   var sel = selectedEntity(), last = lastRollTotal();
-  if(sel && last != null) applyHp(sel.kind, sel.obj, -Math.max(0, last));
+  if(!sel) return;
+  if(last == null){
+    showGlobalToast("Nessun tiro danni da applicare: i tiri di iniziativa non contano come danno.", true);
+    return;
+  }
+  applyHp(sel.kind, sel.obj, -Math.max(0, last));
 });
 $("#tokenQuickVis").addEventListener("click", function(){
   var sel = selectedEntity(); if(!sel) return;
@@ -6881,6 +7463,12 @@ $("#tokenQuickRemove").addEventListener("click", function(){
       state.initiative.entries = state.initiative.entries.filter(function(en){
         return en.creatureId !== sel.obj.id;
       });
+      if(!state.initiative.entries.some(function(en){
+           return en.id === state.initiative.activeId; })){
+        var orderAfterRemove = sortedInitiative();
+        state.initiative.activeId = orderAfterRemove.length
+          ? orderAfterRemove[0].id : null;
+      }
       selectedTokenRef = { kind:"char", id:state.selectedId };
       save(); renderTokens(); renderInitiative(); renderMonsterChips(); renderTokenQuick();
     });
@@ -6888,7 +7476,10 @@ $("#tokenQuickRemove").addEventListener("click", function(){
 var sheetLast = $("#applyLastRollBtn");
 if(sheetLast) sheetLast.addEventListener("click", function(){
   var last = lastRollTotal();
-  if(last == null) return;
+  if(last == null){
+    showGlobalToast("Nessun tiro danni da applicare: i tiri di iniziativa non contano come danno.", true);
+    return;
+  }
   var c = selected();
   applyHp("char", c, -Math.max(0, last));
   renderCharChips();
@@ -6922,6 +7513,7 @@ function selectedMonster(){
 function setMonsterStatus(msg, isErr){
   var el = $("#monsterStatus");
   if(el){ el.textContent = msg || ""; el.classList.toggle("err", !!isErr); }
+  if(msg && (isErr || $("#tab-mostri").hidden)) showGlobalToast(msg, isErr);
 }
 function renderMonsterChips(){
   var box = $("#monsterChips");
@@ -6964,16 +7556,16 @@ function monsterSaveTotal(m, k){
 function renderMonsterAttacks(m){
   $("#mAttacks").innerHTML = m.attacks.map(function(a, i){
     return '<div class="atk-row">' +
-      '<div class="field"><label>Attacco</label><input type="text" data-atk-name="' + i +
-      '" value="' + esc(a.name) + '" autocomplete="off"></div>' +
+      '<div class="field"><label>Attacco</label><input type="text" maxlength="50" data-atk-name="' + i +
+      '" value="' + esc(a.name) + '" autocomplete="off" aria-label="Nome attacco ' + (i+1) + '"></div>' +
       '<div class="field"><label>Bonus</label><input type="number" step="1" data-atk-bonus="' + i +
-      '" value="' + a.bonus + '"></div>' +
-      '<div class="field"><label>Danni</label><input type="text" data-atk-damage="' + i +
-      '" value="' + esc(a.damage) + '" autocomplete="off" placeholder="1d8+3"></div>' +
+      '" value="' + a.bonus + '" aria-label="Bonus attacco ' + esc(a.name) + '"></div>' +
+      '<div class="field"><label>Danni</label><input type="text" maxlength="30" data-atk-damage="' + i +
+      '" value="' + esc(a.damage) + '" autocomplete="off" placeholder="1d8+3" aria-label="Danni attacco ' + esc(a.name) + '"></div>' +
       '<button type="button" class="btn primary" data-atk-hit="' + i +
-      '" title="Tira per colpire"><svg class="ic"><use href="#i-sword"/></svg></button>' +
+      '" title="Tira per colpire con ' + esc(a.name) + '" aria-label="Tira per colpire con ' + esc(a.name) + '"><svg class="ic"><use href="#i-sword"/></svg></button>' +
       '<button type="button" class="btn" data-atk-dmg="' + i +
-      '" title="Tira i danni"><svg class="ic"><use href="#i-dice"/></svg></button>' +
+      '" title="Tira i danni di ' + esc(a.name) + '" aria-label="Tira i danni di ' + esc(a.name) + '"><svg class="ic"><use href="#i-dice"/></svg></button>' +
       '<button type="button" class="btn danger" data-atk-remove="' + i +
       '" title="Togli attacco" aria-label="Togli attacco ' + esc(a.name) + '">×</button>' +
       "</div>";
@@ -7244,15 +7836,15 @@ function buildPlayerSnapshot(){
       isChar: e.kind === "char"
     };
   });
+  var entityHiddenForPlayers = function(ent){
+    if(!ent || ent.visible === false) return true;
+    var tok = ent.token || {};
+    return pointFogged({ x:tok.x, y:tok.y }, state.fog);
+  };
   var initiative = sortedInitiative().filter(function(en){
-    if(en.charId){
-      var c = findEntity("char", en.charId);
-      return c && c.visible !== false;
-    }
-    if(en.creatureId){
-      var cr = findEntity("creature", en.creatureId);
-      return cr && cr.visible !== false;
-    }
+    if(en.charId) return !entityHiddenForPlayers(findEntity("char", en.charId));
+    if(en.creatureId)
+      return !entityHiddenForPlayers(findEntity("creature", en.creatureId));
     return en.visible !== false;
   }).map(function(en){
     var name = en.name;
@@ -7275,11 +7867,40 @@ function buildPlayerSnapshot(){
     tokens: tokens,
     initiative: initiative,
     round: initiativeState.round || 1,
-    history: (Array.isArray(state.history) ? state.history : [])
-      .slice(0, 6).map(function(h){
-        h = h || {};
-        return { total:h.total, label:h.label, formula:h.formula, detail:h.detail };
-      }),
+    history: (function(){
+      /* nomi di creature nascoste o sotto nebbia: mai ai giocatori,
+         nemmeno dentro etichetta/dettaglio di un tiro */
+      var hiddenNames = [];
+      (Array.isArray(state.creatures) ? state.creatures : []).forEach(function(cr){
+        if(!entityHiddenForPlayers(cr)) return;
+        if(cr.name) hiddenNames.push(String(cr.name));
+        var tpl = (state.monsters || []).filter(function(m){
+          return m.id === cr.monsterId;
+        })[0];
+        if(tpl && tpl.name) hiddenNames.push(String(tpl.name));
+      });
+      hiddenNames = hiddenNames.filter(function(n, i){
+        return n.trim() && hiddenNames.indexOf(n) === i;
+      }).sort(function(a,b){ return b.length - a.length; });
+      var anonymize = function(text){
+        var out = String(text || "");
+        hiddenNames.forEach(function(name){
+          out = out.split(name).join("Creatura nascosta");
+          var first = name.split(" ")[0];
+          if(first && first !== name && first.length > 2)
+            out = out.replace(new RegExp(
+              "(^|[^A-Za-zÀ-ÿ])" + first.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
+              "(?=[^A-Za-zÀ-ÿ]|$)", "g"), "$1Creatura nascosta");
+        });
+        return out;
+      };
+      return (Array.isArray(state.history) ? state.history : [])
+        .slice(0, 6).map(function(h){
+          h = h || {};
+          return { total:h.total, label:anonymize(h.label),
+                   formula:h.formula, detail:anonymize(h.detail) };
+        });
+    })(),
     updatedAt: Date.now()
   };
 }
@@ -7315,11 +7936,18 @@ function snapshotFingerprint(snap){
    guscio Rust e window.open può ritornare null). Scrive sempre su
    entrambi i canali: chiave localStorage dedicata e BroadcastChannel,
    che il guscio relay-a tra le finestre native. */
+var snapshotErrorWarnedAt = 0;
+function snapshotErrorToast(msg){
+  if(Date.now() - snapshotErrorWarnedAt < 15000) return;
+  snapshotErrorWarnedAt = Date.now();
+  if(typeof showGlobalToast === "function") showGlobalToast(msg, true);
+}
 function publishPlayerSnapshot(force){
   if(window.__BRACIERE_PLAYER_MODE__) return; /* sola lettura */
   var snap;
   try{ snap = buildPlayerSnapshot(); }
   catch(e){
+    snapshotErrorToast("Vista giocatori non aggiornata: errore nella preparazione dello snapshot.");
     /* Mai un fallimento silenzioso: anche nel caso peggiore la finestra
        giocatori riceve uno snapshot sanificato e aggiornato. */
     snap = {
@@ -7352,13 +7980,21 @@ function publishPlayerSnapshot(force){
       slim.map.imageOmitted = true;
       slim.tokens.forEach(function(t){ t.portrait = ""; });
       window.localStorage.setItem(PLAYER_SNAPSHOT_KEY, JSON.stringify(slim));
-    }catch(e2){}
+    }catch(e2){
+      snapshotErrorToast("Vista giocatori non sincronizzata: memoria del dispositivo piena o non disponibile.");
+    }
   }
   if(playerChannel){
-    try{ playerChannel.postMessage({ type:"snapshot", snapshot:snap }); }catch(e){}
+    try{ playerChannel.postMessage({ type:"snapshot", snapshot:snap }); }
+    catch(e){
+      snapshotErrorToast("Vista giocatori non sincronizzata: canale di comunicazione non disponibile.");
+    }
   }
   if(previewScreen && !previewScreen.root.hidden){
-    try{ renderPlayerScreen(previewScreen, snap); }catch(e){}
+    try{ renderPlayerScreen(previewScreen, snap); }
+    catch(e){
+      snapshotErrorToast("Anteprima giocatori non aggiornata: errore di disegno.");
+    }
   }
 }
 /* Lato DM: oltre a pubblicare a ogni save(), ricontrolla periodicamente
@@ -7597,8 +8233,10 @@ function renderPlayerScreen(screen, snap){
     : '<li class="player-empty">Nessun tiro ancora.</li>';
   drawPlayerMap(screen);
 }
+var playerPreviewReturnFocus = null;
 function openPlayerPreview(){
   if(!previewScreen) previewScreen = buildPlayerScreen($("#playerPreview"), { closable:true });
+  playerPreviewReturnFocus = document.activeElement;
   $("#playerPreview").hidden = false;
   var cb = $("[data-player-close]", $("#playerPreview"));
   if(cb) cb.focus();
@@ -7608,7 +8246,12 @@ function openPlayerPreview(){
   publishPlayerSnapshot();
 }
 function closePlayerPreview(){
+  if($("#playerPreview").hidden) return;
   $("#playerPreview").hidden = true;
+  if(playerPreviewReturnFocus && document.contains(playerPreviewReturnFocus) &&
+     typeof playerPreviewReturnFocus.focus === "function")
+    playerPreviewReturnFocus.focus();
+  playerPreviewReturnFocus = null;
 }
 /* Chiusura garantita dell'anteprima giocatori: pulsante ed Esc funzionano
    sempre, anche se un render dovesse fallire. */
@@ -7646,11 +8289,6 @@ var playerModeStarted = false;
 function readStoredSnapshotRaw(){
   try{ return window.localStorage.getItem(PLAYER_SNAPSHOT_KEY); }
   catch(e){ return null; }
-}
-function readStoredSnapshot(){
-  var raw = readStoredSnapshotRaw();
-  if(!raw) return null;
-  try{ return JSON.parse(raw); }catch(e){ return null; }
 }
 function renderPlayerWaiting(screen){
   screen.snapshot = null;
@@ -7775,7 +8413,7 @@ function bindExtensionEvents(){
   });
   $("#newCampaignBtn").addEventListener("click", newCampaign);
   $("#openCampaignBtn").addEventListener("click", openCampaign);
-  $("#saveCampaignBtn").addEventListener("click", saveCampaignFile);
+  $("#saveCampaignBtn").addEventListener("click", saveCampaignSmart);
   $("#saveCampaignAsBtn").addEventListener("click", saveCampaignFile);
   $("#campaignFile").addEventListener("change", function(){
     var file = this.files[0]; this.value = "";
@@ -7813,7 +8451,10 @@ function bindExtensionEvents(){
     }else doCover();
   });
   $("#fogRevealAllBtn").addEventListener("click", function(){
-    if(state.fog.mode !== "fog") return;
+    if(state.fog.mode !== "fog"){
+      showGlobalToast("Nessuna nebbia da rivelare: la mappa è già tutta visibile ai giocatori.");
+      return;
+    }
     confirmDialog("Rivelare tutta la mappa?",
       "La nebbia verrà tolta del tutto e i giocatori vedranno l'intera mappa.",
       "Rivela tutto").then(function(ok){
@@ -7847,7 +8488,11 @@ function bindExtensionEvents(){
   $("#pinOkBtn").addEventListener("click", function(){
     if(!pinEdit) return;
     var text = $("#pinInput").value.trim().slice(0, 120);
-    if(!text){ closePinRow(); return; }
+    if(!text){
+      showGlobalToast("Scrivi il testo dello spillo DM, oppure annulla.", true);
+      $("#pinInput").focus();
+      return;
+    }
     if(pinEdit.id){
       var pin = state.dmPins.filter(function(p){ return p.id === pinEdit.id; })[0];
       if(pin) pin.text = text;
@@ -7879,7 +8524,14 @@ function bindExtensionEvents(){
   $("#templateRotR").addEventListener("click", function(){ rotateTemplate(15); });
   $("#templateSize").addEventListener("input", function(){
     var t = selectedTemplate(); if(!t) return;
-    t.size = clamp(parseFloat(this.value) || 1, .5, 30);
+    if(this.value.trim() !== "")
+      t.size = clamp(numOr(this.value, t.size), .5, 30);
+    save(); drawMap(); updateTemplateRow();
+  });
+  $("#templateSize").addEventListener("change", function(){
+    var t = selectedTemplate(); if(!t) return;
+    t.size = clamp(numOr(this.value, t.size), .5, 30);
+    this.value = t.size;
     save(); drawMap(); updateTemplateRow();
   });
   $("#templateDeleteBtn").addEventListener("click", function(){
@@ -7903,19 +8555,33 @@ function bindExtensionEvents(){
       fn(m, this); save(); renderMonsterChips(); renderEncounter();
       $("#mXpLbl").value = crXp(m.cr).toLocaleString("it-IT") + " PE";
     });
+    $(id).addEventListener("change", function(){
+      var m = selectedMonster(); if(!m) return;
+      fn(m, this);
+      var values = { "#mName":m.name, "#mType":m.type, "#mCr":m.cr,
+        "#mAc":m.ac, "#mHp":m.hpMax, "#mSpeed":m.speed, "#mTraits":m.traits };
+      if(id in values) this.value = values[id];
+      save(); renderMonsterEditor(); renderEncounter();
+    });
   }
-  onMonsterField("#mName", function(m, el){ m.name = el.value.slice(0, 60); });
+  onMonsterField("#mName", function(m, el){
+    var v = el.value.slice(0, 60);
+    if(v.trim()) m.name = v;
+    else if(!m.name || !m.name.trim()) m.name = "Mostro";
+  });
   onMonsterField("#mType", function(m, el){ m.type = el.value.slice(0, 60); });
   onMonsterField("#mCr", function(m, el){ m.cr = el.value.slice(0, 12); });
-  onMonsterField("#mAc", function(m, el){ m.ac = clamp(parseInt(el.value, 10) || 10, 0, 40); });
-  onMonsterField("#mHp", function(m, el){ m.hpMax = clamp(parseInt(el.value, 10) || 1, 1, 9999); });
-  onMonsterField("#mSpeed", function(m, el){ m.speed = clamp(parseFloat(el.value) || 0, 0, 60); });
+  onMonsterField("#mAc", function(m, el){ m.ac = clamp(intOr(el.value, m.ac), 0, 40); });
+  onMonsterField("#mHp", function(m, el){ m.hpMax = clamp(intOr(el.value, m.hpMax), 1, 9999); });
+  onMonsterField("#mSpeed", function(m, el){ m.speed = clamp(numOr(el.value, m.speed), 0, 60); });
   onMonsterField("#mTraits", function(m, el){ m.traits = el.value.slice(0, 3000); });
   document.addEventListener("input", function(e){
     var inp = e.target.closest ? e.target.closest("[data-mstat]") : null;
     if(inp){
       var m = selectedMonster(); if(!m) return;
-      m.stats[inp.getAttribute("data-mstat")] = clamp(parseInt(inp.value, 10) || 10, 1, 30);
+      var mStatKey = inp.getAttribute("data-mstat");
+      if(inp.value.trim() !== "")
+        m.stats[mStatKey] = clamp(intOr(inp.value, m.stats[mStatKey]), 1, 30);
       save(); renderMonsterEditor();
       return;
     }
@@ -7929,7 +8595,7 @@ function bindExtensionEvents(){
     var atkObj = mm.attacks[atkIdx];
     if(!atkObj) return;
     if(atkName) atkObj.name = atkName.value.slice(0, 50);
-    else if(atkBonus) atkObj.bonus = parseInt(atkBonus.value, 10) || 0;
+    else if(atkBonus) atkObj.bonus = clamp(intOr(atkBonus.value, atkObj.bonus), -20, 20);
     else if(atkDamage) atkObj.damage = atkDamage.value.slice(0, 30);
     else return;
     save();
@@ -7967,8 +8633,17 @@ function bindExtensionEvents(){
       }
       doRoll(a2.damage, m.name + " — danni " + (a2.name || ""));
     }else if((el = e.target.closest("[data-atk-remove]"))){
-      m.attacks.splice(+el.getAttribute("data-atk-remove"), 1);
-      save(); renderMonsterAttacks(m);
+      var atkIdxRemove = +el.getAttribute("data-atk-remove");
+      var atkRemove = m.attacks[atkIdxRemove];
+      if(!atkRemove) return;
+      confirmDialog("Eliminare l'attacco «" + atkRemove.name + "»?",
+        "L'attacco verrà tolto dalla scheda di " + m.name + ".",
+        "Elimina attacco").then(function(ok){
+          if(!ok) return;
+          m.attacks.splice(atkIdxRemove, 1);
+          save(); renderMonsterAttacks(m);
+          showGlobalToast("Attacco «" + atkRemove.name + "» eliminato.");
+        });
     }
   });
   $("#addAttackBtn").addEventListener("click", function(){
@@ -8009,9 +8684,30 @@ function bindExtensionEvents(){
         save(); renderMonsterEditor(); renderEncounter();
       });
   });
+  document.addEventListener("change", function(e){
+    var m = selectedMonster(); if(!m) return;
+    var statInp = e.target.closest ? e.target.closest("[data-mstat]") : null;
+    if(statInp){
+      var k = statInp.getAttribute("data-mstat");
+      m.stats[k] = clamp(intOr(statInp.value, m.stats[k]), 1, 30);
+      statInp.value = m.stats[k];
+      save(); renderMonsterEditor();
+      return;
+    }
+    var bonusInp = e.target.closest ? e.target.closest("[data-atk-bonus]") : null;
+    if(bonusInp){
+      var a = m.attacks[+bonusInp.getAttribute("data-atk-bonus")];
+      if(a){
+        a.bonus = clamp(intOr(bonusInp.value, a.bonus), -20, 20);
+        bonusInp.value = a.bonus;
+        save();
+      }
+    }
+  });
   $("#spawnMonsterBtn").addEventListener("click", function(){
     var m = selectedMonster(); if(!m) return;
-    var qty = clamp(parseInt($("#monsterQty").value, 10) || 1, 1, 30);
+    var qty = clamp(intOr($("#monsterQty").value, 1), 1, 30);
+    $("#monsterQty").value = qty;
     var spawned = spawnMonsters(m, qty);
     if(!spawned.length) return;
     if(window.innerWidth < 1024) setView("mappa");
@@ -8026,15 +8722,35 @@ function bindExtensionEvents(){
     var inp = e.target.closest("[data-enc-qty]");
     if(!inp) return;
     state.encounter.qty[inp.getAttribute("data-enc-qty")] =
-      clamp(parseInt(inp.value, 10) || 0, 0, 30);
+      clamp(intOr(inp.value, 0), 0, 30);
     save(); renderEncounter();
   });
   $("#partyCount").addEventListener("input", function(){
-    state.encounter.partyCount = clamp(parseInt(this.value, 10) || 4, 1, 12);
+    if(this.value.trim() !== "")
+      state.encounter.partyCount = clamp(intOr(this.value, state.encounter.partyCount), 1, 12);
+    save(); renderEncounter();
+  });
+  $("#partyCount").addEventListener("change", function(){
+    state.encounter.partyCount = clamp(intOr(this.value, state.encounter.partyCount), 1, 12);
+    this.value = state.encounter.partyCount;
     save(); renderEncounter();
   });
   $("#partyLevel").addEventListener("input", function(){
-    state.encounter.partyLevel = clamp(parseInt(this.value, 10) || 3, 1, 20);
+    if(this.value.trim() !== "")
+      state.encounter.partyLevel = clamp(intOr(this.value, state.encounter.partyLevel), 1, 20);
+    save(); renderEncounter();
+  });
+  $("#partyLevel").addEventListener("change", function(){
+    state.encounter.partyLevel = clamp(intOr(this.value, state.encounter.partyLevel), 1, 20);
+    this.value = state.encounter.partyLevel;
+    save(); renderEncounter();
+  });
+  $("#encRows").addEventListener("change", function(e){
+    var inp = e.target.closest("[data-enc-qty]");
+    if(!inp) return;
+    var q = clamp(intOr(inp.value, 0), 0, 30);
+    state.encounter.qty[inp.getAttribute("data-enc-qty")] = q;
+    inp.value = q;
     save(); renderEncounter();
   });
   $("#startEncounterBtn").addEventListener("click", startEncounter);
@@ -8106,16 +8822,24 @@ function bindExtensionEvents(){
 
   /* scorciatoie nuove */
   document.addEventListener("keydown", function(e){
+    var tag = (e.target && e.target.tagName) || "";
+    var editable = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" ||
+      (e.target && e.target.isContentEditable);
     if((e.ctrlKey || e.metaKey) && !e.altKey){
       var key = e.key.toLowerCase();
-      if(key === "s"){ e.preventDefault(); saveCampaignFile(); }
-      else if(key === "o"){ e.preventDefault(); openCampaign(); }
+      if(key !== "s" && key !== "o") return;
+      /* mai sopra modale, anteprima giocatori o campo editabile */
+      if(editable || !$("#modalBack").hidden || !$("#playerPreview").hidden) return;
+      e.preventDefault();
+      if(key === "s") saveCampaignSmart();
+      else openCampaign();
       return;
     }
     if(e.altKey) return;
-    var tag = (e.target && e.target.tagName) || "";
-    if(tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if(editable) return;
     if(!$("#modalBack").hidden) return;
+    if(!$("#playerPreview").hidden && e.key !== "Escape" &&
+       e.key.toLowerCase() !== "p") return;
     if(e.key === "Escape"){
       if(previewScreen && !$("#playerPreview").hidden){ closePlayerPreview(); return; }
       if(ruler.points.length){
@@ -8126,7 +8850,7 @@ function bindExtensionEvents(){
       if(selectedTemplateId){ selectedTemplateId = null; drawMap(); updateTemplateRow(); }
       return;
     }
-    if(editor.on || tag === "BUTTON") return;
+    if(editor.on) return;
     var k = e.key.toLowerCase();
     if(k === "p"){
       if(previewScreen && !$("#playerPreview").hidden) closePlayerPreview();
@@ -8158,7 +8882,11 @@ function bindExtensionEvents(){
     initPlayerMode();
     return;
   }
-  try{ ensureCampaignShape(); }catch(e){}
+  try{ ensureCampaignShape(); }
+  catch(e){
+    if(typeof showGlobalToast === "function")
+      showGlobalToast("Libreria mappe non inizializzata correttamente: salva la campagna come file dall'Archivio.", true);
+  }
   /* Snapshot giocatori pubblicato subito e publisher avviato prima di
      qualsiasi render: se un pannello dovesse fallire in una webview
      nativa, la sincronizzazione con la finestra giocatori resta viva. */
@@ -8185,13 +8913,14 @@ function bindExtensionEvents(){
   renderLibrary();
   renderTokenQuick();
   updateTemplateRow();
+  markAutosaveBaseline();
 })();
 </script>
 
 
 <script>
 "use strict";
-/* ================= 1.2.0: UI + finestre staccabili =================
+/* ================= 1.3.0: UI + finestre staccabili =================
    Ogni pannello può vivere in una finestra separata (#panel=mappa|schede|
    dadi|iniziativa|mostri|sessione): nativa in Tauri (guscio Rust),
    popup nel browser. Le finestre condividono lo stesso stato: ogni
@@ -8214,6 +8943,8 @@ function bindExtensionEvents(){
                   ui.collapsed = !!rawUi.collapsed; } }catch(e){}
   function applyUi(){
     document.documentElement.style.setProperty("--side-w", ui.sideW + "px");
+    var sp = document.querySelector("#sideSplitter");
+    if(sp) sp.setAttribute("aria-valuenow", String(Math.round(ui.sideW)));
     document.body.classList.toggle("side-collapsed", ui.collapsed && !panelMode);
     var t = document.querySelector("#sideToggleBtn");
     if(t) t.setAttribute("aria-pressed", ui.collapsed ? "false" : "true");
@@ -8271,15 +9002,40 @@ function bindExtensionEvents(){
       ui.sideW = 400; applyUi(); saveUi();
       if(typeof drawMap === "function") drawMap();
     });
+    splitter.addEventListener("keydown", function(e){
+      var step = e.shiftKey ? 50 : 16, next = null;
+      if(e.key === "ArrowLeft") next = ui.sideW + step;
+      else if(e.key === "ArrowRight") next = ui.sideW - step;
+      else if(e.key === "PageUp") next = ui.sideW + 50;
+      else if(e.key === "PageDown") next = ui.sideW - 50;
+      else if(e.key === "Home") next = 300;
+      else if(e.key === "End") next = 640;
+      if(next == null) return;
+      e.preventDefault();
+      ui.sideW = Math.min(640, Math.max(300, next));
+      applyUi(); saveUi();
+      if(typeof drawMap === "function") drawMap();
+    });
   }
 
   /* --- apertura finestre staccate --- */
   function currentTab(){
-    var b = document.querySelector("[data-tab-btn][aria-pressed='true']");
+    var b = document.querySelector("[data-tab-btn][aria-selected='true']") ||
+      document.querySelector("[data-tab-btn][aria-pressed='true']");
     return b ? b.getAttribute("data-tab-btn") : "schede";
   }
+  var lastDetach = {};
   function detach(panel){
-    if(!PANELS[panel]) return;
+    if(!PANELS[panel]){
+      if(typeof showGlobalToast === "function")
+        showGlobalToast(panel === "archivio"
+          ? "L'Archivio non si stacca: resta nella finestra principale."
+          : "Questo pannello non può essere staccato.", true);
+      return;
+    }
+    var now = Date.now();
+    if(lastDetach[panel] && now - lastDetach[panel] < 1000) return;
+    lastDetach[panel] = now;
     if(typeof save === "function") save(); /* stato fresco per la nuova finestra */
     var url = window.location.href.split("#")[0] + "#panel=" + panel;
     var sizes = { mappa:"width=1280,height=820", schede:"width=560,height=860",
@@ -8319,6 +9075,12 @@ function bindExtensionEvents(){
   try{ if(typeof BroadcastChannel !== "undefined")
          channel = new BroadcastChannel("braciere-pannelli"); }catch(e){ channel = null; }
   var lastSent = null, lastApplied = null, pendingRemote = null, applying = false;
+  var syncErrorWarnedAt = 0;
+  function syncErrorToast(msg){
+    if(Date.now() - syncErrorWarnedAt < 15000) return;
+    syncErrorWarnedAt = Date.now();
+    if(typeof showGlobalToast === "function") showGlobalToast(msg, true);
+  }
   var revision = 0;
   var lastRevByOrigin = {};
 
@@ -8329,7 +9091,10 @@ function bindExtensionEvents(){
     lastSent = json; lastApplied = json; revision++;
     if(channel){ try{ channel.postMessage(
       { type:"state", origin:originId, json:json, rev:revision,
-        at:Date.now() }); }catch(e){} }
+        at:Date.now() }); }
+      catch(e){
+        syncErrorToast("Sincronizzazione tra finestre non riuscita: le finestre staccate potrebbero non essere aggiornate.");
+      } }
   }
   /* ogni save() trasmette alle altre finestre (dopo il debounce interno) */
   if(typeof save === "function"){
@@ -8373,7 +9138,10 @@ function bindExtensionEvents(){
         if(typeof buildDice === "function") buildDice();
         if(typeof refreshAll === "function") refreshAll();
         if(typeof renderTokenQuick === "function") renderTokenQuick();
-        if(panelMode === "mappa" && typeof drawMap === "function") drawMap();
+        if(panelMode === "mappa" && typeof fitView === "function"){
+          if(typeof view !== "undefined" && view.userMoved && typeof drawMap === "function") drawMap();
+          else fitView();
+        }
         /* ultimo tiro arrivato da un'altra finestra */
         var h = state.history && state.history[0];
         if(h){
@@ -8393,7 +9161,10 @@ function bindExtensionEvents(){
       };
       if(typeof loadMapImage === "function") loadMapImage(done); else done();
       if(typeof publishPlayerSnapshot === "function") publishPlayerSnapshot();
-    }catch(e){}finally{ applying = false; }
+    }catch(e){
+      syncErrorToast("Aggiornamento da un'altra finestra non applicato: ricarico la vista dallo stato locale.");
+      try{ if(typeof refreshAll === "function") refreshAll(); }catch(e2){}
+    }finally{ applying = false; }
   }
   document.addEventListener("focusout", function(){
     if(pendingRemote){ var j = pendingRemote; pendingRemote = null;
@@ -8410,6 +9181,11 @@ function bindExtensionEvents(){
   if(panelMode && channel) setTimeout(function(){
     try{ channel.postMessage({ type:"request-state", origin:originId }); }catch(e){}
   }, 350);
+  if(panelMode === "mappa"){
+    [300,900,1800].forEach(function(ms){ setTimeout(function(){
+      if(typeof view !== "undefined" && !view.userMoved && typeof fitView === "function") fitView();
+    }, ms); });
+  }
   /* Ogni scrittura locale dello stato porta origine e revisione: il
      polling di sicurezza (per i gusci dove BroadcastChannel ed eventi
      storage non attraversano le webview) applica solo gli stati scritti
@@ -8436,7 +9212,9 @@ function bindExtensionEvents(){
       var obj = JSON.parse(raw);
       if(obj && obj.__origin === originId){ lastApplied = raw; return; }
       applyRemote(raw, obj && obj.__origin, obj && obj.__rev);
-    }catch(e){}
+    }catch(e){
+      syncErrorToast("Sincronizzazione tra finestre non riuscita: stato condiviso illeggibile.");
+    }
   }, 1500);
   window.addEventListener("storage", function(e){
     if(e.key === STORE_KEY && e.newValue){
@@ -8460,7 +9238,10 @@ function bindExtensionEvents(){
       autosaveLbl.textContent = "Autosave spento";
       autosaveLbl.classList.remove("saving"); return;
     }
-    if(status === "saving"){
+    if(status === "ready"){
+      autosaveLbl.textContent = "Autosave pronto";
+      autosaveLbl.classList.remove("saving");
+    }else if(status === "saving"){
       autosaveLbl.textContent = "Salvataggio…";
       autosaveLbl.classList.add("saving");
     }else if(status === "error"){
@@ -8481,12 +9262,12 @@ function bindExtensionEvents(){
     autosaveToggle.checked = state.autosaveOn !== false;
     autosaveToggle.addEventListener("change", function(){
       state.autosaveOn = autosaveToggle.checked;
-      save(); autosaveUi(state.autosaveOn ? "saved" : "off");
+      save(); autosaveUi(state.autosaveOn ? "ready" : "off");
       if(state.autosaveOn && typeof scheduleTauriAutosave === "function")
         scheduleTauriAutosave();
     });
   }
-  autosaveUi("saved");
+  autosaveUi("ready");
   setInterval(function(){
     if(state.autosaveOn !== false &&
        typeof scheduleTauriAutosave === "function") scheduleTauriAutosave();
@@ -8607,6 +9388,8 @@ function bindExtensionEvents(){
     if(typeof buildDice === "function") buildDice();
     if(typeof syncDicePrefs === "function") syncDicePrefs();
     dcRenderList();
+    if(typeof showGlobalToast === "function")
+      showGlobalToast("Finitura «" + d.name + "» salvata e applicata ai dadi.");
   });
   [["#dcBaseHex","#dcBase"],["#dcInkHex","#dcInk"],["#dcEdgeHex","#dcEdge"]]
     .forEach(function(pair){
@@ -8620,6 +9403,10 @@ function bindExtensionEvents(){
         }
       });
       hexEl.addEventListener("blur", function(){
+        var v = hexEl.value.trim();
+        if(v && !/^#[0-9a-f]{6}$/i.test(v) &&
+           typeof showGlobalToast === "function")
+          showGlobalToast("Codice colore «" + v + "» non valido: serve il formato #RRGGBB, ad esempio #3B2A8F.", true);
         hexEl.value = document.querySelector(pair[1]).value.toUpperCase();
       });
     });
@@ -8647,13 +9434,25 @@ function bindExtensionEvents(){
       if(c) dcOpen(c);
     }else if(del){
       var id = del.getAttribute("data-dc-del");
-      if(dcEditingId === id) dcEditingId = null;
-      state.diceCustom = (state.diceCustom || []).filter(function(x){ return x.id !== id; });
-      if(state.diceSet === "custom:" + id) state.diceSet = "ossidiana";
-      save();
-      if(typeof buildDice === "function") buildDice();
-      if(typeof syncDicePrefs === "function") syncDicePrefs();
-      dcRenderList();
+      var finish = (state.diceCustom || []).filter(function(x){
+        return x.id === id;
+      })[0];
+      var doDeleteFinish = function(){
+        if(dcEditingId === id) dcEditingId = null;
+        state.diceCustom = (state.diceCustom || []).filter(function(x){ return x.id !== id; });
+        if(state.diceSet === "custom:" + id) state.diceSet = "ossidiana";
+        save();
+        if(typeof buildDice === "function") buildDice();
+        if(typeof syncDicePrefs === "function") syncDicePrefs();
+        dcRenderList();
+        if(typeof showGlobalToast === "function")
+          showGlobalToast("Finitura «" + (finish ? finish.name : "") + "» eliminata.");
+      };
+      if(typeof confirmDialog === "function"){
+        confirmDialog("Eliminare la finitura «" + (finish ? finish.name : "") + "»?",
+          "La finitura personalizzata verrà rimossa dai set di dadi.",
+          "Elimina finitura").then(function(ok){ if(ok) doDeleteFinish(); });
+      }else doDeleteFinish();
     }
   });
 
@@ -8663,7 +9462,7 @@ function bindExtensionEvents(){
     var tab = document.querySelector("#tab-mostri");
     if(!tab) return;
     var box = document.createElement("div");
-    box.className = "gen-box";
+    box.className = "gen-box section-card";
     box.innerHTML =
       '<h3 class="section-title" style="margin-top:0">Generatore casuale</h3>' +
       '<div class="grid">' +
@@ -8690,7 +9489,12 @@ function bindExtensionEvents(){
     tab.querySelectorAll(".section-title").forEach(function(h){
       if(h.textContent.indexOf("Costruttore") >= 0) title = h;
     });
-    if(title) tab.insertBefore(box, title); else tab.appendChild(box);
+    var builderCard = title && title.closest
+      ? title.closest(".section-card") : null;
+    if(builderCard && builderCard.parentNode)
+      builderCard.parentNode.insertBefore(box, builderCard);
+    else if(title && title.parentNode) title.parentNode.insertBefore(box, title);
+    else tab.appendChild(box);
 
     var ENV = {
       dungeon:["goblin","scheletro","ragno","cultista","orco"],
@@ -8702,6 +9506,7 @@ function bindExtensionEvents(){
       costa:["bandito","ragno","cavaliere","lupo","cultista"],
       inferi:["cultista","strega","drago","scheletro","capo"]
     };
+    var genFallbackNote = "";
     function pool(env){
       var all = state.monsters || [];
       if(env === "qualsiasi") return all;
@@ -8710,7 +9515,10 @@ function bindExtensionEvents(){
         var n = (m.name + " " + m.type).toLowerCase();
         return keys.some(function(k){ return n.indexOf(k) >= 0; });
       });
-      return picked.length ? picked : all;
+      if(picked.length) return picked;
+      genFallbackNote = "Nessun mostro disponibile per l'ambiente scelto: " +
+        "ho usato l'intero elenco dei mostri.";
+      return all;
     }
     function genSummary(){
       if(!genResult) return;
@@ -8749,12 +9557,16 @@ function bindExtensionEvents(){
           genResult.qty[id] + '" data-gen-qty="' + esc(id) + '"></div>';
       }).join("");
       document.querySelector("#genResult").innerHTML = rows +
+        (genResult.fallbackNote
+          ? '<div style="color:var(--ember);font-weight:700;font-size:12.5px;margin-top:7px">' +
+            esc(genResult.fallbackNote) + "</div>" : "") +
         '<div id="genSummary" style="margin-top:9px"></div>' +
         '<div style="color:var(--muted);font-size:12.5px;margin-top:4px">' +
         'Modifica le quantità o premi di nuovo «Genera incontro» per rigenerare.</div>';
       genSummary();
     }
     function generate(){
+      genFallbackNote = "";
       var env = document.querySelector("#genEnv").value;
       var diff = document.querySelector("#genDiff").value;
       var partyCount = clamp(state.encounter.partyCount || 4, 1, 12);
@@ -8765,7 +9577,11 @@ function bindExtensionEvents(){
       var candidates = pool(env).filter(function(m){
         return crValue(m.cr) <= partyLevel + 2;
       });
-      if(!candidates.length) candidates = pool(env);
+      if(!candidates.length){
+        candidates = pool(env);
+        genFallbackNote = (genFallbackNote ? genFallbackNote + " " : "") +
+          "Nessun mostro entro il grado sfida consigliato per il gruppo: elenco allargato a tutti i mostri.";
+      }
       if(!candidates.length){
         document.querySelector("#genResult").innerHTML =
           "Nessun mostro disponibile: creane uno nella scheda Mostri, poi rigenera.";
@@ -8789,6 +9605,7 @@ function bindExtensionEvents(){
           best = { qty:qty, count:count, xp:xp, adjusted:adjusted, score:score };
       }
       genResult = best;
+      if(genResult) genResult.fallbackNote = genFallbackNote;
       genRender();
     }
     document.querySelector("#genBtn").addEventListener("click", generate);
@@ -8796,7 +9613,15 @@ function bindExtensionEvents(){
       var inp = e.target.closest && e.target.closest("[data-gen-qty]");
       if(!inp || !genResult) return;
       genResult.qty[inp.getAttribute("data-gen-qty")] =
-        clamp(parseInt(inp.value, 10) || 0, 0, 30);
+        clamp(intOr(inp.value, 0), 0, 30);
+      genSummary();
+    });
+    document.querySelector("#genResult").addEventListener("change", function(e){
+      var inp = e.target.closest && e.target.closest("[data-gen-qty]");
+      if(!inp || !genResult) return;
+      var q = clamp(intOr(inp.value, 0), 0, 30);
+      genResult.qty[inp.getAttribute("data-gen-qty")] = q;
+      inp.value = q;
       genSummary();
     });
     document.querySelector("#genPlaceBtn").addEventListener("click", function(){
@@ -8992,15 +9817,38 @@ function bindExtensionEvents(){
         var line = "Incantesimo: " + assign.getAttribute("data-spell-assign") +
           " (" + (assign.getAttribute("data-spell-level") === "Trucchetto"
             ? "trucchetto" : "livello " + assign.getAttribute("data-spell-level")) + ")";
-        if((c.notes || "").indexOf(line) < 0)
+        var already = (c.notes || "").indexOf(line) >= 0;
+        if(!already)
           c.notes = ((c.notes || "") + "\n" + line).trim().slice(0, 4000);
         save(); renderSheet();
-        assign.textContent = "✓ Annotato su " + c.name.split(" ")[0];
+        assign.textContent = already
+          ? "Già annotato su " + c.name.split(" ")[0]
+          : "✓ Annotato su " + c.name.split(" ")[0];
+        if(typeof showGlobalToast === "function")
+          showGlobalToast(already
+            ? "«" + assign.getAttribute("data-spell-assign") + "» è già nelle note di " + c.name + "."
+            : "«" + assign.getAttribute("data-spell-assign") + "» annotato nelle note di " + c.name + ".");
       }
     });
     render();
   })();
   lastSent = stateJSON(); lastApplied = lastSent;
+})();
+</script>
+<script>
+/* Watchdog mappa staccata: se il fit iniziale non è avvenuto (layout non
+   pronto o stato arrivato dopo), adatta la vista appena possibile. */
+(function(){
+  if(window.__BRACIERE_PANEL_MODE__ !== "mappa") return;
+  var tries = 0;
+  var iv = setInterval(function(){
+    tries++;
+    try{
+      if(typeof view !== "undefined" && typeof fitView === "function" &&
+         !view.userMoved) fitView();
+    }catch(e){}
+    if(tries >= 12) clearInterval(iv);
+  }, 400);
 })();
 </script>
 </body>

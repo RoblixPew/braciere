@@ -16,8 +16,9 @@
 //!   l'apertura dei link esterni nel browser di sistema.
 
 use std::collections::VecDeque;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -38,6 +39,28 @@ const MAX_EXPORT_BYTES: usize = 100 * 1024 * 1024;
 const KEEP_BACKUPS: usize = 20;
 /// Campagne recenti da ricordare.
 const MAX_RECENT: usize = 10;
+/// Tetto per il valore inoltrato da `relay_storage` (stato DM con mappe
+/// e ritratti in data URL può essere grande, ma non illimitato).
+const MAX_RELAY_STORAGE_BYTES: usize = 60 * 1024 * 1024;
+/// Tetto per messaggi BroadcastChannel/postMessage inoltrati.
+const MAX_RELAY_MESSAGE_BYTES: usize = 1024 * 1024;
+/// Chiavi localStorage che il ponte può inoltrare tra finestre. Tutto il
+/// resto resta locale alla finestra che lo ha scritto.
+const RELAY_STORAGE_KEYS: [&str; 6] = [
+    "braciere-tavolo-v1",
+    "braciere-vista-giocatori-v1",
+    "braciere-vista-giocatori-richiesta-v1",
+    "braciere-ui-v1",
+    "braciere-campagna-path-v1",
+    "braciere-campagne-recenti-v1",
+];
+/// Uniche chiavi che possono raggiungere la finestra giocatori: snapshot
+/// pubblicato dal DM e richiesta di sincronizzazione. Mai lo stato DM
+/// completo (`braciere-tavolo-v1`) né percorsi/recenti.
+const PLAYER_VISIBLE_KEYS: [&str; 2] = [
+    "braciere-vista-giocatori-v1",
+    "braciere-vista-giocatori-richiesta-v1",
+];
 /// Evento emesso verso il frontend quando l'app viene aperta con un file
 /// `.braciere` (doppio clic). Payload: `{ name, contents }`.
 const OPEN_CAMPAIGN_EVENT: &str = "braciere://open-campaign";
@@ -94,10 +117,20 @@ const INIT_SCRIPT: &str = r##"
       (window.parent && window.parent.__TAURI_INTERNALS__);
     if (!window.__TAURI__ && internals && typeof internals.invoke === "function") {
       const invoke = (cmd, args) => internals.invoke(cmd, args);
+      // Listener mirati alla finestra corrente (non "Any"): ogni finestra
+      // riceve solo gli eventi emessi verso la sua label. Tutti gli eventi
+      // del guscio sono emessi con emit_to/main.emit, quindi arrivano.
+      const currentLabel =
+        (internals.metadata &&
+          ((internals.metadata.currentWebview &&
+            internals.metadata.currentWebview.label) ||
+            (internals.metadata.currentWindow &&
+              internals.metadata.currentWindow.label))) ||
+        "main";
       const listen = (event, handler) =>
         invoke("plugin:event|listen", {
           event,
-          target: { kind: "Any" },
+          target: { kind: "WebviewWindow", label: currentLabel },
           handler: internals.transformCallback(handler),
         });
       const emit = (event, payload) =>
@@ -214,7 +247,20 @@ const INIT_SCRIPT: &str = r##"
   const isPlayerWindow =
     location.hash === "#player" ||
     new URLSearchParams(location.search).get("player") === "1";
+  // Stessa allowlist lato Rust: le altre chiavi restano locali.
+  const RELAY_KEYS = new Set([
+    "braciere-tavolo-v1",
+    "braciere-vista-giocatori-v1",
+    "braciere-vista-giocatori-richiesta-v1",
+    "braciere-ui-v1",
+    "braciere-campagna-path-v1",
+    "braciere-campagne-recenti-v1",
+  ]);
   const relayEntry = (key, value) => {
+    // La vista giocatori è in sola lettura: il guscio rifiuta i relay
+    // dalla finestra player, quindi non li tentiamo nemmeno. Per chiedere
+    // uno snapshot fresco usa request_storage_sync.
+    if (isPlayerWindow || !RELAY_KEYS.has(key)) return;
     if (invoke()) {
       invoke()("relay_storage", { key, value }).catch(() => {});
     }
@@ -252,7 +298,7 @@ const INIT_SCRIPT: &str = r##"
         const originalPostMessage = channel.postMessage.bind(channel);
         channel.postMessage = (data) => {
           originalPostMessage(data);
-          if (invoke()) {
+          if (!isPlayerWindow && invoke()) {
             try {
               invoke()("relay_broadcast", {
                 channel: channel.name,
@@ -298,19 +344,24 @@ const INIT_SCRIPT: &str = r##"
   const originalSetItem = Storage.prototype.setItem;
   const originalRemoveItem = Storage.prototype.removeItem;
   const relayCache = new Map();
+  // Primo poll: inizializza solo la cache, senza ripubblicare tutto lo
+  // stato preesistente alle altre finestre. La ripubblicazione completa
+  // avviene su richiesta esplicita (storage-request).
+  let firstPoll = true;
   const pollStorage = () => {
     try {
       const seen = new Set();
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
-        if (!key) continue;
+        if (!key || !RELAY_KEYS.has(key)) continue;
         seen.add(key);
         const value = localStorage.getItem(key);
         if (relayCache.get(key) !== value) {
           relayCache.set(key, value);
-          relayEntry(key, value);
+          if (!firstPoll) relayEntry(key, value);
         }
       }
+      firstPoll = false;
       relayCache.forEach((_, key) => {
         if (!seen.has(key)) {
           relayCache.delete(key);
@@ -335,7 +386,7 @@ const INIT_SCRIPT: &str = r##"
   };
   // Applica uno stato ricevuto dall'altra finestra senza riecheggiarlo.
   const applyRemoteEntry = (key, value) => {
-    if (!key) return;
+    if (!key || !RELAY_KEYS.has(key)) return;
     try {
       if (value === null || value === undefined) {
         originalRemoveItem.call(localStorage, key);
@@ -359,15 +410,20 @@ const INIT_SCRIPT: &str = r##"
       applyRemoteEntry(key, value);
     })
       .then(() => {
-        if (isPlayerWindow && invoke()) {
+        const isPanelWindow = /panel[=/]/.test(location.hash + location.search);
+        if ((isPlayerWindow || isPanelWindow) && invoke()) {
           invoke()("request_storage_sync").catch(() => {});
+          setTimeout(() => invoke()("request_storage_sync").catch(() => {}), 1200);
         }
       })
       .catch(() => {});
-    if (!isPlayerWindow) {
+    const isPanelWindow2 = /panel[=/]/.test(location.hash + location.search);
+    if (!isPlayerWindow && !isPanelWindow2) {
       listen("braciere://storage-request", () => {
-        // Ripubblica tutto lo stato corrente alla vista giocatori.
+        // Ripubblica tutto lo stato corrente alla vista giocatori
+        // (il guscio filtra: al player arriva solo lo snapshot).
         relayCache.clear();
+        firstPoll = false;
         pollStorage();
       }).catch(() => {});
     }
@@ -379,6 +435,46 @@ const INIT_SCRIPT: &str = r##"
   // può interpretarlo come "finestra chiusa" e smettere di pubblicare lo
   // snapshot. Si restituisce quindi un oggetto finestra fittizio che
   // inoltra focus/close/postMessage al guscio nativo.
+  // Errore apertura finestra: mai in silenzio. Banner visibile in UI
+  // con la causa restituita dal guscio nativo.
+  const errorText = (err) =>
+    err && err.message ? err.message : String(err || "errore sconosciuto");
+  const showError = (msg) => {
+    try {
+      console.error("Braciere:", msg);
+      const show = () => {
+        if (!document.body) { setTimeout(show, 100); return; }
+        let banner = document.getElementById("braciere-window-error");
+        if (!banner) {
+          banner = document.createElement("div");
+          banner.id = "braciere-window-error";
+          banner.setAttribute("role", "alert");
+          banner.style.cssText =
+            "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);" +
+            "z-index:2147483647;max-width:min(92vw,640px);padding:12px 16px;" +
+            "border-radius:10px;background:#5b1a12;color:#ffe9e2;" +
+            "border:1px solid #ff9d7a;font:14px/1.45 system-ui,sans-serif;" +
+            "box-shadow:0 8px 30px rgba(0,0,0,.45);cursor:pointer";
+          banner.title = "Tocca per chiudere";
+          banner.addEventListener("click", () => banner.remove());
+          document.body.appendChild(banner);
+        }
+        banner.textContent = msg + " (tocca per chiudere)";
+        clearTimeout(banner.__braciereTimer);
+        banner.__braciereTimer = setTimeout(() => banner.remove(), 12000);
+      };
+      show();
+    } catch (e) {}
+  };
+  const showWindowError = (what, err) =>
+    showError("Impossibile aprire " + what + ": " + errorText(err));
+  const openWindowCommand = (cmd, args, what) => {
+    if (!invoke()) {
+      showWindowError(what, "ponte nativo non disponibile");
+      return;
+    }
+    invoke()(cmd, args).catch((err) => showWindowError(what, err));
+  };
   const fakeWindow = (label) => ({
     closed: false,
     name: label === "player" ? "braciere-player" : "braciere-panel-" + label,
@@ -389,8 +485,10 @@ const INIT_SCRIPT: &str = r##"
     },
     focus() {
       if (!invoke()) return;
-      if (label === "player") invoke()("open_player_window").catch(() => {});
-      else invoke()("open_panel_window", { panel: label }).catch(() => {});
+      if (label === "player")
+        openWindowCommand("open_player_window", undefined, "la vista giocatori");
+      else
+        openWindowCommand("open_panel_window", { panel: label }, "la finestra " + label);
     },
     close() {
       this.closed = true;
@@ -399,7 +497,7 @@ const INIT_SCRIPT: &str = r##"
       else invoke()("close_panel_window", { panel: label }).catch(() => {});
     },
     postMessage(data) {
-      if (invoke()) {
+      if (!isPlayerWindow && invoke()) {
         try {
           invoke()("relay_window_message", {
             data: JSON.stringify(data),
@@ -415,7 +513,7 @@ const INIT_SCRIPT: &str = r##"
     window.open = (url, name, features) => {
       const target = String(url || "");
       if (target.includes("#player") || name === "braciere-player") {
-        if (invoke()) invoke()("open_player_window").catch(() => {});
+        openWindowCommand("open_player_window", undefined, "la vista giocatori");
         return fakeWindow("player");
       }
       const panelMatch =
@@ -424,10 +522,11 @@ const INIT_SCRIPT: &str = r##"
           /^braciere-panel-(mappa|schede|mostri|dadi|iniziativa|sessione)$/
         );
       if (panelMatch) {
-        if (invoke())
-          invoke()("open_panel_window", { panel: panelMatch[1] }).catch(
-            () => {}
-          );
+        openWindowCommand(
+          "open_panel_window",
+          { panel: panelMatch[1] },
+          "la finestra " + panelMatch[1]
+        );
         return fakeWindow(panelMatch[1]);
       }
       return originalOpen(url, name, features);
@@ -483,15 +582,10 @@ const INIT_SCRIPT: &str = r##"
         // garantisce la finestra nativa se quella del frontend non si
         // è aperta. Una doppia apertura viene assorbita dal guscio, che
         // riporta in primo piano la finestra già creata.
-        setTimeout(async () => {
-          const opened = window.open("#player", "braciere-player");
-          if (!opened && invoke()) {
-            try {
-              await invoke()("open_player_window");
-            } catch (error) {
-              console.error("Braciere: apertura vista giocatori fallita", error);
-            }
-          }
+        setTimeout(() => {
+          // window.open è intercettato dal ponte: apre la finestra
+          // nativa e mostra un banner se il guscio rifiuta/fallisce.
+          window.open("#player", "braciere-player");
         }, 350);
         return;
       }
@@ -513,7 +607,9 @@ const INIT_SCRIPT: &str = r##"
             contentsBase64: toBase64(buffer),
           });
         } catch (error) {
-          console.error("Braciere: salvataggio export fallito", error);
+          showError(
+            "Salvataggio export non riuscito: " + errorText(error)
+          );
         }
         return;
       }
@@ -525,7 +621,9 @@ const INIT_SCRIPT: &str = r##"
         try {
           await invoke()("open_external", { url: href });
         } catch (error) {
-          console.error("Braciere: apertura link esterno fallita", error);
+          showError(
+            "Apertura link esterno non riuscita: " + errorText(error)
+          );
         }
       }
     },
@@ -683,6 +781,161 @@ fn ensure_braciere_extension(path: &Path) -> PathBuf {
     }
 }
 
+/// La vista giocatori è in sola lettura: solo finestra principale e
+/// pannelli staccati possono invocare comandi che modificano file,
+/// finestre o stato delle altre finestre.
+fn label_can_mutate(label: &str) -> bool {
+    label == "main"
+        || label
+            .strip_prefix("panel-")
+            .map(|panel| PANELS.contains(&panel))
+            .unwrap_or(false)
+}
+
+fn ensure_can_mutate(window: &WebviewWindow, azione: &str) -> Result<(), String> {
+    if label_can_mutate(window.label()) {
+        Ok(())
+    } else {
+        Err(format!(
+            "La vista giocatori è in sola lettura: {azione} non è consentito da questa finestra."
+        ))
+    }
+}
+
+fn relay_key_allowed(key: &str) -> bool {
+    RELAY_STORAGE_KEYS.contains(&key)
+}
+
+/// Una chiave può essere inoltrata a `target_label`? Al player solo
+/// snapshot/richiesta vista giocatori, mai lo stato DM completo.
+fn relay_key_visible_to(key: &str, target_label: &str) -> bool {
+    relay_key_allowed(key)
+        && (target_label != "player" || PLAYER_VISIBLE_KEYS.contains(&key))
+}
+
+/// Valida un URL esterno: solo http/https/mailto, schema senza riguardo
+/// a maiuscole/minuscole, niente spazi o caratteri di controllo.
+fn validate_external_url(url: &str) -> Result<String, String> {
+    let trimmed = url.trim();
+    if trimmed.is_empty()
+        || trimmed
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control())
+    {
+        return Err("Link esterno non valido.".to_string());
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    let ok = (lower.starts_with("https://") && trimmed.len() > "https://".len())
+        || (lower.starts_with("http://") && trimmed.len() > "http://".len())
+        || (lower.starts_with("mailto:") && trimmed.len() > "mailto:".len());
+    if ok {
+        Ok(trimmed.to_string())
+    } else {
+        Err("Solo link http, https o mailto possono essere aperti.".to_string())
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum NavigationDecision {
+    /// Origine dell'app: resta nella webview.
+    Allow,
+    /// Link esterno: browser di sistema, mai nella webview.
+    External,
+    Deny,
+}
+
+/// Decisione di navigazione per le webview: solo origini dell'app
+/// (schema `tauri`, host `tauri.localhost` su Windows, localhost in
+/// sviluppo) restano dentro; http/https/mailto escono nel browser.
+fn navigation_decision(scheme: &str, host: Option<&str>) -> NavigationDecision {
+    let scheme = scheme.to_ascii_lowercase();
+    match scheme.as_str() {
+        "tauri" | "asset" | "about" => NavigationDecision::Allow,
+        "http" | "https" => {
+            let host = host.unwrap_or("").to_ascii_lowercase();
+            if matches!(host.as_str(), "tauri.localhost" | "localhost" | "127.0.0.1" | "::1") {
+                NavigationDecision::Allow
+            } else {
+                NavigationDecision::External
+            }
+        }
+        "mailto" => NavigationDecision::External,
+        _ => NavigationDecision::Deny,
+    }
+}
+
+/// Nomi riservati Windows (device names): un file `CON.txt` non è
+/// creabile su Windows anche con estensione.
+fn is_windows_reserved_stem(stem: &str) -> bool {
+    let upper = stem.trim().to_ascii_uppercase();
+    matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ((upper.starts_with("COM") || upper.starts_with("LPT"))
+            && upper.len() == 4
+            && upper[3..].chars().all(|c| ('1'..='9').contains(&c)))
+}
+
+/// Ripulisce il nome suggerito per un export: via componenti di percorso,
+/// caratteri vietati su Windows (`<>:"|?*` e controlli), punti/spazi
+/// finali (Windows li tronca in silenzio) e nomi riservati.
+fn sanitize_export_name(raw: &str) -> String {
+    let last = raw.rsplit(['/', '\\']).next().unwrap_or(raw);
+    let mut cleaned: String = last
+        .chars()
+        .map(|c| {
+            if c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*') {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    while cleaned.ends_with(['.', ' ']) {
+        cleaned.pop();
+    }
+    let cleaned = cleaned.trim_start().to_string();
+    if cleaned.is_empty() || cleaned.chars().all(|c| c == '.') {
+        return "braciere-export".to_string();
+    }
+    let stem = cleaned.split('.').next().unwrap_or("");
+    let cleaned = if is_windows_reserved_stem(stem) {
+        format!("_{cleaned}")
+    } else {
+        cleaned
+    };
+    if cleaned.chars().count() <= 180 {
+        return cleaned;
+    }
+    let (stem, ext) = match cleaned.rsplit_once('.') {
+        Some((stem, ext)) if !ext.is_empty() && ext.chars().count() <= 16 => {
+            (stem.to_string(), format!(".{ext}"))
+        }
+        _ => (cleaned.clone(), String::new()),
+    };
+    let keep = 180usize.saturating_sub(ext.chars().count());
+    let mut truncated: String = stem.chars().take(keep).collect();
+    while truncated.ends_with(['.', ' ']) {
+        truncated.pop();
+    }
+    if truncated.is_empty() {
+        "braciere-export".to_string()
+    } else {
+        format!("{truncated}{ext}")
+    }
+}
+
+/// Controllo dimensione base64 PRIMA della decodifica: evita di allocare
+/// centinaia di MB per un export che verrà comunque rifiutato.
+fn check_base64_size(encoded_len: usize) -> Result<(), String> {
+    let max_encoded = (MAX_EXPORT_BYTES / 3 + 2) * 4;
+    if encoded_len > max_encoded {
+        return Err(format!(
+            "Export troppo grande (massimo {} MB).",
+            MAX_EXPORT_BYTES / (1024 * 1024)
+        ));
+    }
+    Ok(())
+}
+
 fn check_contents_size(contents: &str) -> Result<(), String> {
     if contents.len() as u64 > MAX_CAMPAIGN_BYTES {
         return Err(format!(
@@ -694,30 +947,99 @@ fn check_contents_size(contents: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Scrittura atomica: file temporaneo nella stessa cartella, poi rename.
-/// Un crash a metà scrittura non lascia mai un file campagna troncato.
+/// Contatore per nomi temporanei unici anche tra scritture nello stesso
+/// millisecondo dallo stesso processo (autosave concorrenti).
+static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn unique_tmp_path(path: &Path) -> PathBuf {
+    let file_name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "campagna.braciere".to_string());
+    path.with_file_name(format!(
+        ".{file_name}.tmp-{}-{}-{}",
+        std::process::id(),
+        now_millis(),
+        TMP_COUNTER.fetch_add(1, Ordering::SeqCst)
+    ))
+}
+
+/// Scrittura atomica: file temporaneo unico nella stessa cartella,
+/// `sync_all` prima del rename, rename con brevi retry (su Windows un
+/// antivirus o l'indicizzazione possono tenere il file occupato per
+/// qualche millisecondo). Un crash a metà scrittura non lascia mai un
+/// file campagna troncato e non restano residui `.tmp-`.
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let dir = path.parent().filter(|d| !d.as_os_str().is_empty());
     if let Some(dir) = dir {
         std::fs::create_dir_all(dir)
             .map_err(|e| format!("Impossibile creare la cartella {}: {e}", dir.display()))?;
     }
-    let file_name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_else(|| "campagna.braciere".to_string());
-    let tmp = path.with_file_name(format!(
-        ".{file_name}.tmp-{}-{}",
-        std::process::id(),
-        now_millis()
-    ));
-    let result = std::fs::write(&tmp, bytes)
-        .and_then(|_| std::fs::rename(&tmp, path))
-        .map_err(|e| format!("Impossibile scrivere {}: {e}", path.display()));
-    if result.is_err() {
-        let _ = std::fs::remove_file(&tmp);
+    let mut tmp = unique_tmp_path(path);
+    let mut file = None;
+    for _ in 0..16 {
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+        {
+            Ok(f) => {
+                file = Some(f);
+                break;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                tmp = unique_tmp_path(path);
+            }
+            Err(e) => {
+                return Err(format!("Impossibile scrivere {}: {e}", path.display()));
+            }
+        }
     }
-    result
+    let Some(mut file) = file else {
+        return Err(format!(
+            "Impossibile scrivere {}: nome temporaneo non disponibile.",
+            path.display()
+        ));
+    };
+    let write_result = file
+        .write_all(bytes)
+        .and_then(|_| file.sync_all())
+        .map_err(|e| format!("Impossibile scrivere {}: {e}", path.display()));
+    drop(file);
+    if let Err(e) = write_result {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    let mut last_error = None;
+    for attempt in 0..12 {
+        match std::fs::rename(&tmp, path) {
+            Ok(()) => {
+                #[cfg(unix)]
+                if let Some(dir) = dir {
+                    if let Ok(dir_file) = std::fs::File::open(dir) {
+                        let _ = dir_file.sync_all();
+                    }
+                }
+                return Ok(());
+            }
+            Err(e) => {
+                last_error = Some(e);
+                if attempt < 11 {
+                    std::thread::sleep(std::time::Duration::from_millis(
+                        15 * (attempt as u64 + 1),
+                    ));
+                }
+            }
+        }
+    }
+    let _ = std::fs::remove_file(&tmp);
+    Err(format!(
+        "Impossibile scrivere {}: {}",
+        path.display(),
+        last_error
+            .map(|e| e.to_string())
+            .unwrap_or_else(|| "errore sconosciuto".to_string())
+    ))
 }
 
 /// Legge e valida un file campagna: estensione, esistenza, dimensione, UTF-8.
@@ -748,15 +1070,26 @@ fn read_campaign_file_with_limit(path: &Path, max_bytes: u64) -> Result<(String,
             max_bytes / (1024 * 1024)
         ));
     }
-    let contents = std::fs::read_to_string(path).map_err(|e| {
-        if e.kind() == std::io::ErrorKind::InvalidData {
-            format!(
-                "«{}» non contiene testo valido: potrebbe non essere una campagna di Braciere.",
-                path.display()
-            )
-        } else {
-            format!("Impossibile leggere {}: {e}", path.display())
-        }
+    // Lettura limitata a max+1 byte: anche se il file cresce tra il
+    // controllo metadata e la lettura, non si carica tutto in memoria.
+    let mut file = std::fs::File::open(path)
+        .map_err(|e| format!("Impossibile leggere {}: {e}", path.display()))?;
+    let mut bytes = Vec::new();
+    Read::by_ref(&mut file)
+        .take(max_bytes.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("Impossibile leggere {}: {e}", path.display()))?;
+    if bytes.len() as u64 > max_bytes {
+        return Err(format!(
+            "Il file campagna è troppo grande (massimo {} MB).",
+            max_bytes / (1024 * 1024)
+        ));
+    }
+    let contents = String::from_utf8(bytes).map_err(|_| {
+        format!(
+            "«{}» non contiene testo valido: potrebbe non essere una campagna di Braciere.",
+            path.display()
+        )
     })?;
     Ok((campaign_name_from_path(path), contents))
 }
@@ -768,9 +1101,22 @@ fn read_campaign_file_with_limit(path: &Path, max_bytes: u64) -> Result<(String,
 fn backup_timestamp(file_name: &str, stem: &str) -> Option<i64> {
     let rest = file_name.strip_prefix(stem)?.strip_prefix('-')?;
     let rest = rest.strip_suffix(&format!(".{CAMPAIGN_EXT}"))?;
-    let digits = rest.split('-').next()?;
-    if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit()) {
+    let mut parts = rest.split('-');
+    let digits = parts.next()?;
+    // Solo timestamp in millisecondi (13 cifre): così un backup della
+    // campagna «A-123» (`A-123-<ts>.braciere`) non viene scambiato per
+    // un backup della campagna «A» e la rotazione non lo cancella.
+    if digits.len() != 13 || !digits.chars().all(|c| c.is_ascii_digit()) {
         return None;
+    }
+    // Eventuale contatore di collisione `-N`, solo cifre.
+    if let Some(counter) = parts.next() {
+        if counter.is_empty() || !counter.chars().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        if parts.next().is_some() {
+            return None;
+        }
     }
     digits.parse::<i64>().ok()
 }
@@ -830,11 +1176,79 @@ fn recents_registry_path(data_dir: &Path) -> PathBuf {
     data_dir.join("recent-campaigns.json")
 }
 
+/// Serializza lettura/modifica/scrittura del registro recenti: comandi
+/// async concorrenti (autosave + apertura) non devono perdersi a vicenda.
+static RECENTS_LOCK: Mutex<()> = Mutex::new(());
+
+/// Percorso assoluto e, quando il file esiste, canonicalizzato (symlink
+/// e `..` risolti). Su Windows rimuove il prefisso verbatim `\\?\`
+/// prodotto da canonicalize, che il frontend mostrerebbe all'utente.
+fn canonical_or_absolute(path: &Path) -> PathBuf {
+    if let Ok(canon) = std::fs::canonicalize(path) {
+        #[cfg(windows)]
+        {
+            let text = canon.display().to_string();
+            if let Some(stripped) = text.strip_prefix(r"\\?\") {
+                // Solo percorsi disco (C:\...), non UNC (\\?\UNC\...).
+                if !stripped.starts_with("UNC\\") {
+                    return PathBuf::from(stripped);
+                }
+            }
+        }
+        return canon;
+    }
+    if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map(|cwd| cwd.join(path))
+            .unwrap_or_else(|_| path.to_path_buf())
+    }
+}
+
+/// Chiave di deduplica dei recenti: su Windows i percorsi non distinguono
+/// maiuscole/minuscole né `/` da `\`.
+fn recent_dedupe_key(path_str: &str) -> String {
+    #[cfg(windows)]
+    {
+        path_str.replace('/', "\\").to_lowercase()
+    }
+    #[cfg(not(windows))]
+    {
+        path_str.to_string()
+    }
+}
+
 fn load_recents_from(data_dir: &Path) -> Vec<RecentCampaign> {
-    let Ok(text) = std::fs::read_to_string(recents_registry_path(data_dir)) else {
-        return Vec::new();
+    let registry = recents_registry_path(data_dir);
+    let text = match std::fs::read_to_string(&registry) {
+        Ok(text) => text,
+        Err(_) => return Vec::new(),
     };
-    serde_json::from_str(&text).unwrap_or_default()
+    match serde_json::from_str(&text) {
+        Ok(recents) => recents,
+        Err(e) => {
+            // Registro corrotto: non azzerarlo in silenzio, conservalo
+            // rinominato per diagnosi/recupero manuale.
+            let mut corrupt = registry.with_extension("json.corrotto");
+            if corrupt.exists() {
+                corrupt = data_dir.join(format!(
+                    "recent-campaigns-{}.json.corrotto",
+                    now_millis()
+                ));
+            }
+            match std::fs::rename(&registry, &corrupt) {
+                Ok(()) => eprintln!(
+                    "Braciere: registro recenti corrotto ({e}), conservato in {}",
+                    corrupt.display()
+                ),
+                Err(rename_err) => eprintln!(
+                    "Braciere: registro recenti corrotto ({e}) e non rinominabile: {rename_err}"
+                ),
+            }
+            Vec::new()
+        }
+    }
 }
 
 fn save_recents_to(data_dir: &Path, recents: &[RecentCampaign]) -> Result<(), String> {
@@ -845,15 +1259,23 @@ fn save_recents_to(data_dir: &Path, recents: &[RecentCampaign]) -> Result<(), St
 
 /// Porta `path` in cima ai recenti (deduplicato, massimo MAX_RECENT).
 fn touch_recent_in(data_dir: &Path, path: &Path) -> Result<(), String> {
-    let path_str = path.display().to_string();
+    let _guard = RECENTS_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let canonical = canonical_or_absolute(path);
+    let path_str = canonical.display().to_string();
+    let key = recent_dedupe_key(&path_str);
     let mut recents = load_recents_from(data_dir);
-    recents.retain(|r| r.path != path_str);
+    recents.retain(|r| {
+        recent_dedupe_key(&canonical_or_absolute(Path::new(&r.path)).display().to_string())
+            != key
+    });
     recents.insert(
         0,
         RecentCampaign {
-            name: campaign_name_from_path(path),
+            name: campaign_name_from_path(&canonical),
             path: path_str,
-            modified: modified_millis(path),
+            modified: modified_millis(&canonical),
         },
     );
     recents.truncate(MAX_RECENT);
@@ -861,24 +1283,29 @@ fn touch_recent_in(data_dir: &Path, path: &Path) -> Result<(), String> {
 }
 
 /// Ripulisce i recenti: via i file spariti o non `.braciere`, date di
-/// modifica aggiornate dal disco, ordinati dal più recente.
+/// modifica aggiornate dal disco. L'ordine è quello di apertura più
+/// recente (primo = ultimo aperto): NON riordinare per mtime, un file
+/// toccato da un autosave di un'altra campagna non deve saltare in cima.
 fn clean_recents(recents: Vec<RecentCampaign>) -> Vec<RecentCampaign> {
     let mut seen: Vec<String> = Vec::new();
     let mut cleaned: Vec<RecentCampaign> = recents
         .into_iter()
-        .filter(|r| {
-            let path = Path::new(&r.path);
-            is_braciere_path(path) && path.is_file() && !seen.contains(&r.path) && {
-                seen.push(r.path.clone());
-                true
+        .filter_map(|mut r| {
+            let canonical = canonical_or_absolute(Path::new(&r.path));
+            if !is_braciere_path(&canonical) || !canonical.is_file() {
+                return None;
             }
-        })
-        .map(|mut r| {
-            r.modified = modified_millis(Path::new(&r.path));
-            r
+            let path_str = canonical.display().to_string();
+            let key = recent_dedupe_key(&path_str);
+            if seen.contains(&key) {
+                return None;
+            }
+            seen.push(key);
+            r.modified = modified_millis(&canonical);
+            r.path = path_str;
+            Some(r)
         })
         .collect();
-    cleaned.sort_by(|a, b| b.modified.cmp(&a.modified));
     cleaned.truncate(MAX_RECENT);
     cleaned
 }
@@ -978,6 +1405,22 @@ fn open_campaign_from_path(app: &AppHandle, path: &Path) {
     }
 }
 
+/// Gestore navigazione: solo origini dell'app restano nella webview;
+/// http/https/mailto vengono dirottati al browser di sistema e negati
+/// in-app, ogni altro schema è negato.
+fn navigation_handler(
+    handle: AppHandle,
+) -> impl Fn(&tauri::Url) -> bool + Send + Sync + 'static {
+    move |url| match navigation_decision(url.scheme(), url.host_str()) {
+        NavigationDecision::Allow => true,
+        NavigationDecision::External => {
+            let _ = handle.opener().open_url(url.to_string(), None::<&str>);
+            false
+        }
+        NavigationDecision::Deny => false,
+    }
+}
+
 fn player_window_builder(
     app: &AppHandle,
     features: Option<NewWindowFeatures>,
@@ -999,11 +1442,20 @@ fn player_window_builder(
         .inner_size(1100.0, 750.0)
         .min_inner_size(800.0, 550.0)
         .initialization_script(format!("{PLAYER_HASH_SCRIPT}\n{}", init_script()))
+        .on_navigation(navigation_handler(app.clone()))
         .on_new_window(new_window_handler(app.clone()))
 }
 
+/// Serializza la creazione delle finestre secondarie: due click ravvicinati
+/// (o due invoke concorrenti dai comandi async) non devono creare due
+/// finestre con la stessa label.
+static WINDOW_CREATION_LOCK: Mutex<()> = Mutex::new(());
+
 /// Apre la vista giocatori o la riporta in primo piano se esiste già.
 fn create_or_focus_player(app: &AppHandle) -> Result<(), String> {
+    let _guard = WINDOW_CREATION_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     if let Some(player) = app.get_webview_window("player") {
         focus_window(&player);
         return Ok(());
@@ -1060,11 +1512,15 @@ fn panel_window_builder<'a>(
         .inner_size(w, h)
         .min_inner_size(420.0, 480.0)
         .initialization_script(format!("{hash_script}\n{}", init_script()))
+        .on_navigation(navigation_handler(app.clone()))
         .on_new_window(new_window_handler(app.clone()))
 }
 
 /// Apre il pannello staccato o lo riporta in primo piano se esiste già.
 fn create_or_focus_panel(app: &AppHandle, panel: &str) -> Result<(), String> {
+    let _guard = WINDOW_CREATION_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     if !PANELS.contains(&panel) {
         return Err(format!("Pannello sconosciuto: {panel}"));
     }
@@ -1091,6 +1547,18 @@ fn new_window_handler(
                 focus_window(&player);
                 return NewWindowResponse::Deny;
             }
+            // Anti doppia finestra: se una creazione è già in corso
+            // (comando async o altro window.open), questa richiesta è
+            // un duplicato: negala, la finestra in creazione basterà.
+            // try_lock e non lock: questo handler può girare sul thread
+            // principale e bloccarsi rischierebbe un deadlock su Windows.
+            let Ok(_guard) = WINDOW_CREATION_LOCK.try_lock() else {
+                return NewWindowResponse::Deny;
+            };
+            if let Some(player) = handle.get_webview_window("player") {
+                focus_window(&player);
+                return NewWindowResponse::Deny;
+            }
             return match player_window_builder(&handle, Some(features)).build() {
                 Ok(window) => NewWindowResponse::Create { window },
                 Err(e) => {
@@ -1101,6 +1569,13 @@ fn new_window_handler(
         }
         if let Some(panel) = fragment.strip_prefix("panel=") {
             if PANELS.contains(&panel) {
+                if let Some(win) = handle.get_webview_window(&format!("panel-{panel}")) {
+                    focus_window(&win);
+                    return NewWindowResponse::Deny;
+                }
+                let Ok(_guard) = WINDOW_CREATION_LOCK.try_lock() else {
+                    return NewWindowResponse::Deny;
+                };
                 if let Some(win) = handle.get_webview_window(&format!("panel-{panel}")) {
                     focus_window(&win);
                     return NewWindowResponse::Deny;
@@ -1130,9 +1605,11 @@ fn new_window_handler(
 #[tauri::command]
 async fn save_campaign_file(
     app: AppHandle,
+    window: WebviewWindow,
     suggested_name: String,
     contents: String,
 ) -> Result<Option<CampaignSaved>, String> {
+    ensure_can_mutate(&window, "il salvataggio della campagna")?;
     check_contents_size(&contents)?;
     let file_name = suggested_campaign_filename(&suggested_name);
     let chosen = app
@@ -1160,7 +1637,11 @@ async fn save_campaign_file(
 /// `open_campaign_file`: dialogo nativo "Apri", filtro `.braciere`.
 /// Restituisce `{path, name, contents}` oppure `null` se annullato.
 #[tauri::command]
-async fn open_campaign_file(app: AppHandle) -> Result<Option<CampaignOpened>, String> {
+async fn open_campaign_file(
+    app: AppHandle,
+    window: WebviewWindow,
+) -> Result<Option<CampaignOpened>, String> {
+    ensure_can_mutate(&window, "l'apertura di una campagna")?;
     let chosen = app
         .dialog()
         .file()
@@ -1184,7 +1665,12 @@ async fn open_campaign_file(app: AppHandle) -> Result<Option<CampaignOpened>, St
 
 /// `load_campaign_path`: apre una campagna da percorso noto (recenti).
 #[tauri::command]
-async fn load_campaign_path(app: AppHandle, path: String) -> Result<CampaignLoaded, String> {
+async fn load_campaign_path(
+    app: AppHandle,
+    window: WebviewWindow,
+    path: String,
+) -> Result<CampaignLoaded, String> {
+    ensure_can_mutate(&window, "l'apertura di una campagna")?;
     let path = PathBuf::from(path);
     let (name, contents) = read_campaign_file(&path)?;
     touch_recent_best_effort(&app, &path);
@@ -1196,9 +1682,11 @@ async fn load_campaign_path(app: AppHandle, path: String) -> Result<CampaignLoad
 #[tauri::command]
 async fn autosave_campaign(
     app: AppHandle,
+    window: WebviewWindow,
     name: String,
     contents: String,
 ) -> Result<AutosaveDone, String> {
+    ensure_can_mutate(&window, "il salvataggio automatico")?;
     let backups_dir = app_data_dir(&app)?.join("backups");
     let path = autosave_to_dir(&backups_dir, &name, &contents, now_millis(), KEEP_BACKUPS)?;
     Ok(AutosaveDone {
@@ -1206,8 +1694,15 @@ async fn autosave_campaign(
     })
 }
 
-/// Autosalvataggio sul file campagna aperto: scrittura atomica sul file
-/// stesso più backup a rotazione nella cartella dati.
+/// Autosalvataggio sul file campagna aperto: prima il backup del
+/// contenuto PRECEDENTE (così la rotazione conserva le versioni
+/// sostituite, non duplicati del file corrente), poi scrittura atomica
+/// sul file stesso. Un fallimento del backup non fa fallire il
+/// salvataggio del file: viene registrato su stderr e il comando
+/// restituisce comunque successo (l'API frontend non distingue i due
+/// esiti; il file, che è ciò che conta, è salvato).
+/// Restituisce il percorso del backup creato, o del file se nessun
+/// backup era necessario/possibile.
 fn autosave_file_to(
     backups_dir: &Path,
     path: &Path,
@@ -1219,29 +1714,42 @@ fn autosave_file_to(
     if !is_braciere_path(path) {
         return Err("Autosave rifiutato: il file non è una campagna .braciere.".to_string());
     }
+    // Contenuto precedente, se leggibile e nei limiti: va in backup
+    // PRIMA di sovrascrivere. Se è identico al nuovo, nessun backup.
+    let previous = read_campaign_file(path).ok().map(|(_, c)| c);
+    let mut backup_path: Option<PathBuf> = None;
+    if let Some(previous) = &previous {
+        if previous != contents {
+            match autosave_to_dir(
+                backups_dir,
+                &campaign_name_from_path(path),
+                previous,
+                timestamp_millis,
+                keep,
+            ) {
+                Ok(p) => backup_path = Some(p),
+                Err(e) => {
+                    eprintln!("Braciere: backup pre-autosave non riuscito: {e}")
+                }
+            }
+        }
+    }
     write_atomic(path, contents.as_bytes())?;
-    autosave_to_dir(
-        backups_dir,
-        &campaign_name_from_path(path),
-        contents,
-        timestamp_millis,
-        keep,
-    )
-}
-
-/// `autosave_campaign_file`: autosalva sul file `.braciere` aperto.
-#[tauri::command]
-async fn autosave_campaign_file(
-    app: AppHandle,
-    path: String,
-    contents: String,
-) -> Result<AutosaveDone, String> {
-    let backups_dir = app_data_dir(&app)?.join("backups");
-    let target = PathBuf::from(&path);
-    let backup = autosave_file_to(&backups_dir, &target, &contents, now_millis(), KEEP_BACKUPS)?;
-    Ok(AutosaveDone {
-        path: backup.display().to_string(),
-    })
+    if previous.is_none() {
+        // File nuovo (o precedente illeggibile): backup del contenuto
+        // appena scritto, così esiste almeno una copia di recupero.
+        match autosave_to_dir(
+            backups_dir,
+            &campaign_name_from_path(path),
+            contents,
+            timestamp_millis,
+            keep,
+        ) {
+            Ok(p) => backup_path = Some(p),
+            Err(e) => eprintln!("Braciere: backup autosave non riuscito: {e}"),
+        }
+    }
+    Ok(backup_path.unwrap_or_else(|| path.to_path_buf()))
 }
 
 /// `save_campaign_path`: autosalvataggio sul file campagna già aperto
@@ -1251,9 +1759,11 @@ async fn autosave_campaign_file(
 #[tauri::command]
 async fn save_campaign_path(
     app: AppHandle,
+    window: WebviewWindow,
     path: String,
     contents: String,
 ) -> Result<AutosaveDone, String> {
+    ensure_can_mutate(&window, "il salvataggio automatico")?;
     let backups_dir = app_data_dir(&app)?.join("backups");
     let target = PathBuf::from(&path);
     autosave_file_to(&backups_dir, &target, &contents, now_millis(), KEEP_BACKUPS)?;
@@ -1268,6 +1778,9 @@ async fn save_campaign_path(
 #[tauri::command]
 async fn list_recent_campaigns(app: AppHandle) -> Result<Vec<RecentCampaign>, String> {
     let data_dir = app_data_dir(&app)?;
+    let _guard = RECENTS_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let cleaned = clean_recents(load_recents_from(&data_dir));
     // Persisti l'elenco ripulito, senza far fallire la lettura.
     let _ = save_recents_to(&data_dir, &cleaned);
@@ -1292,23 +1805,42 @@ fn frontend_ready(app: AppHandle, window: WebviewWindow, url: Option<String>) {
 }
 
 /// Apre (o riporta in primo piano) la finestra vista giocatori.
+///
+/// `async` è obbligatorio: su Windows creare una `WebviewWindow` da un
+/// comando sincrono va in deadlock con WebView2 (wry#583) e il click
+/// sembra non fare nulla; i comandi async girano su un thread separato.
 #[tauri::command]
-fn open_player_window(app: AppHandle) -> Result<(), String> {
+async fn open_player_window(app: AppHandle) -> Result<(), String> {
     create_or_focus_player(&app)
 }
 
 /// Apre (o riporta in primo piano) una finestra pannello staccata.
+///
+/// `async` è obbligatorio: su Windows creare una `WebviewWindow` da un
+/// comando sincrono va in deadlock con WebView2 (wry#583) e «Stacca
+/// mappa» sembra non fare nulla; i comandi async girano su un thread
+/// separato, come raccomandato dalla documentazione Tauri.
 #[tauri::command]
-fn open_panel_window(app: AppHandle, panel: String) -> Result<(), String> {
+async fn open_panel_window(app: AppHandle, panel: String) -> Result<(), String> {
     create_or_focus_panel(&app, &panel)
 }
 
 /// Chiude una finestra pannello staccata, se aperta.
 #[tauri::command]
-fn close_panel_window(app: AppHandle, panel: String) {
-    if let Some(win) = app.get_webview_window(&format!("panel-{panel}")) {
-        let _ = win.close();
+async fn close_panel_window(
+    app: AppHandle,
+    window: WebviewWindow,
+    panel: String,
+) -> Result<(), String> {
+    ensure_can_mutate(&window, "la chiusura delle finestre")?;
+    if !PANELS.contains(&panel.as_str()) {
+        return Err(format!("Pannello sconosciuto: {panel}"));
     }
+    if let Some(win) = app.get_webview_window(&format!("panel-{panel}")) {
+        win.close()
+            .map_err(|e| format!("Impossibile chiudere il pannello {panel}: {e}"))?;
+    }
+    Ok(())
 }
 
 #[derive(Clone, Serialize)]
@@ -1317,22 +1849,49 @@ struct StorageSyncEvent {
     value: Option<String>,
 }
 
-/// Inoltra una scrittura localStorage della finestra DM alla vista
-/// giocatori (le webview native non condividono in modo affidabile
-/// eventi `storage` e BroadcastChannel).
+/// Inoltra una scrittura localStorage alle altre finestre (le webview
+/// native non condividono in modo affidabile eventi `storage` e
+/// BroadcastChannel). Solo chiavi in allowlist; verso la vista
+/// giocatori solo snapshot/richiesta, mai lo stato DM completo.
 #[tauri::command]
-fn relay_storage(app: AppHandle, window: WebviewWindow, key: String, value: Option<String>) {
-    for (label, _) in app.webview_windows() {
-        if label != window.label() {
-            let _ = app.emit_to(
-                label.as_str(),
-                "braciere://storage-sync",
-                StorageSyncEvent {
-                    key: key.clone(),
-                    value: value.clone(),
-                },
-            );
+async fn relay_storage(
+    app: AppHandle,
+    window: WebviewWindow,
+    key: String,
+    value: Option<String>,
+) -> Result<(), String> {
+    ensure_can_mutate(&window, "la sincronizzazione dello stato")?;
+    if !relay_key_allowed(&key) {
+        return Err(format!("Chiave di sincronizzazione non consentita: {key}"));
+    }
+    if let Some(value) = &value {
+        if value.len() > MAX_RELAY_STORAGE_BYTES {
+            return Err(format!(
+                "Stato da sincronizzare troppo grande ({} MB, massimo {} MB).",
+                value.len() / (1024 * 1024),
+                MAX_RELAY_STORAGE_BYTES / (1024 * 1024)
+            ));
         }
+    }
+    let mut first_error: Option<String> = None;
+    for (label, _) in app.webview_windows() {
+        if label == window.label() || !relay_key_visible_to(&key, &label) {
+            continue;
+        }
+        if let Err(e) = app.emit_to(
+            label.as_str(),
+            "braciere://storage-sync",
+            StorageSyncEvent {
+                key: key.clone(),
+                value: value.clone(),
+            },
+        ) {
+            first_error.get_or_insert_with(|| e.to_string());
+        }
+    }
+    match first_error {
+        Some(e) => Err(format!("Sincronizzazione non riuscita: {e}")),
+        None => Ok(()),
     }
 }
 
@@ -1348,20 +1907,37 @@ struct BroadcastEvent {
     data: String,
 }
 
-/// Inoltra un messaggio BroadcastChannel all'altra finestra.
+/// Inoltra un messaggio BroadcastChannel alle altre finestre.
 #[tauri::command]
-fn relay_broadcast(app: AppHandle, window: WebviewWindow, channel: String, data: String) {
+async fn relay_broadcast(
+    app: AppHandle,
+    window: WebviewWindow,
+    channel: String,
+    data: String,
+) -> Result<(), String> {
+    ensure_can_mutate(&window, "la sincronizzazione tra finestre")?;
+    if channel.len() > 256 || data.len() > MAX_RELAY_MESSAGE_BYTES {
+        return Err("Messaggio di sincronizzazione troppo grande.".to_string());
+    }
+    let mut first_error: Option<String> = None;
     for (label, _) in app.webview_windows() {
-        if label != window.label() {
-            let _ = app.emit_to(
-                label.as_str(),
-                "braciere://broadcast",
-                BroadcastEvent {
-                    channel: channel.clone(),
-                    data: data.clone(),
-                },
-            );
+        if label == window.label() {
+            continue;
         }
+        if let Err(e) = app.emit_to(
+            label.as_str(),
+            "braciere://broadcast",
+            BroadcastEvent {
+                channel: channel.clone(),
+                data: data.clone(),
+            },
+        ) {
+            first_error.get_or_insert_with(|| e.to_string());
+        }
+    }
+    match first_error {
+        Some(e) => Err(format!("Sincronizzazione non riuscita: {e}")),
+        None => Ok(()),
     }
 }
 
@@ -1372,24 +1948,44 @@ struct WindowMessageEvent {
 
 /// Inoltra un `postMessage` tra finestra DM e vista giocatori.
 #[tauri::command]
-fn relay_window_message(app: AppHandle, window: WebviewWindow, data: String) {
+async fn relay_window_message(
+    app: AppHandle,
+    window: WebviewWindow,
+    data: String,
+) -> Result<(), String> {
+    ensure_can_mutate(&window, "la sincronizzazione tra finestre")?;
+    if data.len() > MAX_RELAY_MESSAGE_BYTES {
+        return Err("Messaggio di sincronizzazione troppo grande.".to_string());
+    }
+    let mut first_error: Option<String> = None;
     for (label, _) in app.webview_windows() {
-        if label != window.label() {
-            let _ = app.emit_to(
-                label.as_str(),
-                "braciere://window-message",
-                WindowMessageEvent { data: data.clone() },
-            );
+        if label == window.label() {
+            continue;
         }
+        if let Err(e) = app.emit_to(
+            label.as_str(),
+            "braciere://window-message",
+            WindowMessageEvent { data: data.clone() },
+        ) {
+            first_error.get_or_insert_with(|| e.to_string());
+        }
+    }
+    match first_error {
+        Some(e) => Err(format!("Sincronizzazione non riuscita: {e}")),
+        None => Ok(()),
     }
 }
 
 /// Chiude la finestra vista giocatori, se aperta.
 #[tauri::command]
-fn close_player_window(app: AppHandle) {
+async fn close_player_window(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    ensure_can_mutate(&window, "la chiusura delle finestre")?;
     if let Some(player) = app.get_webview_window("player") {
-        let _ = player.close();
+        player
+            .close()
+            .map_err(|e| format!("Impossibile chiudere la vista giocatori: {e}"))?;
     }
+    Ok(())
 }
 
 /// Mostra il dialogo nativo "Salva con nome" per gli export del frontend.
@@ -1397,9 +1993,12 @@ fn close_player_window(app: AppHandle) {
 #[tauri::command]
 async fn save_file(
     app: AppHandle,
+    window: WebviewWindow,
     name: String,
     contents_base64: String,
 ) -> Result<Option<String>, String> {
+    ensure_can_mutate(&window, "l'esportazione di file")?;
+    check_base64_size(contents_base64.len())?;
     let bytes = STANDARD
         .decode(contents_base64.as_bytes())
         .map_err(|e| format!("Contenuto export non valido: {e}"))?;
@@ -1411,20 +2010,24 @@ async fn save_file(
         ));
     }
 
-    // Nome file ripulito da eventuali separatori di percorso.
-    let safe_name = name
-        .rsplit(['/', '\\'])
-        .next()
-        .filter(|n| !n.trim().is_empty())
-        .unwrap_or("braciere-export")
-        .to_string();
+    // Nome file ripulito: separatori, caratteri vietati e nomi
+    // riservati Windows, punti/spazi finali.
+    let safe_name = sanitize_export_name(&name);
 
     let mut dialog = app
         .dialog()
         .file()
         .set_title("Salva export di Braciere")
         .set_file_name(&safe_name);
-    if let Some(ext) = safe_name.rsplit('.').next().filter(|e| *e != safe_name) {
+    if let Some(ext) = safe_name
+        .rsplit_once('.')
+        .map(|(_, ext)| ext)
+        .filter(|ext| {
+            !ext.is_empty()
+                && ext.len() <= 16
+                && ext.chars().all(|c| c.is_ascii_alphanumeric())
+        })
+    {
         dialog = dialog.add_filter("File Braciere", &[ext]);
     }
 
@@ -1442,11 +2045,9 @@ async fn save_file(
 
 /// Apre un URL esterno nel browser predefinito del sistema.
 #[tauri::command]
-fn open_external(app: AppHandle, url: String) -> Result<(), String> {
-    if !(url.starts_with("https://") || url.starts_with("http://") || url.starts_with("mailto:"))
-    {
-        return Err("Solo link http, https o mailto possono essere aperti".into());
-    }
+fn open_external(app: AppHandle, window: WebviewWindow, url: String) -> Result<(), String> {
+    ensure_can_mutate(&window, "l'apertura di link esterni")?;
+    let url = validate_external_url(&url)?;
     app.opener()
         .open_url(url, None::<&str>)
         .map_err(|e| format!("Impossibile aprire il link: {e}"))
@@ -1488,7 +2089,6 @@ pub fn run() {
             open_campaign_file,
             load_campaign_path,
             autosave_campaign,
-            autosave_campaign_file,
             save_campaign_path,
             list_recent_campaigns,
             frontend_ready,
@@ -1516,6 +2116,7 @@ pub fn run() {
                 .min_inner_size(960.0, 640.0)
                 .center()
                 .initialization_script(init_script())
+                .on_navigation(navigation_handler(handle.clone()))
                 .on_new_window(new_window_handler(new_window_handle.clone()))
                 .build()?;
 
@@ -1588,13 +2189,15 @@ mod tests {
         let backups = dir.join("backups");
         let file = dir.join("La Cripta.braciere");
         std::fs::write(&file, "vecchio").unwrap();
-        let backup = autosave_file_to(&backups, &file, "nuovo", 123, 20).unwrap();
+        let backup =
+            autosave_file_to(&backups, &file, "nuovo", 1_700_000_000_123, 20).unwrap();
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "nuovo");
-        assert_eq!(std::fs::read_to_string(&backup).unwrap(), "nuovo");
+        // Il backup conserva il contenuto PRECEDENTE sostituito.
+        assert_eq!(std::fs::read_to_string(&backup).unwrap(), "vecchio");
         // Estensione sbagliata: rifiutato, file intatto.
         let altro = dir.join("note.txt");
         std::fs::write(&altro, "x").unwrap();
-        assert!(autosave_file_to(&backups, &altro, "y", 124, 20).is_err());
+        assert!(autosave_file_to(&backups, &altro, "y", 1_700_000_000_124, 20).is_err());
         assert_eq!(std::fs::read_to_string(&altro).unwrap(), "x");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1688,11 +2291,12 @@ mod tests {
     #[test]
     fn backup_ruota_e_tiene_gli_ultimi() {
         let dir = temp_dir("backups");
+        let base: i64 = 1_700_000_000_000;
         for i in 0..25 {
-            autosave_to_dir(&dir, "La Cripta", &format!("v{i}"), 1_000 + i, 20).unwrap();
+            autosave_to_dir(&dir, "La Cripta", &format!("v{i}"), base + i, 20).unwrap();
         }
         // Backup di un'altra campagna: non deve essere toccato.
-        autosave_to_dir(&dir, "Altra", "x", 500, 20).unwrap();
+        autosave_to_dir(&dir, "Altra", "x", base - 500, 20).unwrap();
         // File estraneo con prefisso simile: non è un backup valido.
         std::fs::write(dir.join("La Cripta-note.braciere"), "note").unwrap();
 
@@ -1706,9 +2310,15 @@ mod tests {
             .filter(|n| backup_timestamp(n, "La Cripta").is_some())
             .collect();
         assert_eq!(cripta.len(), 20);
-        assert!(names.iter().any(|n| n == "La Cripta-1024.braciere"));
-        assert!(!names.iter().any(|n| n == "La Cripta-1000.braciere"));
-        assert!(names.iter().any(|n| n == "Altra-500.braciere"));
+        assert!(names
+            .iter()
+            .any(|n| n == &format!("La Cripta-{}.braciere", base + 24)));
+        assert!(!names
+            .iter()
+            .any(|n| n == &format!("La Cripta-{base}.braciere")));
+        assert!(names
+            .iter()
+            .any(|n| n == &format!("Altra-{}.braciere", base - 500)));
         assert!(names.iter().any(|n| n == "La Cripta-note.braciere"));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1716,8 +2326,8 @@ mod tests {
     #[test]
     fn backup_stesso_timestamp_non_sovrascrive() {
         let dir = temp_dir("backup-collision");
-        let a = autosave_to_dir(&dir, "Campagna", "a", 42, 20).unwrap();
-        let b = autosave_to_dir(&dir, "Campagna", "b", 42, 20).unwrap();
+        let a = autosave_to_dir(&dir, "Campagna", "a", 1_700_000_000_042, 20).unwrap();
+        let b = autosave_to_dir(&dir, "Campagna", "b", 1_700_000_000_042, 20).unwrap();
         assert_ne!(a, b);
         assert_eq!(std::fs::read_to_string(&a).unwrap(), "a");
         assert_eq!(std::fs::read_to_string(&b).unwrap(), "b");
@@ -1767,5 +2377,188 @@ mod tests {
             resolve_against(PathBuf::from("relativa.braciere"), Path::new("/tmp")),
             PathBuf::from("/tmp/relativa.braciere")
         );
+    }
+
+    #[test]
+    fn backup_prefisso_a_contro_a_123() {
+        let ts = 1_700_000_000_000i64;
+        // Backup di «A-123» non è un backup di «A» (e viceversa).
+        assert_eq!(
+            backup_timestamp(&format!("A-123-{ts}.braciere"), "A"),
+            None
+        );
+        assert_eq!(
+            backup_timestamp(&format!("A-123-{ts}.braciere"), "A-123"),
+            Some(ts)
+        );
+        assert_eq!(backup_timestamp(&format!("A-{ts}.braciere"), "A"), Some(ts));
+        assert_eq!(
+            backup_timestamp(&format!("A-{ts}-2.braciere"), "A"),
+            Some(ts)
+        );
+        // Timestamp non a 13 cifre o contatore sporco: non è un backup.
+        assert_eq!(backup_timestamp("A-123.braciere", "A"), None);
+        assert_eq!(backup_timestamp(&format!("A-{ts}-x.braciere"), "A"), None);
+        assert_eq!(backup_timestamp(&format!("A-{ts}-1-2.braciere"), "A"), None);
+    }
+
+    #[test]
+    fn tmp_unici_e_scritture_concorrenti() {
+        let dir = temp_dir("tmp-unici");
+        let path = dir.join("campagna.braciere");
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..1000 {
+            assert!(seen.insert(unique_tmp_path(&path)));
+        }
+        // Scritture concorrenti sullo stesso file: nessuna fallisce,
+        // il risultato è uno dei contenuti, nessun residuo .tmp-.
+        let handles: Vec<_> = (0..8)
+            .map(|i| {
+                let path = path.clone();
+                std::thread::spawn(move || {
+                    write_atomic(&path, format!("contenuto-{i}").as_bytes())
+                })
+            })
+            .collect();
+        for h in handles {
+            h.join().unwrap().unwrap();
+        }
+        let final_text = std::fs::read_to_string(&path).unwrap();
+        assert!(final_text.starts_with("contenuto-"));
+        let leftovers: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().contains(".tmp-"))
+            .collect();
+        assert!(leftovers.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sanitize_export_nomi_windows() {
+        assert_eq!(sanitize_export_name("scheda.pdf"), "scheda.pdf");
+        assert_eq!(sanitize_export_name("../../etc/passwd"), "passwd");
+        assert_eq!(sanitize_export_name("C:\\temp\\CON.txt"), "_CON.txt");
+        assert_eq!(sanitize_export_name("con"), "_con");
+        assert_eq!(sanitize_export_name("COM1.json"), "_COM1.json");
+        assert_eq!(sanitize_export_name("lpt9"), "_lpt9");
+        assert_eq!(sanitize_export_name("COM10.json"), "COM10.json");
+        assert_eq!(sanitize_export_name("mappa:finale?.png"), "mappa_finale_.png");
+        assert_eq!(sanitize_export_name("nome.txt   "), "nome.txt");
+        assert_eq!(sanitize_export_name("nome..."), "nome");
+        assert_eq!(sanitize_export_name("   "), "braciere-export");
+        assert_eq!(sanitize_export_name("..."), "braciere-export");
+        let long = format!("{}.json", "a".repeat(300));
+        let sanitized = sanitize_export_name(&long);
+        assert!(sanitized.chars().count() <= 180);
+        assert!(sanitized.ends_with(".json"));
+    }
+
+    #[test]
+    fn validazione_url_esterni_e_navigazione() {
+        assert!(validate_external_url("https://example.com/x").is_ok());
+        assert!(validate_external_url("HTTPS://example.com").is_ok());
+        assert!(validate_external_url("Http://example.com").is_ok());
+        assert!(validate_external_url("MAILTO:mauro@example.com").is_ok());
+        assert!(validate_external_url("javascript:alert(1)").is_err());
+        assert!(validate_external_url("file:///etc/passwd").is_err());
+        assert!(validate_external_url("https:example.com").is_err());
+        assert!(validate_external_url("https://exa mple.com").is_err());
+        assert!(validate_external_url("").is_err());
+
+        assert_eq!(
+            navigation_decision("tauri", Some("localhost")),
+            NavigationDecision::Allow
+        );
+        assert_eq!(
+            navigation_decision("http", Some("tauri.localhost")),
+            NavigationDecision::Allow
+        );
+        assert_eq!(
+            navigation_decision("https", Some("example.com")),
+            NavigationDecision::External
+        );
+        assert_eq!(
+            navigation_decision("mailto", None),
+            NavigationDecision::External
+        );
+        assert_eq!(
+            navigation_decision("file", None),
+            NavigationDecision::Deny
+        );
+    }
+
+    #[test]
+    fn player_sola_lettura_e_relay_filtrato() {
+        assert!(label_can_mutate("main"));
+        assert!(label_can_mutate("panel-mappa"));
+        assert!(label_can_mutate("panel-sessione"));
+        assert!(!label_can_mutate("player"));
+        assert!(!label_can_mutate("panel-archivio"));
+        assert!(!label_can_mutate("sconosciuta"));
+
+        // Al player solo snapshot/richiesta, mai stato DM o percorsi.
+        assert!(relay_key_visible_to("braciere-vista-giocatori-v1", "player"));
+        assert!(relay_key_visible_to(
+            "braciere-vista-giocatori-richiesta-v1",
+            "player"
+        ));
+        assert!(!relay_key_visible_to("braciere-tavolo-v1", "player"));
+        assert!(!relay_key_visible_to("braciere-campagna-path-v1", "player"));
+        assert!(!relay_key_visible_to("braciere-ui-v1", "player"));
+        // Main e pannelli ricevono tutte le chiavi in allowlist.
+        assert!(relay_key_visible_to("braciere-tavolo-v1", "main"));
+        assert!(relay_key_visible_to("braciere-tavolo-v1", "panel-mappa"));
+        // Fuori allowlist: nessuno.
+        assert!(!relay_key_visible_to("altra-chiave", "main"));
+        assert!(!relay_key_allowed("braciere-altro-v1"));
+    }
+
+    #[test]
+    fn recenti_ordine_apertura_e_registro_corrotto() {
+        let dir = temp_dir("recents-ordine");
+        let a = dir.join("A.braciere");
+        let b = dir.join("B.braciere");
+        std::fs::write(&a, "{}").unwrap();
+        std::fs::write(&b, "{}").unwrap();
+        // B toccato dopo A (mtime più recente), ma l'ordine di apertura
+        // dice A prima: clean_recents non deve riordinare per mtime.
+        std::fs::write(&b, "{\"x\":1}").unwrap();
+        let input = vec![
+            RecentCampaign {
+                name: "A".into(),
+                path: a.display().to_string(),
+                modified: 1,
+            },
+            RecentCampaign {
+                name: "B".into(),
+                path: b.display().to_string(),
+                modified: 2,
+            },
+            // Doppione di A: deduplicato.
+            RecentCampaign {
+                name: "A".into(),
+                path: a.display().to_string(),
+                modified: 3,
+            },
+        ];
+        let cleaned = clean_recents(input);
+        assert_eq!(cleaned.len(), 2);
+        assert_eq!(cleaned[0].name, "A");
+        assert_eq!(cleaned[1].name, "B");
+
+        // Registro corrotto: conservato in .corrotto, non azzerato.
+        std::fs::write(recents_registry_path(&dir), "{non-json").unwrap();
+        assert!(load_recents_from(&dir).is_empty());
+        let corrupt = dir.join("recent-campaigns.json.corrotto");
+        assert_eq!(std::fs::read_to_string(&corrupt).unwrap(), "{non-json");
+        assert!(!recents_registry_path(&dir).exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn base64_troppo_grande_rifiutato_prima_decode() {
+        assert!(check_base64_size(1024).is_ok());
+        assert!(check_base64_size(MAX_EXPORT_BYTES * 2).is_err());
     }
 }

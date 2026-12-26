@@ -14,7 +14,26 @@ iframe `dist/index.html`): l'app funziona
 **offline** e i salvataggi locali restano sul dispositivo, nella cartella
 dati dell'app, tra un riavvio e l'altro.
 
-**Versione: 1.2.0** · Identifier dell'app: `local.mauro.braciere`
+**Versione: 1.3.0** · Identifier dell'app: `local.mauro.braciere`
+
+## Novità della 1.3.0
+
+- **Perfezionamento completo**: schede e sezioni del pannello laterale
+  separate in card leggibili, zoom e «Stacca mappa» sempre visibili,
+  toast globali per errori e conferme, testi e scorciatoie corretti.
+- **Salvataggi più sicuri**: «Salva» e «Salva con nome» distinti,
+  autosave seriale con indicatore onesto, niente sovrascrittura del file
+  campagna senza modifiche reali, backup della versione precedente,
+  scritture atomiche con sincronizzazione su disco.
+- **Finestre staccabili corrette su Windows** (deadlock WebView2:
+  comandi finestra asincroni), mappa staccata già sincronizzata e
+  adattata all'apertura, errori di apertura visibili.
+- **Vista giocatori protetta**: sola lettura anche nel guscio nativo,
+  stato DM e segreti mai inoltrati alla finestra giocatori, iniziativa
+  e cronologia filtrate per pedine nascoste; PNG mappa rinominato
+  «PNG DM con segreti» con conferma.
+- **Sicurezza**: CSP restrittiva, navigazione webview limitata alle
+  origini dell'app, relay tra finestre con allowlist.
 
 ## Novità della 1.2.0
 
@@ -202,7 +221,7 @@ sistemi e carica gli installer come **artifact** della run:
 1. Crea un repository GitHub e carica il contenuto di questa cartella
    (la cartella `.github/` deve stare alla radice del repository).
 2. Vai su **Actions → Build Braciere → Run workflow**
-   (oppure crea un tag `v1.2.0` e fai push: parte da sola).
+   (oppure crea un tag `v1.3.0` e fai push: parte da sola).
 3. A fine run, scarica gli artifact `Braciere-macOS universal`,
    `Braciere-Windows` e `Braciere-Linux`: dentro trovi `.dmg`, `.msi` /
    `-setup.exe`, `.deb` / `.AppImage`.
