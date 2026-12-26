@@ -10,6 +10,8 @@
 //!   percorso e da doppio clic sul file);
 //! - la seconda finestra "Vista giocatori" (`#player`), aperta quando il
 //!   frontend chiama `window.open` con quell'hash;
+//! - le finestre pannello staccate (`#panel=mappa|schede|dadi|iniziativa|
+//!   mostri|sessione`), native e sincronizzate con la principale;
 //! - il dialogo nativo "Salva con nome" per gli export del frontend e
 //!   l'apertura dei link esterni nel browser di sistema.
 
@@ -379,14 +381,22 @@ const INIT_SCRIPT: &str = r##"
   // inoltra focus/close/postMessage al guscio nativo.
   const fakeWindow = (label) => ({
     closed: false,
-    name: "braciere-player",
-    location: { href: location.origin + "/#player" },
+    name: label === "player" ? "braciere-player" : "braciere-panel-" + label,
+    location: {
+      href:
+        location.origin +
+        (label === "player" ? "/#player" : "/#panel=" + label),
+    },
     focus() {
-      if (invoke()) invoke()("open_player_window").catch(() => {});
+      if (!invoke()) return;
+      if (label === "player") invoke()("open_player_window").catch(() => {});
+      else invoke()("open_panel_window", { panel: label }).catch(() => {});
     },
     close() {
       this.closed = true;
-      if (invoke()) invoke()("close_player_window").catch(() => {});
+      if (!invoke()) return;
+      if (label === "player") invoke()("close_player_window").catch(() => {});
+      else invoke()("close_panel_window", { panel: label }).catch(() => {});
     },
     postMessage(data) {
       if (invoke()) {
@@ -407,6 +417,18 @@ const INIT_SCRIPT: &str = r##"
       if (target.includes("#player") || name === "braciere-player") {
         if (invoke()) invoke()("open_player_window").catch(() => {});
         return fakeWindow("player");
+      }
+      const panelMatch =
+        target.match(/#panel=(mappa|schede|mostri|dadi|iniziativa|sessione)/) ||
+        String(name || "").match(
+          /^braciere-panel-(mappa|schede|mostri|dadi|iniziativa|sessione)$/
+        );
+      if (panelMatch) {
+        if (invoke())
+          invoke()("open_panel_window", { panel: panelMatch[1] }).catch(
+            () => {}
+          );
+        return fakeWindow(panelMatch[1]);
       }
       return originalOpen(url, name, features);
     };
@@ -977,6 +999,7 @@ fn player_window_builder(
         .inner_size(1100.0, 750.0)
         .min_inner_size(800.0, 550.0)
         .initialization_script(format!("{PLAYER_HASH_SCRIPT}\n{}", init_script()))
+        .on_new_window(new_window_handler(app.clone()))
 }
 
 /// Apre la vista giocatori o la riporta in primo piano se esiste già.
@@ -989,6 +1012,113 @@ fn create_or_focus_player(app: &AppHandle) -> Result<(), String> {
         .build()
         .map(|_| ())
         .map_err(|e| format!("Impossibile aprire la vista giocatori: {e}"))
+}
+
+/// Pannelli staccabili in finestre native separate (1.2.0).
+const PANELS: [&str; 6] = ["mappa", "schede", "mostri", "dadi", "iniziativa", "sessione"];
+
+fn panel_title(panel: &str) -> &'static str {
+    match panel {
+        "mappa" => "Braciere — Mappa",
+        "schede" => "Braciere — Schede personaggio",
+        "mostri" => "Braciere — Mostri e incontri",
+        "dadi" => "Braciere — Dadi",
+        "iniziativa" => "Braciere — Iniziativa",
+        _ => "Braciere — Sessione",
+    }
+}
+
+fn panel_size(panel: &str) -> (f64, f64) {
+    match panel {
+        "mappa" => (1280.0, 820.0),
+        "mostri" | "sessione" => (620.0, 860.0),
+        "iniziativa" => (560.0, 760.0),
+        _ => (560.0, 860.0),
+    }
+}
+
+fn panel_window_builder<'a>(
+    app: &'a AppHandle,
+    panel: &str,
+    features: Option<NewWindowFeatures>,
+) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
+    let label = format!("panel-{panel}");
+    let mut builder = WebviewWindowBuilder::new(
+        app,
+        label,
+        WebviewUrl::App(format!("index.html#panel={panel}").into()),
+    );
+    if let Some(features) = features {
+        builder = builder.window_features(features);
+    }
+    let (w, h) = panel_size(panel);
+    let hash_script = format!(
+        "try {{ if (location.hash !== '#panel={panel}') {{ history.replaceState(null, '', '#panel={panel}'); }} }} catch (e) {{}}"
+    );
+    builder
+        .title(panel_title(panel))
+        .inner_size(w, h)
+        .min_inner_size(420.0, 480.0)
+        .initialization_script(format!("{hash_script}\n{}", init_script()))
+        .on_new_window(new_window_handler(app.clone()))
+}
+
+/// Apre il pannello staccato o lo riporta in primo piano se esiste già.
+fn create_or_focus_panel(app: &AppHandle, panel: &str) -> Result<(), String> {
+    if !PANELS.contains(&panel) {
+        return Err(format!("Pannello sconosciuto: {panel}"));
+    }
+    if let Some(win) = app.get_webview_window(&format!("panel-{panel}")) {
+        focus_window(&win);
+        return Ok(());
+    }
+    panel_window_builder(app, panel, None)
+        .build()
+        .map(|_| ())
+        .map_err(|e| format!("Impossibile aprire il pannello {panel}: {e}"))
+}
+
+/// Gestore `window.open` condiviso da tutte le finestre: vista giocatori
+/// e pannelli staccati diventano finestre native; il resto va al browser.
+fn new_window_handler(
+    handle: AppHandle,
+) -> impl Fn(tauri::Url, NewWindowFeatures) -> NewWindowResponse<tauri::Wry> + Send + Sync + 'static {
+    move |url, features| {
+        eprintln!("Braciere: richiesta nuova finestra: {url}");
+        let fragment = url.fragment().unwrap_or("");
+        if fragment == "player" {
+            if let Some(player) = handle.get_webview_window("player") {
+                focus_window(&player);
+                return NewWindowResponse::Deny;
+            }
+            return match player_window_builder(&handle, Some(features)).build() {
+                Ok(window) => NewWindowResponse::Create { window },
+                Err(e) => {
+                    eprintln!("Braciere: apertura vista giocatori fallita: {e}");
+                    NewWindowResponse::Deny
+                }
+            };
+        }
+        if let Some(panel) = fragment.strip_prefix("panel=") {
+            if PANELS.contains(&panel) {
+                if let Some(win) = handle.get_webview_window(&format!("panel-{panel}")) {
+                    focus_window(&win);
+                    return NewWindowResponse::Deny;
+                }
+                return match panel_window_builder(&handle, panel, Some(features)).build() {
+                    Ok(window) => NewWindowResponse::Create { window },
+                    Err(e) => {
+                        eprintln!("Braciere: apertura pannello {panel} fallita: {e}");
+                        NewWindowResponse::Deny
+                    }
+                };
+            }
+        }
+        if matches!(url.scheme(), "http" | "https" | "mailto") {
+            let _ = handle.opener().open_url(url.to_string(), None::<&str>);
+        }
+        NewWindowResponse::Deny
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1076,6 +1206,63 @@ async fn autosave_campaign(
     })
 }
 
+/// Autosalvataggio sul file campagna aperto: scrittura atomica sul file
+/// stesso più backup a rotazione nella cartella dati.
+fn autosave_file_to(
+    backups_dir: &Path,
+    path: &Path,
+    contents: &str,
+    timestamp_millis: i64,
+    keep: usize,
+) -> Result<PathBuf, String> {
+    check_contents_size(contents)?;
+    if !is_braciere_path(path) {
+        return Err("Autosave rifiutato: il file non è una campagna .braciere.".to_string());
+    }
+    write_atomic(path, contents.as_bytes())?;
+    autosave_to_dir(
+        backups_dir,
+        &campaign_name_from_path(path),
+        contents,
+        timestamp_millis,
+        keep,
+    )
+}
+
+/// `autosave_campaign_file`: autosalva sul file `.braciere` aperto.
+#[tauri::command]
+async fn autosave_campaign_file(
+    app: AppHandle,
+    path: String,
+    contents: String,
+) -> Result<AutosaveDone, String> {
+    let backups_dir = app_data_dir(&app)?.join("backups");
+    let target = PathBuf::from(&path);
+    let backup = autosave_file_to(&backups_dir, &target, &contents, now_millis(), KEEP_BACKUPS)?;
+    Ok(AutosaveDone {
+        path: backup.display().to_string(),
+    })
+}
+
+/// `save_campaign_path`: autosalvataggio sul file campagna già aperto
+/// (contratto frontend 1.2.0). Scrittura atomica sul percorso, backup a
+/// rotazione e aggiornamento dei recenti. Restituisce `{path}` con il
+/// percorso del file campagna (non del backup).
+#[tauri::command]
+async fn save_campaign_path(
+    app: AppHandle,
+    path: String,
+    contents: String,
+) -> Result<AutosaveDone, String> {
+    let backups_dir = app_data_dir(&app)?.join("backups");
+    let target = PathBuf::from(&path);
+    autosave_file_to(&backups_dir, &target, &contents, now_millis(), KEEP_BACKUPS)?;
+    touch_recent_best_effort(&app, &target);
+    Ok(AutosaveDone {
+        path: target.display().to_string(),
+    })
+}
+
 /// `list_recent_campaigns`: `[{name, path, modified}]`, `modified` in
 /// millisecondi dall'epoch Unix; i file spariti vengono esclusi.
 #[tauri::command]
@@ -1110,6 +1297,20 @@ fn open_player_window(app: AppHandle) -> Result<(), String> {
     create_or_focus_player(&app)
 }
 
+/// Apre (o riporta in primo piano) una finestra pannello staccata.
+#[tauri::command]
+fn open_panel_window(app: AppHandle, panel: String) -> Result<(), String> {
+    create_or_focus_panel(&app, &panel)
+}
+
+/// Chiude una finestra pannello staccata, se aperta.
+#[tauri::command]
+fn close_panel_window(app: AppHandle, panel: String) {
+    if let Some(win) = app.get_webview_window(&format!("panel-{panel}")) {
+        let _ = win.close();
+    }
+}
+
 #[derive(Clone, Serialize)]
 struct StorageSyncEvent {
     key: String,
@@ -1121,16 +1322,18 @@ struct StorageSyncEvent {
 /// eventi `storage` e BroadcastChannel).
 #[tauri::command]
 fn relay_storage(app: AppHandle, window: WebviewWindow, key: String, value: Option<String>) {
-    let target = if window.label() == "player" {
-        "main"
-    } else {
-        "player"
-    };
-    let _ = app.emit_to(
-        target,
-        "braciere://storage-sync",
-        StorageSyncEvent { key, value },
-    );
+    for (label, _) in app.webview_windows() {
+        if label != window.label() {
+            let _ = app.emit_to(
+                label.as_str(),
+                "braciere://storage-sync",
+                StorageSyncEvent {
+                    key: key.clone(),
+                    value: value.clone(),
+                },
+            );
+        }
+    }
 }
 
 /// La vista giocatori chiede alla finestra DM di ripubblicare lo stato.
@@ -1148,12 +1351,18 @@ struct BroadcastEvent {
 /// Inoltra un messaggio BroadcastChannel all'altra finestra.
 #[tauri::command]
 fn relay_broadcast(app: AppHandle, window: WebviewWindow, channel: String, data: String) {
-    let target = if window.label() == "player" {
-        "main"
-    } else {
-        "player"
-    };
-    let _ = app.emit_to(target, "braciere://broadcast", BroadcastEvent { channel, data });
+    for (label, _) in app.webview_windows() {
+        if label != window.label() {
+            let _ = app.emit_to(
+                label.as_str(),
+                "braciere://broadcast",
+                BroadcastEvent {
+                    channel: channel.clone(),
+                    data: data.clone(),
+                },
+            );
+        }
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -1164,12 +1373,15 @@ struct WindowMessageEvent {
 /// Inoltra un `postMessage` tra finestra DM e vista giocatori.
 #[tauri::command]
 fn relay_window_message(app: AppHandle, window: WebviewWindow, data: String) {
-    let target = if window.label() == "player" {
-        "main"
-    } else {
-        "player"
-    };
-    let _ = app.emit_to(target, "braciere://window-message", WindowMessageEvent { data });
+    for (label, _) in app.webview_windows() {
+        if label != window.label() {
+            let _ = app.emit_to(
+                label.as_str(),
+                "braciere://window-message",
+                WindowMessageEvent { data: data.clone() },
+            );
+        }
+    }
 }
 
 /// Chiude la finestra vista giocatori, se aperta.
@@ -1276,9 +1488,13 @@ pub fn run() {
             open_campaign_file,
             load_campaign_path,
             autosave_campaign,
+            autosave_campaign_file,
+            save_campaign_path,
             list_recent_campaigns,
             frontend_ready,
             open_player_window,
+            open_panel_window,
+            close_panel_window,
             relay_storage,
             request_storage_sync,
             relay_broadcast,
@@ -1300,35 +1516,7 @@ pub fn run() {
                 .min_inner_size(960.0, 640.0)
                 .center()
                 .initialization_script(init_script())
-                .on_new_window(move |url, features| {
-                    eprintln!("Braciere: richiesta nuova finestra: {url}");
-                    // window.open(...#player): vera finestra nativa
-                    // "Vista giocatori", una sola alla volta.
-                    if url.fragment() == Some("player") {
-                        if let Some(player) = new_window_handle.get_webview_window("player") {
-                            focus_window(&player);
-                            return NewWindowResponse::Deny;
-                        }
-                        return match player_window_builder(&new_window_handle, Some(features))
-                            .build()
-                        {
-                            Ok(window) => NewWindowResponse::Create { window },
-                            Err(e) => {
-                                eprintln!(
-                                    "Braciere: apertura vista giocatori fallita: {e}"
-                                );
-                                NewWindowResponse::Deny
-                            }
-                        };
-                    }
-                    // Altri link: fuori dall'app, nel browser di sistema.
-                    if matches!(url.scheme(), "http" | "https" | "mailto") {
-                        let _ = new_window_handle
-                            .opener()
-                            .open_url(url.to_string(), None::<&str>);
-                    }
-                    NewWindowResponse::Deny
-                })
+                .on_new_window(new_window_handler(new_window_handle.clone()))
                 .build()?;
 
             // Apertura da doppio clic (Windows/Linux): il file arriva come
@@ -1381,6 +1569,34 @@ mod tests {
         ));
         std::fs::create_dir_all(&dir).expect("crea cartella temporanea");
         dir
+    }
+
+    #[test]
+    fn pannelli_staccabili_noti() {
+        for panel in PANELS {
+            assert!(panel_title(panel).starts_with("Braciere"));
+            let (w, h) = panel_size(panel);
+            assert!(w >= 500.0 && h >= 700.0);
+        }
+        assert!(PANELS.contains(&"mappa"));
+        assert!(!PANELS.contains(&"archivio"));
+    }
+
+    #[test]
+    fn autosave_scrive_sul_file_e_backup() {
+        let dir = temp_dir("autosave-file");
+        let backups = dir.join("backups");
+        let file = dir.join("La Cripta.braciere");
+        std::fs::write(&file, "vecchio").unwrap();
+        let backup = autosave_file_to(&backups, &file, "nuovo", 123, 20).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "nuovo");
+        assert_eq!(std::fs::read_to_string(&backup).unwrap(), "nuovo");
+        // Estensione sbagliata: rifiutato, file intatto.
+        let altro = dir.join("note.txt");
+        std::fs::write(&altro, "x").unwrap();
+        assert!(autosave_file_to(&backups, &altro, "y", 124, 20).is_err());
+        assert_eq!(std::fs::read_to_string(&altro).unwrap(), "x");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

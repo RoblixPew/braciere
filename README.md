@@ -14,7 +14,39 @@ iframe `dist/index.html`): l'app funziona
 **offline** e i salvataggi locali restano sul dispositivo, nella cartella
 dati dell'app, tra un riavvio e l'altro.
 
-**Versione: 1.1.2** · Identifier dell'app: `local.mauro.braciere`
+**Versione: 1.2.0** · Identifier dell'app: `local.mauro.braciere`
+
+## Novità della 1.2.0
+
+- **Finestre staccabili**: mappa, schede, dadi, iniziativa, mostri e
+  sessione si staccano in finestre native separate (pulsante «Stacca»),
+  da spostare su un altro monitor o condividere singolarmente su
+  Discord — la mappa staccata è pulita e a tutto schermo. Le finestre
+  restano sincronizzate in tempo reale con la principale in entrambe
+  le direzioni; la vista giocatori con nebbia di guerra resta distinta
+  e in sola lettura. Nel browser le stesse finestre si aprono come popup.
+- **UI con mappa protagonista**: strumenti di combattimento chiusi di
+  default, barre compatte, pannello laterale ridimensionabile con il
+  divisore e collassabile dal pulsante «Pannello».
+- **Finiture dadi personalizzabili**: editor «Personalizza finitura» con
+  colore resina, numeri e spigoli liberi, opacità, effetto (glitter,
+  marmorizzato, stelle, brace, tinta unita) con intensità, anteprima dal
+  vivo e finiture salvate con nome (applica/modifica/elimina), persistenti
+  in locale e nelle campagne.
+- **Salvataggio automatico**: indicatore «Salvato alle HH:MM» in alto e
+  interruttore in Archivio; con una campagna aperta da file autosalva su
+  quel file (backup a rotazione inclusi), altrimenti nella copia locale
+  ripristinata all'avvio.
+- **Generatore di incontri casuali** per ambiente e difficoltà, con
+  piazzamento pedine e iniziativa; **barre vita e icone condizioni**
+  sulle pedine (ai giocatori solo la fascia di salute dei mostri);
+  **compendio incantesimi SRD** cercabile con filtri, tiro danni e
+  annotazione sulla scheda.
+- **Correzioni**: rotella sopra la mappa scorre il pannello (zoom con
+  Ctrl+rotella o pinch), anteprima vista giocatori sempre chiudibile
+  (pulsante ed Esc); rinominando un personaggio si aggiornano subito anche
+  iniziale e nome sul ritratto (oltre a lista e pedina); allineamento
+  di etichette e valori nella sezione mostri sistemato.
 
 ## Correzione della 1.1.2
 
@@ -166,7 +198,7 @@ sistemi e carica gli installer come **artifact** della run:
 1. Crea un repository GitHub e carica il contenuto di questa cartella
    (la cartella `.github/` deve stare alla radice del repository).
 2. Vai su **Actions → Build Braciere → Run workflow**
-   (oppure crea un tag `v1.1.2` e fai push: parte da sola).
+   (oppure crea un tag `v1.2.0` e fai push: parte da sola).
 3. A fine run, scarica gli artifact `Braciere-macOS universal`,
    `Braciere-Windows` e `Braciere-Linux`: dentro trovi `.dmg`, `.msi` /
    `-setup.exe`, `.deb` / `.AppImage`.

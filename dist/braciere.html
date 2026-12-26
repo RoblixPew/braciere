@@ -21,6 +21,14 @@
   }catch(e){ player = false; }
   window.__BRACIERE_PLAYER_MODE__ = player;
   if(player) document.documentElement.classList.add("player-mode-boot");
+  var panel = null;
+  try{
+    var pm = (h + " " + q).match(/panel[=\/](mappa|schede|mostri|dadi|iniziativa|sessione)/);
+    if(pm) panel = pm[1];
+  }catch(e){ panel = null; }
+  window.__BRACIERE_PANEL_MODE__ = player ? null : panel;
+  if(panel && !player)
+    document.documentElement.classList.add("panel-mode-boot","panel-" + panel);
 })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -683,6 +691,211 @@ html.player-mode-boot #playerWindow{display:flex!important}
   .view-nav button{font-size:11.5px;padding:7px 3px}
 }
 @media (prefers-reduced-motion:reduce){.player-screen *{transition:none!important;animation:none!important}}
+
+/* ---------- 1.2.0: mappa protagonista, pannelli staccabili ---------- */
+:root{--side-w:400px}
+.topbar{padding:7px 14px;gap:10px}
+.brand .mark{width:34px;height:34px}
+.layout{grid-template-columns:minmax(0,1fr) 8px var(--side-w);gap:6px;padding:10px}
+#mapPanel{gap:7px}
+.map-toolbar{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding:6px 8px;scrollbar-width:thin}
+.map-toolbar .btn{flex:none;padding:7px 10px;min-height:36px}
+.map-toolbar .grid-ctl{flex:none}
+.map-toolbar .zoom-ctl{flex:none}
+.map-tools-wrap summary{display:flex!important;align-items:center;gap:8px;cursor:pointer;
+  font-weight:800;font-size:12.5px;color:var(--muted);background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--radius);padding:6px 12px;
+  box-shadow:var(--shadow);list-style:none;min-height:34px}
+.map-tools-wrap summary::-webkit-details-marker{display:none}
+.map-tools-wrap summary::after{content:"▸";margin-left:auto;font-size:14px}
+.map-tools-wrap[open] summary{border-radius:var(--radius) var(--radius) 0 0;color:var(--ink)}
+.map-tools-wrap[open] summary::after{content:"▾"}
+.map-tools-wrap[open] .map-tools{border-radius:0 0 var(--radius) var(--radius);border-top:0}
+#mapViewport{min-height:0;border-radius:16px}
+.token-bar{padding:6px 8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+#tokenChips{flex-wrap:nowrap}
+.tchip{flex:none}
+.token-quick{padding:6px 8px}
+#sideSplitter{cursor:col-resize;border-radius:99px;background:transparent;position:relative;touch-action:none}
+#sideSplitter::after{content:"";position:absolute;inset:0 3px;border-radius:99px;background:var(--line)}
+#sideSplitter:hover::after,#sideSplitter.dragging::after{background:var(--ember)}
+body.side-collapsed .layout{grid-template-columns:minmax(0,1fr) 0 0}
+body.side-collapsed #sidePanel,body.side-collapsed #sideSplitter{display:none}
+.side-tabs .side-tools{flex:none;display:flex;align-items:center;gap:2px;padding:0 6px}
+.side-tabs .side-tools button{flex:none;border:0;background:transparent;border-radius:8px;
+  width:38px;height:38px;min-height:38px;padding:0;display:grid;place-items:center;color:var(--muted)}
+.side-tabs .side-tools button:hover{color:var(--ember);background:color-mix(in srgb,var(--ember) 12%,transparent)}
+.detach-btn{flex:none}
+.portrait-name{font-family:Cinzel,Georgia,serif;font-weight:700;font-size:14px;margin-top:7px;
+  line-height:1.2;overflow-wrap:anywhere}
+.detach-grid{display:flex;flex-wrap:wrap;gap:8px}
+@media (max-width:1279px){:root{--side-w:360px}}
+@media (max-width:1023px){
+  .layout{display:flex}
+  #sideSplitter{display:none}
+  body.side-collapsed #sidePanel{display:flex}
+  #mapViewport{flex:1;height:auto;min-height:240px}
+}
+/* finestra pannello staccato: solo quel pannello, a tutto schermo */
+html.panel-mode-boot .topbar,html.panel-mode-boot #diceOverlay{display:none!important}
+html.panel-mode-boot .layout{grid-template-columns:minmax(0,1fr);padding:8px;gap:0}
+html.panel-mode-boot #sideSplitter{display:none!important}
+html.panel-mode-boot.panel-mappa #sidePanel{display:none!important}
+html.panel-mode-boot:not(.panel-mappa) #mapPanel{display:none!important}
+html.panel-mode-boot.panel-mappa .map-toolbar .detach-btn,
+html.panel-mode-boot .side-tabs{display:none!important}
+html.panel-mode-boot.panel-mappa #mapViewport{flex:1;min-height:0}
+html.panel-mode-boot.panel-iniziativa #tab-sessione .arch-card,
+html.panel-mode-boot.panel-iniziativa #tab-sessione .section-title,
+html.panel-mode-boot.panel-iniziativa #sessionNotes{display:none!important}
+.panel-head{flex:none;display:none;align-items:center;gap:10px;padding:2px 4px 8px}
+html.panel-mode-boot .panel-head{display:flex}
+.panel-head .ttl{font-family:Cinzel,Georgia,serif;font-weight:700;font-size:16px}
+.panel-head .sub{color:var(--muted);font-size:12.5px;font-weight:700}
+
+/* allineamento mostri: etichette e valori su griglia coerente */
+#tab-mostri .vital{display:flex;flex-direction:column;align-items:stretch}
+#tab-mostri .vital label{min-height:30px;display:flex;align-items:flex-end;justify-content:center;line-height:1.25}
+#tab-mostri .vital input{margin-top:auto}
+#tab-mostri .monster-grid .field label,#tab-mostri .party-row .field label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tab-mostri .monster-grid input,#tab-mostri .party-row input{text-align:center}
+#tab-mostri .monster-grid .field:first-child input{text-align:left}
+#tab-mostri .stat .sn{min-height:30px;display:flex;align-items:flex-end;justify-content:center;line-height:1.25}
+#tab-mostri .roll-row{min-height:42px}
+#tab-mostri .prof-dot{align-self:center}
+#tab-mostri .atk-row{align-items:end}
+#tab-mostri .atk-row .field label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tab-mostri .atk-row input{text-align:center}
+#tab-mostri .atk-row .field:first-child input{text-align:left}
+#tab-mostri .enc-row .nm small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tab-mostri .enc-row input{flex:none}
+#tab-mostri .monster-chips .tchip{justify-content:flex-start}
+
+/* finiture dadi personalizzate + autosave */
+.autosave-lbl{font-size:12px;font-weight:800;color:var(--muted);white-space:nowrap}
+.autosave-lbl.saving{color:var(--ember)}
+@media (max-width:1023px){.autosave-lbl{display:none}}
+.dice-editor{margin-top:12px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:12px;padding:12px}
+.dice-editor[hidden]{display:none}
+.dice-editor h4{margin:0 0 10px;font-family:Cinzel,Georgia,serif;font-size:14.5px}
+.dice-editor .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dice-editor label{display:block;font-size:11.5px;font-weight:800;letter-spacing:.05em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.dice-editor input[type=text],.dice-editor select{width:100%;border:1px solid var(--line);
+  background:var(--panel);border-radius:9px;padding:8px 10px;min-height:40px;font-weight:700}
+.dice-editor input[type=color]{width:100%;height:42px;border:1px solid var(--line);
+  border-radius:9px;background:var(--panel);padding:3px;cursor:pointer}
+.dice-editor input[type=range]{width:100%;accent-color:var(--ember);min-height:36px}
+.dice-editor .val{font-size:12px;font-weight:800;color:var(--ink)}
+.dice-editor .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.dice-editor .row .btn{flex:1;justify-content:center}
+.custom-list{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.custom-row{display:flex;align-items:center;gap:8px;background:var(--panel);
+  border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.custom-row .sw{width:24px;height:24px;border-radius:50%;flex:none;border:2px solid rgba(255,247,234,.75)}
+.custom-row .nm{flex:1;font-weight:800;font-size:13.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.custom-row .btn{padding:5px 9px;min-height:34px;font-size:12.5px}
+.autosave-row{display:flex;align-items:center;gap:10px;margin-top:12px;font-weight:700;font-size:13.5px}
+.autosave-row input{width:20px;height:20px;accent-color:var(--ember)}
+
+/* HP/condizioni pedine, generatore, compendio */
+.token .hpbar i.mid{background:#e0a83b}
+.token .hpbar{height:6px;border:1px solid rgba(0,0,0,.35)}
+.tconds{display:flex;gap:2px;justify-content:center;pointer-events:none}
+.tconds span{font-size:11px;line-height:1;background:rgba(60,20,14,.88);
+  border-radius:99px;padding:2px 4px}
+.gen-box{background:var(--panel2);border:1px solid var(--line);border-radius:12px;
+  padding:12px;margin:14px 0}
+.gen-box .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gen-box label{display:block;font-size:11.5px;font-weight:800;letter-spacing:.05em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.gen-box select{width:100%;border:1px solid var(--line);background:var(--panel);
+  border-radius:9px;padding:8px 10px;min-height:40px;font-weight:700}
+.gen-result{margin-top:10px;font-size:13.5px;line-height:1.55}
+.gen-result b{color:var(--ember)}
+.spell-search{width:100%;border:1px solid var(--line2);background:var(--panel2);
+  border-radius:10px;padding:10px 12px;min-height:42px;font-size:15px}
+.spell-filters{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
+.spell-filters select{width:100%;border:1px solid var(--line);background:var(--panel2);
+  border-radius:9px;padding:8px;min-height:40px;font-weight:700}
+.spell-card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;
+  padding:11px 12px;margin-bottom:8px}
+.spell-card h4{margin:0;font-size:15px;display:flex;gap:8px;align-items:baseline}
+.spell-card h4 small{color:var(--muted);font-weight:700;font-size:12px}
+.spell-meta{color:var(--muted);font-size:12.5px;font-weight:600;line-height:1.55;margin-top:4px}
+.spell-desc{font-size:13.5px;line-height:1.55;margin:7px 0 0}
+.spell-card .row{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+.player-screen{z-index:120}
+.side-tabs button{padding:12px 2px;font-size:12.5px;gap:4px;min-width:0}
+.side-tabs button svg{width:15px;height:15px}
+.dice-editor input[type=text].hex{margin-top:5px;text-align:center;text-transform:uppercase;font-size:13px;min-height:36px;padding:6px}
+.dc-warn{display:none;margin-top:10px;background:color-mix(in srgb,var(--bad) 14%,var(--panel));
+  border:1px solid var(--bad);color:var(--bad);border-radius:10px;padding:8px 11px;font-weight:700;font-size:13px;line-height:1.45}
+.dc-warn.show{display:block}
+.gen-row{display:flex;align-items:center;gap:9px;padding:6px 2px;border-bottom:1px solid var(--line)}
+.gen-row .nm{flex:1;font-weight:700;font-size:14px;min-width:0}
+.gen-row .nm small{color:var(--muted);font-weight:600;display:block;font-size:12px}
+.gen-row input{width:64px;border:1px solid var(--line);background:var(--panel);border-radius:9px;
+  padding:7px;min-height:38px;text-align:center;font-weight:700}
+.spell-filters{grid-template-columns:repeat(4,1fr)}
+.spell-card h4 .fav{margin-left:auto;border:0;background:transparent;font-size:19px;line-height:1;
+  color:var(--muted);width:38px;height:38px;flex:none}
+.spell-card h4 .fav[aria-pressed="true"]{color:var(--brass)}
+.spell-flag{display:inline-block;background:color-mix(in srgb,var(--ember) 16%,transparent);
+  color:var(--ember);border-radius:99px;padding:1px 8px;font-size:11.5px;font-weight:800}
+@media (max-width:1023px){
+  .spell-filters{grid-template-columns:1fr 1fr}
+  .view-nav button{font-size:11px;padding:7px 2px}
+  .topbar{gap:7px;padding:7px 9px}
+  #sideToggleBtn{display:none}
+  .campaign-chip{display:none}
+  .map-toolbar{flex-wrap:wrap;overflow:visible}
+  .token-bar{flex-wrap:wrap;overflow:visible}
+  #tokenChips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:1 1 100%;flex-wrap:wrap}
+  .tchip{flex:none;min-width:0;overflow:visible;justify-content:flex-start}
+}
+/* schede laterali su due righe: nessuna sovrapposizione con 6 pannelli */
+@media (min-width:1024px){
+  .side-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto}
+  .side-tabs button{padding:9px 4px;font-size:13px;gap:5px;min-height:42px;white-space:nowrap}
+  .side-tabs .side-tools{grid-row:span 2;flex-direction:column;justify-content:center}
+}
+.segmented{flex-wrap:wrap}
+.bars{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.bar-card{min-width:0;overflow:hidden}
+.hp-actions{flex-wrap:wrap}
+.hp-actions .btn{min-width:0}
+.vitals{grid-template-columns:repeat(4,minmax(0,1fr))}
+.vital{min-width:0}
+.vital label{font-size:10px}
+.stats-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tab-scroll{overflow-x:hidden}
+.map-toolbar .btn{padding:7px 8px;font-size:12.5px}
+.grid-ctl input[type=range]{width:64px}
+@media (min-width:1024px){.side-tabs button{font-size:12.5px}}
+#tab-mostri .char-head{flex-direction:column;align-items:stretch}
+#tab-mostri #newMonsterBtn{align-self:flex-end}
+@media (max-width:1500px){
+  .map-toolbar{flex-wrap:wrap;overflow:visible}
+  .side-tabs button svg{display:none}
+}
+.segmented button{padding:7px 10px}
+.adv-row{gap:7px}
+
+.side-tabs{overflow-x:auto;scrollbar-width:none}
+.side-tabs::-webkit-scrollbar{display:none}
+.side-tabs button{padding:10px 3px;font-size:12.5px;gap:4px;white-space:nowrap}
+.side-tabs button svg{width:15px;height:15px}
+.map-toolbar .btn{padding:6px 8px;font-size:12.5px;gap:5px}
+.map-toolbar .grid-ctl input[type=range]{width:62px}
+.map-toolbar .grid-ctl{gap:5px;font-size:12px}
+#zoomLabel{min-width:40px}
+
+.side-tabs button{font-size:11.5px;padding:10px 2px;gap:3px}
+.side-tabs button svg{width:13px;height:13px}
+.side-tabs .side-tools{padding:0 2px;gap:0}
+.side-tabs .side-tools button{width:30px;height:34px;min-height:34px}
 </style>
 </head>
 <body data-view="mappa">
@@ -717,6 +930,8 @@ html.player-mode-boot #playerWindow{display:flex!important}
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6l-5 4H4zM15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></symbol>
     <symbol id="i-shake" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 8l-1.5 2L4 12M20 8l1.5 2L20 12"/></symbol>
     <symbol id="i-turn" viewBox="0 0 24 24"><path d="M5 5v6h6M5 11a8 8 0 1 1-1 5"/></symbol>
+    <symbol id="i-detach" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
     <symbol id="i-select" viewBox="0 0 24 24"><path d="M6 3l13 9-7.5 1.5L9 21z"/></symbol>
   </defs>
 </svg>
@@ -735,9 +950,12 @@ html.player-mode-boot #playerWindow{display:flex!important}
     <button type="button" data-view-btn="mostri" aria-pressed="false"><svg class="ic"><use href="#i-sword"/></svg>Mostri</button>
     <button type="button" data-view-btn="dadi" aria-pressed="false"><svg class="ic"><use href="#i-dice"/></svg>Dadi</button>
     <button type="button" data-view-btn="sessione" aria-pressed="false"><svg class="ic"><use href="#i-turn"/></svg>Sessione</button>
+    <button type="button" data-view-btn="incantesimi" aria-pressed="false"><svg class="ic"><use href="#i-object"/></svg>Magie</button>
     <button type="button" data-view-btn="archivio" aria-pressed="false"><svg class="ic"><use href="#i-archive"/></svg>Archivio</button>
   </nav>
-  <button type="button" class="campaign-chip" id="campaignChip" style="margin-left:auto" title="Campagna: apri l'Archivio per salvare o aprire un file .braciere"><span class="dot"></span><span class="nm" id="campaignChipName">Campagna</span><small id="campaignChipState">salvata</small></button>
+  <button type="button" class="btn small" id="sideToggleBtn" style="margin-left:auto" title="Mostra o nascondi il pannello laterale (schede, dadi…)"><svg class="ic"><use href="#i-panel"/></svg><span>Pannello</span></button>
+  <button type="button" class="campaign-chip" id="campaignChip" style="margin-left:0" title="Campagna: apri l'Archivio per salvare o aprire un file .braciere"><span class="dot"></span><span class="nm" id="campaignChipName">Campagna</span><small id="campaignChipState">salvata</small></button>
+  <span class="autosave-lbl" id="autosaveLbl" role="status" title="Salvataggio automatico"></span>
   <button type="button" class="last-roll" id="lastRoll" style="margin-left:0" hidden title="Apri i dadi">
     <span class="n" id="lastRollN">–</span><span class="l" id="lastRollL"></span>
   </button>
@@ -746,6 +964,7 @@ html.player-mode-boot #playerWindow{display:flex!important}
 <main class="layout">
   <!-- ============ MAPPA ============ -->
   <section id="mapPanel" aria-label="Mappa">
+    <div class="panel-head"><span class="ttl">Braciere — Mappa del DM</span><span class="sub">Finestra staccata sincronizzata · contiene segreti e pedine nascoste: per Discord condividi la «Finestra giocatori», non questa</span></div>
     <div class="map-toolbar">
       <button type="button" class="btn primary" id="uploadMapBtn"><svg class="ic"><use href="#i-upload"/></svg>Carica mappa</button>
       <button type="button" class="btn" id="genMapBtn"><svg class="ic"><use href="#i-shuffle"/></svg>Nuovo schizzo</button>
@@ -762,10 +981,11 @@ html.player-mode-boot #playerWindow{display:flex!important}
         <button type="button" class="btn" id="zoomIn" aria-label="Aumenta zoom">+</button>
         <button type="button" class="btn" id="fitBtn" title="Adatta alla vista"><svg class="ic"><use href="#i-fit"/></svg><span>Adatta</span></button>
       </span>
+      <button type="button" class="btn detach-btn" data-detach="mappa" title="Stacca la mappa del DM in una finestra separata (altro monitor). Contiene i segreti: per Discord usa la Finestra giocatori"><svg class="ic"><use href="#i-detach"/></svg>Stacca mappa</button>
       <input type="file" id="mapFile" accept="image/*" hidden aria-label="Scegli un'immagine per la mappa">
     </div>
 
-        <details class="map-tools-wrap" id="mapToolsWrap" open>
+        <details class="map-tools-wrap" id="mapToolsWrap">
     <summary>Strumenti di combattimento · nebbia, sagome, vista giocatori</summary>
     <div class="map-tools" aria-label="Strumenti di combattimento">
       <span class="grp" role="group" aria-label="Strumento attivo">
@@ -866,11 +1086,11 @@ html.player-mode-boot #playerWindow{display:flex!important}
       <div class="edit-hint" id="editHint"></div>
     </div>
 
-    <div id="mapViewport" aria-label="Mappa interattiva: trascina per spostarti, rotella o pinch per lo zoom">
+    <div id="mapViewport" aria-label="Mappa interattiva: trascina per spostarti, Ctrl più rotella o pinch per lo zoom">
       <canvas id="mapCanvas"></canvas>
       <div id="tokenLayer"></div>
       <div class="map-badge"><span id="mapName">Cripta del braciere</span><small id="mapSub">Schizzo generato · 1 quadretto = 1,5 m</small></div>
-      <div class="map-hint">Trascina per spostarti · rotella o pinch per lo zoom · trascina le pedine · tocca una porta per aprirla</div>
+      <div class="map-hint">Trascina per spostarti · Ctrl+rotella o pinch per lo zoom · rotella per scorrere il pannello · trascina le pedine</div>
       <div class="ruler-readout" id="rulerReadout" hidden></div>
     </div>
 
@@ -892,14 +1112,21 @@ html.player-mode-boot #playerWindow{display:flex!important}
     </div>
   </section>
 
+  <div id="sideSplitter" role="separator" aria-orientation="vertical" title="Trascina per ridimensionare il pannello laterale" aria-label="Ridimensiona pannello laterale"></div>
   <!-- ============ PANNELLO LATERALE ============ -->
   <aside id="sidePanel">
+    <div class="panel-head" style="padding:10px 14px 0"><span class="ttl" id="panelHeadTitle">Braciere</span><span class="sub">Finestra staccata · sincronizzata</span></div>
     <nav class="side-tabs" aria-label="Pannelli">
       <button type="button" data-tab-btn="schede" aria-pressed="true"><svg class="ic"><use href="#i-sheet"/></svg>Schede</button>
       <button type="button" data-tab-btn="mostri" aria-pressed="false"><svg class="ic"><use href="#i-sword"/></svg>Mostri</button>
       <button type="button" data-tab-btn="dadi" aria-pressed="false"><svg class="ic"><use href="#i-dice"/></svg>Dadi</button>
       <button type="button" data-tab-btn="sessione" aria-pressed="false"><svg class="ic"><use href="#i-turn"/></svg>Sessione</button>
+      <button type="button" data-tab-btn="incantesimi" aria-pressed="false" aria-label="Incantesimi"><svg class="ic"><use href="#i-object"/></svg>Magie</button>
       <button type="button" data-tab-btn="archivio" aria-pressed="false"><svg class="ic"><use href="#i-archive"/></svg>Archivio</button>
+      <span class="side-tools">
+        <button type="button" id="detachSideBtn" title="Stacca questo pannello in una finestra separata"><svg class="ic"><use href="#i-detach"/></svg></button>
+        <button type="button" id="sideCollapseBtn" title="Nascondi il pannello laterale"><svg class="ic"><use href="#i-panel"/></svg></button>
+      </span>
     </nav>
     <div class="tab-scroll">
 
@@ -914,6 +1141,7 @@ html.player-mode-boot #playerWindow{display:flex!important}
           <div class="sheet-top">
             <div class="portrait-wrap">
               <div class="portrait" id="portraitBox"><span class="initial" id="portraitInitial">?</span></div>
+              <div class="portrait-name" id="portraitName"></div>
               <div class="row">
                 <button type="button" class="btn small" id="portraitBtn">Ritratto</button>
                 <button type="button" class="btn small" id="portraitClear" hidden>Togli</button>
@@ -1093,6 +1321,33 @@ html.player-mode-boot #playerWindow{display:flex!important}
           <div>
             <span class="lbl" id="diceSetsLbl">Set di dadi</span>
             <div id="diceSets" role="group" aria-labelledby="diceSetsLbl"></div>
+            <div style="margin-top:8px"><button type="button" class="btn small" id="diceCustomBtn">✦ Personalizza finitura…</button></div>
+            <div class="dice-editor" id="diceEditor" hidden>
+              <h4>La tua finitura</h4>
+              <div class="grid">
+                <div style="grid-column:1/-1"><label for="dcName">Nome</label><input type="text" id="dcName" maxlength="40" placeholder="Es. Nebulosa di Mauro" autocomplete="off"></div>
+                <div><label for="dcBase">Colore resina</label><input type="color" id="dcBase" value="#3b2a8f"><input type="text" class="hex" id="dcBaseHex" value="#3B2A8F" maxlength="7" spellcheck="false" aria-label="Codice esadecimale colore resina"></div>
+                <div><label for="dcInk">Colore numeri</label><input type="color" id="dcInk" value="#ffe9a8"><input type="text" class="hex" id="dcInkHex" value="#FFE9A8" maxlength="7" spellcheck="false" aria-label="Codice esadecimale colore numeri"></div>
+                <div><label for="dcEdge">Colore spigoli</label><input type="color" id="dcEdge" value="#c9a227"><input type="text" class="hex" id="dcEdgeHex" value="#C9A227" maxlength="7" spellcheck="false" aria-label="Codice esadecimale colore spigoli"></div>
+                <div><label for="dcEffect">Effetto</label>
+                  <select id="dcEffect">
+                    <option value="glitter">Glitter / scintille</option>
+                    <option value="marble">Marmorizzato</option>
+                    <option value="stars">Stelle / galassia</option>
+                    <option value="ember">Brace / lava</option>
+                    <option value="plain">Tinta unita</option>
+                  </select></div>
+                <div><label for="dcOpacity">Opacità <span class="val" id="dcOpacityVal">100%</span></label><input type="range" id="dcOpacity" min="35" max="100" step="1" value="100"></div>
+                <div><label for="dcIntensity">Intensità effetto <span class="val" id="dcIntensityVal">60%</span></label><input type="range" id="dcIntensity" min="0" max="100" step="1" value="60"></div>
+              </div>
+              <p class="dice-hint" style="margin:8px 0 0">Anteprima dal vivo: il dado qui sopra ruota lentamente con la tua finitura, che si applica a tutti i dadi del vassoio.</p>
+              <div class="dc-warn" id="dcWarn" role="alert">⚠ Numeri poco leggibili su questa resina: aumenta il contrasto tra colore resina e colore numeri.</div>
+              <div class="row">
+                <button type="button" class="btn primary" id="dcSaveBtn">Salva finitura</button>
+                <button type="button" class="btn" id="dcCancelBtn">Annulla</button>
+              </div>
+              <div class="custom-list" id="dcList"></div>
+            </div>
           </div>
           <span style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="btn small" id="diceSoundBtn" aria-pressed="true">
@@ -1168,6 +1423,22 @@ html.player-mode-boot #playerWindow{display:flex!important}
         <textarea id="sessionNotes" placeholder="Obiettivi, PNG incontrati, tesori, promesse, fili da riprendere la prossima volta…"></textarea>
       </section>
 
+      <!-- ===== INCANTESIMI ===== -->
+      <section class="tab-panel" id="tab-incantesimi" aria-label="Compendio incantesimi" hidden>
+        <input class="spell-search" id="spellSearch" type="search" placeholder="Cerca un incantesimo…" autocomplete="off" aria-label="Cerca un incantesimo">
+        <div class="spell-filters">
+          <select id="spellLevel" aria-label="Livello"><option value="">Tutti i livelli</option></select>
+          <select id="spellSchool" aria-label="Scuola"><option value="">Tutte le scuole</option></select>
+          <select id="spellClass" aria-label="Classe"><option value="">Tutte le classi</option></select>
+          <select id="spellFlag" aria-label="Concentrazione, rituale o preferiti">
+            <option value="">Tutti</option><option value="C">Concentrazione</option>
+            <option value="R">Rituali</option><option value="fav">★ Preferiti</option>
+          </select>
+        </div>
+        <p class="dice-hint" style="margin-top:0">Compendio essenziale di incantesimi SRD, riassunti in parole nostre. «Tira» lancia i dadi dell'effetto; «Alla scheda» lo annota sul personaggio selezionato.</p>
+        <div id="spellList"></div>
+      </section>
+
       <!-- ===== ARCHIVIO ===== -->
       <section class="tab-panel" id="tab-archivio" aria-label="Archivio" hidden>
         <div class="arch-status" id="archStatus" role="status"></div>
@@ -1187,6 +1458,8 @@ html.player-mode-boot #playerWindow{display:flex!important}
             <button type="button" class="btn" id="newCampaignBtn"><svg class="ic"><use href="#i-plus"/></svg>Nuova</button>
             <input type="file" id="campaignFile" accept=".braciere,application/json,.json" hidden aria-label="Scegli un file campagna .braciere">
           </div>
+          <label class="autosave-row"><input type="checkbox" id="autosaveToggle" checked>
+            Salvataggio automatico <span style="color:var(--muted);font-weight:600">(su file se la campagna è aperta da file, altrimenti copia sul dispositivo; backup a rotazione inclusi)</span></label>
           <h3 style="margin-top:16px">Recenti</h3>
           <ul class="recent-list" id="recentList"></ul>
           <div class="arch-actions" style="margin-top:12px">
@@ -1204,6 +1477,18 @@ html.player-mode-boot #playerWindow{display:flex!important}
           <div class="library-grid" id="libraryGrid"></div>
         </div>
 
+        <div class="arch-card">
+          <h3>Finestre staccabili</h3>
+          <p>Stacca mappa, schede, dadi o iniziativa in finestre separate, utili con più monitor: restano sincronizzate in tempo reale con questa finestra. Attenzione: la <b>mappa staccata è la mappa del DM</b>, con spilli segreti e pedine nascoste — per condividere su Discord usa la <b>Finestra giocatori</b> qui sotto, che mostra solo ciò che i giocatori devono vedere.</p>
+          <div class="detach-grid">
+            <button type="button" class="btn" data-detach="mappa">Stacca mappa</button>
+            <button type="button" class="btn" data-detach="schede">Stacca schede</button>
+            <button type="button" class="btn" data-detach="dadi">Stacca dadi</button>
+            <button type="button" class="btn" data-detach="iniziativa">Stacca iniziativa</button>
+            <button type="button" class="btn" data-detach="mostri">Stacca mostri</button>
+            <button type="button" class="btn" data-detach="sessione">Stacca sessione</button>
+          </div>
+        </div>
         <div class="arch-card">
           <h3>Vista giocatori</h3>
           <p>Mostra ai giocatori solo ciò che devono vedere: mappa rivelata dalla nebbia, pedine visibili, ordine di iniziativa e ultimi tiri. Niente note del DM, niente schede mostro, niente pedine nascoste. «Vista giocatori» è un'anteprima a schermo intero; «Finestra giocatori» apre una seconda finestra sincronizzata per il secondo schermo o la TV.</p>
@@ -1311,6 +1596,10 @@ var SKILLS = [
 ];
 var XP_TABLE = [0,300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000,120000,140000,165000,195000,225000,265000,305000,355000];
 var PALETTE = ["#c14e12","#4d7c3a","#38618c","#7a4a8c","#a03a5c","#2f7d74","#8a6a24","#5c5c8a"];
+var CONDITION_ICONS = { "Accecato":"🕶", "Affascinato":"💗", "Afferrato":"✊",
+  "Assordato":"🔇", "Avvelenato":"☠", "Esausto":"🥱", "Incapacitato":"💫",
+  "Incosciente":"💤", "Invisibile":"👻", "Paralizzato":"⚡", "Pietrificato":"🗿",
+  "Prono":"⬇", "Spaventato":"😱", "Stordito":"✦", "Trattenuto":"⛓" };
 var CONDITIONS = ["Accecato","Affascinato","Afferrato","Assordato","Avvelenato","Esausto",
   "Incapacitato","Incosciente","Invisibile","Paralizzato","Pietrificato","Prono",
   "Spaventato","Stordito","Trattenuto"];
@@ -1368,6 +1657,9 @@ function defaultState(){
     adv: "normale",
     history: [],
     diceSet: "ossidiana",
+    diceCustom: [],
+    spellFavs: [],
+    autosaveOn: true,
     diceSound: true,
     diceShake: false,
     initiative: { entries: [], activeId: null, round: 1 },
@@ -1667,6 +1959,23 @@ function sanitizeMapEntry(raw, i){
   };
 }
 
+function sanitizeDiceCustom(raw){
+  if(!Array.isArray(raw)) return [];
+  var hex = function(v, d){ return /^#[0-9a-f]{6}$/i.test(v || "") ? v : d; };
+  return raw.slice(0, 40).map(function(d){
+    d = (d && typeof d === "object") ? d : {};
+    return {
+      id: typeof d.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(d.id) ? d.id : uid(),
+      name: String(d.name || "Finitura mia").slice(0, 40),
+      base: hex(d.base, "#3b2a8f"), ink: hex(d.ink, "#ffe9a8"),
+      edge: hex(d.edge, "#c9a227"),
+      opacity: clamp(isFinite(d.opacity) ? +d.opacity : 1, .35, 1),
+      effect: ["glitter","marble","stars","ember","plain"].indexOf(d.effect) >= 0
+        ? d.effect : "glitter",
+      intensity: clamp(isFinite(d.intensity) ? +d.intensity : .6, 0, 1)
+    };
+  });
+}
 function sanitizeState(raw){
   var s = defaultState();
   if(!raw || typeof raw !== "object") return s;
@@ -1680,7 +1989,13 @@ function sanitizeState(raw){
   s.drawing = sanitizeDrawing(raw.drawing);
   if(raw.grid) s.grid = { on: raw.grid.on !== false, size: clamp(+raw.grid.size || 50, 25, 100) };
   if(["normale","vantaggio","svantaggio"].indexOf(raw.adv) >= 0) s.adv = raw.adv;
-  if(DICE_SETS.some(function(d){ return d.id === raw.diceSet; })) s.diceSet = raw.diceSet;
+  s.diceCustom = sanitizeDiceCustom(raw.diceCustom);
+  if(DICE_SETS.some(function(d){ return d.id === raw.diceSet; }) ||
+     s.diceCustom.some(function(d){ return "custom:" + d.id === raw.diceSet; }))
+    s.diceSet = raw.diceSet;
+  s.autosaveOn = raw.autosaveOn !== false;
+  s.spellFavs = Array.isArray(raw.spellFavs)
+    ? raw.spellFavs.filter(function(x){ return typeof x === "string"; }).slice(0,80) : [];
   s.diceSound = raw.diceSound !== false;
   s.diceShake = raw.diceShake === true;
   s.campaignName = String(raw.campaignName || "La cripta del braciere").slice(0,80);
@@ -2129,6 +2444,7 @@ var Dice3D = (function(){
   var frameCount = 0, frameEMA = 16, quality = 2, elapsed = 0, lastTime = 0;
   var accumulator = 0, STEP = 1/240;
   var finishName = (typeof state !== "undefined" && state.diceSet) || "ossidiana";
+  var previewSpin = false;
   var soundOn = !(typeof state !== "undefined" && state.diceSound === false);
   var MAX_VISUAL = 18;
   var BX = typeof DiceEngine !== "undefined" ? DiceEngine.BOUNDS.x : 3.62;
@@ -2153,12 +2469,38 @@ var Dice3D = (function(){
     negativo:{ base:"#39424f", deep:"#161c24", hi:"#5f7186", ink:"#ffb9a3", edge:"#8a97a5",
                pattern:"plain", rough:.35, metal:.2, clear:.6 }
   };
+  function shade(hex, amt){
+    var n = parseInt(hex.slice(1), 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    var t = amt < 0 ? 0 : 255, k = Math.abs(amt);
+    r = Math.round(r + (t - r) * k); g = Math.round(g + (t - g) * k);
+    b = Math.round(b + (t - b) * k);
+    return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+  function setCustomFinish(custom){
+    if(!custom){ return; }
+    FINISHES.__custom = {
+      base: custom.base, deep: shade(custom.base, -.55), hi: shade(custom.base, .38),
+      ink: custom.ink, edge: custom.edge,
+      pattern: custom.effect === "glitter" ? "glitter" : custom.effect,
+      intensity: custom.intensity, opacity: custom.opacity,
+      rough: .22, metal: .15, clear: 1
+    };
+    finishName = "__custom:" + [custom.base, custom.ink, custom.edge,
+      custom.opacity, custom.effect, custom.intensity].join("|");
+    if(!ok) return;
+    items.forEach(function(it){ it.mesh.material = materialsFor(it); });
+    renderOnce();
+  }
   function finishFor(variant){
     if(VARIANTS[variant]) return VARIANTS[variant];
-    var f = FINISHES[finishName] || FINISHES.ossidiana;
+    var f = FINISHES[finishName] ||
+      (finishName.indexOf("__custom") === 0 ? FINISHES.__custom : null) ||
+      FINISHES.ossidiana;
     if(variant === "decine"){
       return { base:f.deep, deep:f.deep, hi:f.base, ink:f.ink, edge:f.edge,
-               pattern:f.pattern, rough:f.rough, metal:f.metal, clear:f.clear };
+               pattern:f.pattern, intensity:f.intensity, opacity:f.opacity,
+               rough:f.rough, metal:f.metal, clear:f.clear };
     }
     return f;
   }
@@ -2332,19 +2674,36 @@ var Dice3D = (function(){
     ctx.globalAlpha = .78; ctx.fillStyle = g; ctx.fillRect(0,0,256,256);
     ctx.globalAlpha = 1;
     var i, x, y;
-    if(f.pattern === "stars"){
+    var inten = f.intensity == null ? .6 : f.intensity;
+    if(f.pattern === "glitter"){
+      for(i=0;i<Math.round(60 + 340*inten);i++){
+        var cols = ["255,255,255","255,225,150","180,220,255","255,180,220"];
+        ctx.fillStyle = "rgba(" + cols[Math.floor(rnd()*cols.length)] + "," +
+          (.25 + rnd()*.75) + ")";
+        var gx = rnd()*256, gy = rnd()*256, gr = .7 + rnd()*2.1;
+        ctx.beginPath(); ctx.arc(gx, gy, gr, 0, 7); ctx.fill();
+        if(rnd() < .12*inten + .02){
+          ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1.1;
+          var L = 5 + rnd()*7;
+          ctx.beginPath();
+          ctx.moveTo(gx-L, gy); ctx.lineTo(gx+L, gy);
+          ctx.moveTo(gx, gy-L); ctx.lineTo(gx, gy+L);
+          ctx.stroke();
+        }
+      }
+    }else if(f.pattern === "stars"){
       for(i=0;i<5;i++){
         var ng = ctx.createRadialGradient(rnd()*256, rnd()*256, 2, rnd()*256, rnd()*256, 70+rnd()*70);
         ng.addColorStop(0, i%2 ? "rgba(255,120,200,.34)" : "rgba(90,160,255,.36)");
         ng.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = ng; ctx.fillRect(0,0,256,256);
       }
-      for(i=0;i<130;i++){
+      for(i=0;i<Math.round(40 + 160*inten);i++){
         ctx.fillStyle = "rgba(255,255,255," + (.35+rnd()*.65) + ")";
         ctx.beginPath(); ctx.arc(rnd()*256, rnd()*256, rnd()<.08 ? 2.2 : 1.1, 0, 7); ctx.fill();
       }
     }else if(f.pattern === "vein" || f.pattern === "marble"){
-      for(i=0;i<9;i++){
+      for(i=0;i<Math.round(3 + 12*inten);i++){
         ctx.strokeStyle = f.pattern === "marble"
           ? "rgba(122,96,58," + (.14+rnd()*.2) + ")"
           : "rgba(255,240,210," + (.07+rnd()*.15) + ")";
@@ -2359,7 +2718,7 @@ var Dice3D = (function(){
         ctx.fillRect(rnd()*256, rnd()*256, 1.6, 1.6);
       }
     }else if(f.pattern === "ember"){
-      for(i=0;i<420;i++){
+      for(i=0;i<Math.round(120 + 520*inten);i++){
         ctx.fillStyle = rnd()<.16 ? "rgba(255,190,90," + (.3+rnd()*.6) + ")"
                                   : "rgba(30,10,2," + (.12+rnd()*.3) + ")";
         ctx.beginPath(); ctx.arc(rnd()*256, rnd()*256, .8+rnd()*2.4, 0, 7); ctx.fill();
@@ -2415,8 +2774,9 @@ var Dice3D = (function(){
           roughness: f.rough, metalness: f.metal,
           clearcoat: f.clear, clearcoatRoughness: .26,
           envMapIntensity: .95,
-          transparent: item.state === "scartato",
-          opacity: item.state === "scartato" ? .5 : 1,
+          transparent: item.state === "scartato" || (f.opacity != null && f.opacity < 1),
+          opacity: (f.opacity == null ? 1 : f.opacity) *
+            (item.state === "scartato" ? .5 : 1),
           emissive: new THREE.Color(item.crit ? "#8a5a00" :
             (item.state === "tenuto" ? "#331a04" : "#000000")),
           emissiveIntensity: item.crit ? .5 : 1
@@ -2429,8 +2789,9 @@ var Dice3D = (function(){
       matCache[ek] = new THREE.MeshPhysicalMaterial({
         color: new THREE.Color(f.edge), roughness: .3, metalness: .65,
         clearcoat: .7, clearcoatRoughness: .22, envMapIntensity: 1.1,
-        transparent: item.state === "scartato",
-        opacity: item.state === "scartato" ? .5 : 1
+        transparent: item.state === "scartato" || (f.opacity != null && f.opacity < 1),
+        opacity: (f.opacity == null ? 1 : f.opacity) *
+          (item.state === "scartato" ? .5 : 1)
       });
     }
     materials.push(matCache[ek]);
@@ -2853,6 +3214,7 @@ var Dice3D = (function(){
   /* ---------- lancio fisico ---------- */
   function throwSpecs(specs, opts, cb){
     if(!ok || !specs || !specs.length) return false;
+    previewSpin = false;
     $("#dieFace").hidden = true;
     ensureAudio();
     anim = null; /* un nuovo lancio sostituisce quello in corso */
@@ -3041,6 +3403,13 @@ var Dice3D = (function(){
       updateRollingSound();
     }else{
       syncMeshes(null);
+      if(previewSpin && items.length && typeof THREE !== "undefined"){
+        var ang = elapsed * .55;
+        items.forEach(function(it){
+          if(it.mesh.visible)
+            it.mesh.rotateOnWorldAxis(new THREE.Vector3(0,1,0), ang % (Math.PI*2));
+        });
+      }
     }
     updateParticles(dtRaw);
     renderOnce();
@@ -3154,7 +3523,8 @@ var Dice3D = (function(){
   if(!window.__BRACIERE_PLAYER_MODE__) init();
   var api = { throwSpecs: throwSpecs, markResults: markResults,
     resize: resize, showStatic: showStatic, idle: idle,
-    setFinish: setFinish, setSound: setSound, debugState: debugState,
+    setFinish: setFinish, setCustomFinish: setCustomFinish, setSound: setSound, debugState: debugState,
+    setPreviewSpin: function(on){ previewSpin = !!on && !reducedMotion(); },
     available: function(){ return ok; },
     rolling: function(){ return !!anim; } };
   if(typeof window !== "undefined") window.__braciereDice = api;
@@ -3194,6 +3564,10 @@ function buildDice(){
     return '<button type="button" class="set-btn" data-dice-set="' + d.id +
       '" aria-pressed="false"><span class="sw" style="background:' + d.css +
       '"></span>' + d.label + "</button>";
+  }).join("") + (state.diceCustom || []).map(function(d){
+    return '<button type="button" class="set-btn" data-dice-set="custom:' + esc(d.id) +
+      '" aria-pressed="false"><span class="sw" style="background:radial-gradient(circle at 32% 28%,' +
+      esc(d.base) + ',' + esc(d.base) + ' 62%,#111)"></span>' + esc(d.name) + "</button>";
   }).join("");
   syncDicePrefs();
 }
@@ -3207,7 +3581,10 @@ function syncDicePrefs(){
     sb.setAttribute("aria-pressed", state.diceSound ? "true" : "false");
     $("#diceSoundLbl").textContent = state.diceSound ? "Suono attivo" : "Suono muto";
   }
-  Dice3D.setFinish(state.diceSet);
+  var custom = (state.diceCustom || []).filter(function(d){
+    return "custom:" + d.id === state.diceSet; })[0];
+  if(custom) Dice3D.setCustomFinish(custom);
+  else Dice3D.setFinish(state.diceSet);
   Dice3D.setSound(state.diceSound);
   syncShakeBtn();
 }
@@ -3511,7 +3888,7 @@ function positionTokens(){
     $(".tname", el).style.display = view.scale < .34 ? "none" : "";
     var hpbar = $(".hpbar", el);
     if(hpbar) hpbar.style.width = size + "px";
-    $$(".tcond, .tbadge", el).forEach(function(b){
+    $$(".tcond, .tconds, .tbadge", el).forEach(function(b){
       b.style.display = view.scale < .34 ? "none" : "";
     });
   });
@@ -3537,11 +3914,13 @@ function tokenHTML(kind, c){
     '" aria-label="Pedina di ' + esc(c.name) + '">' +
     '<span class="disc">' + inner + "</span>" +
     '<span class="tname">' + esc(kind === "creature" ? c.name : c.name.split(" ")[0]) + "</span>" +
-    '<span class="hpbar"><i class="' + (pct<=30 ? "low" : "") + '" style="width:' + pct + '%"></i></span>' +
+    '<span class="hpbar"><i class="' + (pct<=30 ? "low" : pct<=60 ? "mid" : "") + '" style="width:' + pct + '%"></i></span>' +
     badges +
     (c.conditions && c.conditions.length
-      ? '<span class="tcond" title="' + esc(c.conditions.join(", ")) + '">' +
-        esc(c.conditions.join(" · ")) + "</span>" : "") +
+      ? '<span class="tconds" title="' + esc(c.conditions.join(", ")) + '">' +
+        c.conditions.map(function(x){
+          return '<span title="' + esc(x) + '">' + (CONDITION_ICONS[x] || "•") + "</span>";
+        }).join("") + "</span>" : "") +
     "</button>";
 }
 function renderTokens(){
@@ -3917,9 +4296,20 @@ function bindMapPointer(){
   vp.addEventListener("pointerup", endPointer);
   vp.addEventListener("pointercancel", endPointer);
   vp.addEventListener("wheel", function(e){
-    e.preventDefault();
-    var rect = vp.getBoundingClientRect();
-    zoomAt(e.clientX-rect.left, e.clientY-rect.top, Math.exp(-e.deltaY*.0016));
+    if(e.ctrlKey || e.metaKey){
+      /* zoom mappa: Ctrl+rotella (pinch trackpad incluso) */
+      e.preventDefault();
+      var rect = vp.getBoundingClientRect();
+      zoomAt(e.clientX-rect.left, e.clientY-rect.top, Math.exp(-e.deltaY*.0016));
+      return;
+    }
+    /* rotella normale: scorre il pannello laterale, mai intrappolati */
+    var scroller = document.querySelector(".tab-scroll");
+    if(scroller && scroller.offsetParent !== null){
+      e.preventDefault();
+      scroller.scrollTop += e.deltaY;
+      scroller.scrollLeft += e.deltaX;
+    }
   }, { passive:false });
   vp.addEventListener("dblclick", function(e){
     if(typeof editor !== "undefined" && editor.on){
@@ -3981,15 +4371,21 @@ function skillTotal(c, name){
 function saveTotal(c, k){
   return statMod(c.stats[k]) + (c.saveProf[k] ? profBonus(c.level) : 0);
 }
-function renderSheet(){
-  var c = selected();
-  document.documentElement.style.setProperty("--tc", c.color);
-  $("#sheet").style.setProperty("--tc", c.color);
+function renderPortrait(c){
+  c = c || selected();
   var box = $("#portraitBox");
   box.innerHTML = (c.portrait && DATA_IMG_RE.test(c.portrait))
     ? '<img src="' + esc(c.portrait) + '" alt="Ritratto di ' + esc(c.name) + '">'
     : '<span class="initial">' + esc((c.name||"?").trim().charAt(0).toUpperCase()) + "</span>";
+  var nm = $("#portraitName");
+  if(nm) nm.textContent = c.name || "";
   $("#portraitClear").hidden = !c.portrait;
+}
+function renderSheet(){
+  var c = selected();
+  document.documentElement.style.setProperty("--tc", c.color);
+  $("#sheet").style.setProperty("--tc", c.color);
+  renderPortrait(c);
   $("#fName").value = c.name;
   $("#fClass").value = c.cls;
   $("#fLevel").value = c.level;
@@ -4168,7 +4564,7 @@ function setTab(tab){
   $$("[data-tab-btn]").forEach(function(b){
     b.setAttribute("aria-pressed", b.getAttribute("data-tab-btn") === tab ? "true" : "false");
   });
-  ["schede","mostri","dadi","sessione","archivio"].forEach(function(t){
+  ["schede","mostri","dadi","sessione","incantesimi","archivio"].forEach(function(t){
     $("#tab-" + t).hidden = t !== tab;
   });
   if(tab === "dadi"){
@@ -4215,7 +4611,7 @@ function closeModal(val){
 
 /* ================= EDITOR DI MAPPE ================= */
 var TOOL_HINTS = {
-  mano: "<b>Mano:</b> trascina per spostare la vista. Rotella o pinch per lo zoom, come al tavolo.",
+  mano: "<b>Mano:</b> trascina per spostare la vista. Ctrl+rotella o pinch per lo zoom; rotella normale per scorrere.",
   seleziona: "<b>Seleziona:</b> tocca un elemento per selezionarlo, trascinalo per spostarlo. L'angolo arancione ridimensiona le stanze; doppio tocco su un'etichetta per modificarla.",
   stanza: "<b>Stanza:</b> trascina per disegnare il rettangolo della stanza. Un semplice tocco piazza una stanza pronta.",
   corridoio: "<b>Corridoio:</b> trascina lungo il percorso: il corridoio segue la griglia, largo un quadretto.",
@@ -4283,7 +4679,7 @@ function updateEditUI(){
     " · le pedine sono ferme finché modifichi</span>";
   $(".map-hint").textContent = editor.on
     ? "Modalità modifica · due dita per spostarti e zoomare"
-    : "Trascina per spostarti · rotella o pinch per lo zoom · trascina le pedine";
+    : "Trascina per spostarti · Ctrl+rotella o pinch per lo zoom · rotella per scorrere · trascina le pedine";
 }
 function enterEdit(){
   if(editor.on){ exitEdit(); return; }
@@ -5058,7 +5454,7 @@ function bindEvents(){
   function onField(id, fn){
     $(id).addEventListener("input", function(){ fn(selected(), this); save(); updateDerived(); });
   }
-  onField("#fName", function(c,el){ c.name = el.value; renderCharChips(); renderTokens(); });
+  onField("#fName", function(c,el){ c.name = el.value; renderPortrait(c); renderCharChips(); renderTokens(); renderInitiative(); });
   onField("#fClass", function(c,el){ c.cls = el.value; });
   onField("#fLevel", function(c,el){ c.level = clamp(parseInt(el.value,10)||1,1,20); });
   onField("#fHp", function(c,el){ c.hp = clamp(parseInt(el.value,10)||0,0,c.hpMax); renderCharChips(); renderTokens(); });
@@ -5355,7 +5751,9 @@ function bindEvents(){
         if(typeof ensureCampaignShape === "function") ensureCampaignShape();
         if(typeof selectedTokenRef !== "undefined")
           selectedTokenRef = { kind:"char", id:state.selectedId };
-        mapImg = null; resetEditorState(); save(); refreshAll(); fitView();
+        mapImg = null; resetEditorState();
+        if(typeof setCampaignPath === "function") setCampaignPath(null);
+        save(); refreshAll(); fitView();
         if(typeof noteCampaignSaved === "function") noteCampaignSaved(false);
         setArchStatus("Cripta e personaggi ripristinati.");
       });
@@ -5402,7 +5800,8 @@ if(document.fonts && document.fonts.ready){
 /* ================= CAMPAGNA, STRUMENTI, MOSTRI, GIOCATORI =================
    Modulo aggiunto sopra il nucleo esistente: non tocca il motore dei
    dadi né la sensazione del lancio. Contratto desktop (Tauri):
-   save_campaign_file / open_campaign_file / autosave_campaign /
+   save_campaign_file / open_campaign_file / save_campaign_path /
+   autosave_campaign (backup) /
    list_recent_campaigns / load_campaign_path + evento
    'braciere://open-campaign'. Fuori da Tauri: fallback browser. */
 var toolMode = "muovi";
@@ -5416,6 +5815,15 @@ var lastAutosaveContents = null;
 var autosaveTimer = null;
 var campaignPath = null;
 var campaignFileSaved = false;
+var CAMPAIGN_PATH_KEY = "braciere-campagna-path-v1";
+function setCampaignPath(path){
+  campaignPath = path || null;
+  try{
+    if(campaignPath) window.localStorage.setItem(CAMPAIGN_PATH_KEY, campaignPath);
+    else window.localStorage.removeItem(CAMPAIGN_PATH_KEY);
+  }catch(e){}
+}
+try{ campaignPath = window.localStorage.getItem(CAMPAIGN_PATH_KEY) || null; }catch(e){}
 var playerChannel = null;
 try{
   if(typeof BroadcastChannel !== "undefined")
@@ -5601,7 +6009,7 @@ function confirmDiscardIfDirty(actionLabel){
 function loadCampaignParsed(parsed, path){
   state = sanitizeState(parsed.state);
   if(parsed.name) state.campaignName = String(parsed.name).slice(0,80);
-  campaignPath = path || null;
+  setCampaignPath(path || null);
   selectedTokenRef = { kind:"char", id:state.selectedId };
   selectedTemplateId = null;
   ruler = { points: [], preview: null, done: false };
@@ -5622,7 +6030,7 @@ function newCampaign(){
     ensureCampaignShape();
     state.campaignName = "Nuova campagna";
     state.selectedId = state.characters[0].id;
-    campaignPath = null;
+    setCampaignPath(null);
     selectedTokenRef = { kind:"char", id:state.selectedId };
     selectedTemplateId = null;
     ruler = { points: [], preview: null, done: false };
@@ -5644,7 +6052,7 @@ function saveCampaignFile(){
     tauriInvoke("save_campaign_file", { suggestedName:suggested, contents:contents })
       .then(function(res){
         if(!res) return; /* annullato */
-        campaignPath = res.path || null;
+        setCampaignPath(res.path || null);
         if(res.name) state.campaignName = String(res.name).replace(/\.braciere$/i,"").slice(0,80);
         noteCampaignSaved(true);
         refreshRecents();
@@ -5752,16 +6160,47 @@ function refreshRecents(){
   }
 }
 function scheduleTauriAutosave(){
-  if(!isTauri()) return;
+  if(state.autosaveOn === false) return;
+  if(/panel=/.test(window.location.hash || "")) return; /* lo fa la principale */
   clearTimeout(autosaveTimer);
   autosaveTimer = setTimeout(function(){
+    var stateJSON = JSON.stringify(state);
+    if(stateJSON === lastAutosaveContents){
+      if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("saved");
+      return;
+    }
     var contents = campaignContents();
-    if(contents === lastAutosaveContents) return;
-    lastAutosaveContents = contents;
-    tauriInvoke("autosave_campaign",
-      { name: state.campaignName || "Campagna", contents: contents })
-      .catch(function(){ /* backup silenzioso: nessun disturbo al tavolo */ });
-  }, 2000);
+    if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("saving");
+    var done = function(){
+      lastAutosaveContents = stateJSON;
+      if(campaignPath && JSON.stringify(state) !== lastSavedJSON)
+        noteCampaignSaved(true);
+      if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("saved");
+    };
+    var fail = function(){
+      if(window.__braciereAutosaveUi) window.__braciereAutosaveUi("error");
+    };
+    var backup = function(){
+      /* backup a rotazione esistente: rete di sicurezza se il comando
+         sul percorso non c'e' ancora (guscio desktop precedente) */
+      tauriInvoke("autosave_campaign",
+        { name: state.campaignName || "Campagna", contents: contents })
+        .then(done).catch(fail);
+    };
+    if(isTauri() && campaignPath){
+      /* autosalva sul file .braciere aperto: save_campaign_path -> {path} */
+      tauriInvoke("save_campaign_path", { path: campaignPath, contents: contents })
+        .then(function(res){
+          if(res && res.path) setCampaignPath(res.path);
+          done();
+        })
+        .catch(backup);
+    }else if(isTauri()){
+      backup();
+    }else{
+      done(); /* browser: copia locale gia' scritta da save() */
+    }
+  }, 900);
 }
 function bindTauriOpenEvent(){
   if(!isTauri()) return;
@@ -6055,7 +6494,7 @@ function setToolMode(mode){
   var hint = $(".map-hint");
   if(hint && !editor.on){
     hint.textContent = mode === "muovi"
-      ? "Trascina per spostarti · rotella o pinch per lo zoom · trascina le pedine · tocca una porta per aprirla"
+      ? "Trascina per spostarti · Ctrl+rotella o pinch per lo zoom · rotella per scorrere · trascina le pedine · tocca una porta per aprirla"
       : "Strumento: " + TOOL_LABELS[mode] + " · Esc per tornare a Muovi";
   }
 }
@@ -6516,6 +6955,9 @@ function buildPlayerSnapshot(){
       x: isFinite(tok.x) ? tok.x : 0, y: isFinite(tok.y) ? tok.y : 0,
       portrait: e.kind === "char" && o.portrait && DATA_IMG_RE.test(o.portrait) ? o.portrait : "",
       hpPct: e.kind === "char" && o.hpMax ? clamp(o.hp / o.hpMax * 100, 0, 100) : null,
+      hpBand: e.kind === "char" ? null :
+        (o.hp <= 0 ? "sconfitto" : o.hp / Math.max(1, o.hpMax) <= .3 ? "grave" :
+         o.hp / Math.max(1, o.hpMax) <= .6 ? "ferito" : "sano"),
       conditions: Array.isArray(o.conditions) ? o.conditions.slice() : [],
       defeated: o.hp <= 0,
       isChar: e.kind === "char"
@@ -6716,6 +7158,11 @@ function buildPlayerScreen(root, opts){
   screen.mapEl.addEventListener("pointerup", function(){ drag = null; });
   screen.mapEl.addEventListener("pointercancel", function(){ drag = null; });
   screen.mapEl.addEventListener("wheel", function(e){
+    if(!e.ctrlKey && !e.metaKey){
+      var side = $(".player-side", screen.root);
+      if(side){ e.preventDefault(); side.scrollTop += e.deltaY; }
+      return;
+    }
     e.preventDefault();
     var rect = screen.mapEl.getBoundingClientRect();
     var cx = e.clientX - rect.left, cy = e.clientY - rect.top;
@@ -6804,11 +7251,20 @@ function drawPlayerMap(screen){
       "px;font-size:" + Math.round(size * .42) + 'px">' + inner + "</span>" +
       '<span class="tname">' + esc(t.name.split(" ")[0]) + "</span>" +
       (t.hpPct != null
-        ? '<span class="hpbar"><i class="' + (t.hpPct <= 30 ? "low" : "") +
-          '" style="width:' + t.hpPct + '%"></i></span>' : "") +
+        ? '<span class="hpbar"><i class="' + (t.hpPct <= 30 ? "low" : t.hpPct <= 60 ? "mid" : "") +
+          '" style="width:' + t.hpPct + '%"></i></span>'
+        : t.hpBand
+          ? '<span class="hpbar" title="Salute: ' + esc(t.hpBand) + '"><i class="' +
+            (t.hpBand === "grave" || t.hpBand === "sconfitto" ? "low" :
+             t.hpBand === "ferito" ? "mid" : "") + '" style="width:' +
+            (t.hpBand === "sano" ? 100 : t.hpBand === "ferito" ? 55 :
+             t.hpBand === "grave" ? 25 : 0) + '%"></i></span>' : "") +
       (t.defeated ? '<span class="tbadge">' + (t.isChar ? "a terra" : "sconfitto") + "</span>" : "") +
       (t.conditions && t.conditions.length
-        ? '<span class="tcond">' + esc(t.conditions.join(" · ")) + "</span>" : "") +
+        ? '<span class="tconds" title="' + esc(t.conditions.join(", ")) + '">' +
+          t.conditions.map(function(x){
+            return '<span title="' + esc(x) + '">' + (CONDITION_ICONS[x] || "•") + "</span>";
+          }).join("") + "</span>" : "") +
       "</span>";
   }).join("");
 }
@@ -6836,6 +7292,8 @@ function renderPlayerScreen(screen, snap){
 function openPlayerPreview(){
   if(!previewScreen) previewScreen = buildPlayerScreen($("#playerPreview"), { closable:true });
   $("#playerPreview").hidden = false;
+  var cb = $("[data-player-close]", $("#playerPreview"));
+  if(cb) cb.focus();
   previewScreen.view.fitted = false;
   renderPlayerScreen(previewScreen, buildPlayerSnapshot());
   publishPlayerSnapshot();
@@ -6843,6 +7301,17 @@ function openPlayerPreview(){
 function closePlayerPreview(){
   $("#playerPreview").hidden = true;
 }
+/* Chiusura garantita dell'anteprima giocatori: pulsante ed Esc funzionano
+   sempre, anche se un render dovesse fallire. */
+document.addEventListener("click", function(e){
+  if(e.target.closest && e.target.closest("[data-player-close]"))
+    closePlayerPreview();
+}, true);
+document.addEventListener("keydown", function(e){
+  if(e.key === "Escape" && !$("#playerPreview").hidden){
+    e.preventDefault(); e.stopPropagation(); closePlayerPreview();
+  }
+}, true);
 function openPlayerWindow(){
   /* Snapshot fresco prima e di pari passo con il tentativo di apertura,
      qualunque cosa ritorni window.open: in Tauri ritorna null perché la
@@ -7424,7 +7893,7 @@ function bindExtensionEvents(){
   bindTauriOpenEvent();
   $("#unitBtn").textContent = state.unit === "ft" ? "Unità: piedi" : "Unità: metri";
   var toolsWrap = $("#mapToolsWrap");
-  if(toolsWrap) toolsWrap.open = window.innerWidth >= 1024;
+  if(toolsWrap) toolsWrap.open = false; /* chiusi: la mappa resta protagonista */
   setToolMode("muovi");
   updateCampaignUI();
   refreshRecents();
@@ -7436,5 +7905,760 @@ function bindExtensionEvents(){
 })();
 </script>
 
+
+<script>
+"use strict";
+/* ================= 1.2.0: UI + finestre staccabili =================
+   Ogni pannello può vivere in una finestra separata (#panel=mappa|schede|
+   dadi|iniziativa|mostri|sessione): nativa in Tauri (guscio Rust),
+   popup nel browser. Le finestre condividono lo stesso stato: ogni
+   salvataggio viene trasmesso alle altre (BroadcastChannel + evento
+   storage, relay-ati dal guscio tra le webview native) e applicato
+   senza eco. La vista giocatori resta sola lettura e separata. */
+(function(){
+  if(window.__BRACIERE_PLAYER_MODE__) return;
+  var PANELS = { mappa:"Mappa", schede:"Schede personaggio", dadi:"Dadi",
+                 iniziativa:"Iniziativa", mostri:"Mostri e incontri",
+                 sessione:"Sessione e iniziativa" };
+  var panelMode = window.__BRACIERE_PANEL_MODE__ || null;
+  var originId = "w" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  var UI_KEY = "braciere-ui-v1";
+
+  /* --- preferenze UI locali (larghezza/collasso pannello) --- */
+  var ui = { sideW: 400, collapsed: false };
+  try{ var rawUi = JSON.parse(window.localStorage.getItem(UI_KEY) || "null");
+       if(rawUi){ ui.sideW = Math.min(640, Math.max(300, +rawUi.sideW || 400));
+                  ui.collapsed = !!rawUi.collapsed; } }catch(e){}
+  function applyUi(){
+    document.documentElement.style.setProperty("--side-w", ui.sideW + "px");
+    document.body.classList.toggle("side-collapsed", ui.collapsed && !panelMode);
+    var t = document.querySelector("#sideToggleBtn");
+    if(t) t.setAttribute("aria-pressed", ui.collapsed ? "false" : "true");
+  }
+  function saveUi(){ try{ window.localStorage.setItem(UI_KEY, JSON.stringify(ui)); }catch(e){} }
+  applyUi();
+
+  var toggle = document.querySelector("#sideToggleBtn");
+  if(toggle) toggle.addEventListener("click", function(){
+    ui.collapsed = !ui.collapsed; applyUi(); saveUi();
+    requestAnimationFrame(function(){ if(typeof fitView === "function") fitView(); });
+  });
+  var collapse = document.querySelector("#sideCollapseBtn");
+  if(collapse) collapse.addEventListener("click", function(){
+    ui.collapsed = true; applyUi(); saveUi();
+    requestAnimationFrame(function(){ if(typeof fitView === "function") fitView(); });
+  });
+
+  /* --- splitter ridimensionabile --- */
+  var splitter = document.querySelector("#sideSplitter");
+  if(splitter){
+    splitter.addEventListener("pointerdown", function(e){
+      e.preventDefault();
+      splitter.classList.add("dragging");
+      try{ splitter.setPointerCapture(e.pointerId); }catch(err){}
+      var startX = e.clientX, startW = ui.sideW;
+      function move(ev){
+        ui.sideW = Math.min(640, Math.max(300, startW - (ev.clientX - startX)));
+        applyUi();
+        if(typeof drawMap === "function") drawMap();
+      }
+      function up(){
+        splitter.classList.remove("dragging");
+        splitter.removeEventListener("pointermove", move);
+        splitter.removeEventListener("pointerup", up);
+        splitter.removeEventListener("pointercancel", up);
+        saveUi();
+        if(typeof drawMap === "function") drawMap();
+      }
+      splitter.addEventListener("pointermove", move);
+      splitter.addEventListener("pointerup", up);
+      splitter.addEventListener("pointercancel", up);
+    });
+    splitter.addEventListener("dblclick", function(){
+      ui.sideW = 400; applyUi(); saveUi();
+      if(typeof drawMap === "function") drawMap();
+    });
+  }
+
+  /* --- apertura finestre staccate --- */
+  function currentTab(){
+    var b = document.querySelector("[data-tab-btn][aria-pressed='true']");
+    return b ? b.getAttribute("data-tab-btn") : "schede";
+  }
+  function detach(panel){
+    if(!PANELS[panel]) return;
+    if(typeof save === "function") save(); /* stato fresco per la nuova finestra */
+    var url = window.location.href.split("#")[0] + "#panel=" + panel;
+    var sizes = { mappa:"width=1280,height=820", schede:"width=560,height=860",
+                  dadi:"width=560,height=860", iniziativa:"width=560,height=760",
+                  mostri:"width=620,height=860", sessione:"width=620,height=860" };
+    var win = null;
+    try{ win = window.open(url, "braciere-panel-" + panel, sizes[panel] || "width=900,height=800"); }catch(e){}
+    if(win && win.focus) try{ win.focus(); }catch(e){}
+    if(!win && typeof setArchStatus === "function" &&
+       !(window.__TAURI__ && window.__TAURI__.core))
+      setArchStatus("La finestra staccata è stata bloccata dal browser: consenti le popup per Braciere.", true);
+  }
+  document.addEventListener("click", function(e){
+    var b = e.target.closest && e.target.closest("[data-detach]");
+    if(b){ detach(b.getAttribute("data-detach")); return; }
+    if(e.target.closest && e.target.closest("#detachSideBtn")) detach(currentTab());
+  });
+
+  /* --- modalità pannello staccato --- */
+  if(panelMode){
+    document.title = "Braciere — " + PANELS[panelMode];
+    var head = document.querySelector("#panelHeadTitle");
+    if(head) head.textContent = "Braciere — " + PANELS[panelMode];
+    if(panelMode !== "mappa"){
+      var tab = panelMode === "iniziativa" ? "sessione" : panelMode;
+      if(typeof setTab === "function") setTab(tab);
+    }else{
+      requestAnimationFrame(function(){
+        if(typeof fitView === "function") fitView();
+      });
+    }
+  }
+
+  /* --- sincronizzazione bidirezionale dello stato --- */
+  var channel = null;
+  try{ if(typeof BroadcastChannel !== "undefined")
+         channel = new BroadcastChannel("braciere-pannelli"); }catch(e){ channel = null; }
+  var lastSent = null, lastApplied = null, pendingRemote = null, applying = false;
+  var revision = 0;
+
+  function stateJSON(){ try{ return JSON.stringify(state); }catch(e){ return null; } }
+  function broadcast(){
+    var json = stateJSON();
+    if(!json || json === lastSent) return;
+    lastSent = json; lastApplied = json; revision++;
+    if(channel){ try{ channel.postMessage(
+      { type:"state", origin:originId, json:json, rev:revision,
+        at:Date.now() }); }catch(e){} }
+  }
+  /* ogni save() trasmette alle altre finestre (dopo il debounce interno) */
+  if(typeof save === "function"){
+    var originalSave = save;
+    save = function(){ originalSave(); setTimeout(broadcast, 240); if(window.__braciereAutosaveUi && state.autosaveOn !== false) window.__braciereAutosaveUi("saving"); };
+  }
+  /* copre mutazioni non ancora salvate (trascinamenti, pennellate) */
+  setInterval(broadcast, 1000);
+
+  function editableFocused(){
+    var a = document.activeElement;
+    return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) &&
+           a.type !== "range" && a.type !== "checkbox";
+  }
+  function applyRemote(json){
+    if(!json || applying) return;
+    if(json === lastApplied || json === stateJSON()){ lastApplied = json; return; }
+    if(editableFocused()){ pendingRemote = json; return; }
+    applying = true;
+    try{
+      state = sanitizeState(JSON.parse(json));
+      lastApplied = json; lastSent = json;
+      if(typeof selectedTokenRef !== "undefined")
+        selectedTokenRef = { kind:"char", id:state.selectedId };
+      if(typeof fogCache !== "undefined") fogCache.key = "";
+      if(typeof campaignDirty !== "undefined" &&
+         typeof lastSavedJSON !== "undefined" && lastSavedJSON !== null)
+        campaignDirty = json !== lastSavedJSON;
+      var done = function(){
+        if(typeof buildDice === "function") buildDice();
+        if(typeof refreshAll === "function") refreshAll();
+        if(typeof renderTokenQuick === "function") renderTokenQuick();
+        if(panelMode === "mappa" && typeof drawMap === "function") drawMap();
+        /* ultimo tiro arrivato da un'altra finestra */
+        var h = state.history && state.history[0];
+        if(h){
+          var lr = document.querySelector("#lastRoll");
+          if(lr){ lr.hidden = false;
+            document.querySelector("#lastRollN").textContent = h.total;
+            document.querySelector("#lastRollL").textContent = h.label; }
+          var rl = document.querySelector("#rollLabel");
+          if(rl) rl.innerHTML = esc(h.label) + " — <b>" + h.total + "</b>";
+          var rd = document.querySelector("#rollDetail");
+          if(rd) rd.textContent = h.formula + "  ·  " + h.detail;
+        }
+        var at = document.querySelector("#autosaveToggle");
+        if(at) at.checked = state.autosaveOn !== false;
+        dcRenderList();
+        if(window.__braciereRenderSpells) window.__braciereRenderSpells();
+      };
+      if(typeof loadMapImage === "function") loadMapImage(done); else done();
+      if(typeof publishPlayerSnapshot === "function") publishPlayerSnapshot();
+    }catch(e){}finally{ applying = false; }
+  }
+  document.addEventListener("focusout", function(){
+    if(pendingRemote){ var j = pendingRemote; pendingRemote = null;
+      setTimeout(function(){ applyRemote(j); }, 60); }
+  });
+  if(channel) channel.onmessage = function(e){
+    var d = e.data || {};
+    if(d.type === "state" && d.origin !== originId) applyRemote(d.json);
+    if(d.type === "request-state" && d.origin !== originId){
+      lastSent = null; broadcast();
+    }
+  };
+  if(panelMode && channel) setTimeout(function(){
+    try{ channel.postMessage({ type:"request-state", origin:originId }); }catch(e){}
+  }, 350);
+  /* Ogni scrittura locale dello stato porta origine e revisione: il
+     polling di sicurezza (per i gusci dove BroadcastChannel ed eventi
+     storage non attraversano le webview) applica solo gli stati scritti
+     da ALTRE finestre, mai i propri — altrimenti un tiro appena finito
+     verrebbe sovrascritto dallo stato salvato un istante prima. */
+  try{
+    var origSetItem = window.localStorage.setItem.bind(window.localStorage);
+    window.localStorage.setItem = function(key, value){
+      if(key === STORE_KEY){
+        try{
+          var obj = JSON.parse(value);
+          obj.__origin = originId; obj.__rev = ++revision;
+          value = JSON.stringify(obj);
+        }catch(e){}
+      }
+      return origSetItem(key, value);
+    };
+  }catch(e){}
+  try{ lastApplied = window.localStorage.getItem(STORE_KEY) || ""; }catch(e){}
+  setInterval(function(){
+    try{
+      var raw = window.localStorage.getItem(STORE_KEY);
+      if(!raw || raw === lastApplied) return;
+      var obj = JSON.parse(raw);
+      if(obj && obj.__origin === originId){ lastApplied = raw; return; }
+      applyRemote(raw);
+    }catch(e){}
+  }, 1500);
+  window.addEventListener("storage", function(e){
+    if(e.key === STORE_KEY && e.newValue) applyRemote(e.newValue);
+    if(e.key === UI_KEY && e.newValue && !panelMode){
+      try{ var u = JSON.parse(e.newValue);
+           ui.sideW = Math.min(640, Math.max(300, +u.sideW || 400));
+           ui.collapsed = !!u.collapsed; applyUi(); }catch(err){}
+    }
+  });
+
+  /* --- autosave: indicatore + toggle + flush alla chiusura --- */
+  var autosaveLbl = document.querySelector("#autosaveLbl");
+  function autosaveUi(status){
+    if(!autosaveLbl) return;
+    if(state.autosaveOn === false){
+      autosaveLbl.textContent = "Autosave spento";
+      autosaveLbl.classList.remove("saving"); return;
+    }
+    if(status === "saving"){
+      autosaveLbl.textContent = "Salvataggio…";
+      autosaveLbl.classList.add("saving");
+    }else if(status === "error"){
+      autosaveLbl.textContent = "Autosave non riuscito";
+      autosaveLbl.classList.remove("saving");
+    }else{
+      var now = new Date();
+      autosaveLbl.textContent = "✓ Salvato alle " +
+        String(now.getHours()).padStart(2,"0") + ":" +
+        String(now.getMinutes()).padStart(2,"0") + ":" +
+        String(now.getSeconds()).padStart(2,"0");
+      autosaveLbl.classList.remove("saving");
+    }
+  }
+  window.__braciereAutosaveUi = autosaveUi;
+  var autosaveToggle = document.querySelector("#autosaveToggle");
+  if(autosaveToggle){
+    autosaveToggle.checked = state.autosaveOn !== false;
+    autosaveToggle.addEventListener("change", function(){
+      state.autosaveOn = autosaveToggle.checked;
+      save(); autosaveUi(state.autosaveOn ? "saved" : "off");
+      if(state.autosaveOn && typeof scheduleTauriAutosave === "function")
+        scheduleTauriAutosave();
+    });
+  }
+  autosaveUi("saved");
+  setInterval(function(){
+    if(state.autosaveOn !== false &&
+       typeof scheduleTauriAutosave === "function") scheduleTauriAutosave();
+  }, 30000);
+  window.addEventListener("beforeunload", function(){
+    try{ window.localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+  });
+
+  /* --- editor finiture dadi personalizzate --- */
+  var dcEditingId = null;
+  function dcDraft(){
+    return {
+      id: dcEditingId || "draft",
+      name: (document.querySelector("#dcName").value || "Finitura mia").slice(0,40),
+      base: document.querySelector("#dcBase").value,
+      ink: document.querySelector("#dcInk").value,
+      edge: document.querySelector("#dcEdge").value,
+      effect: document.querySelector("#dcEffect").value,
+      opacity: (+document.querySelector("#dcOpacity").value) / 100,
+      intensity: (+document.querySelector("#dcIntensity").value) / 100
+    };
+  }
+  function dcLuminance(hex){
+    var n = parseInt(hex.slice(1), 16);
+    var rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function(v){
+      v = v / 255;
+      return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
+    });
+    return .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2];
+  }
+  function dcPreview(){
+    document.querySelector("#dcOpacityVal").textContent =
+      document.querySelector("#dcOpacity").value + "%";
+    document.querySelector("#dcIntensityVal").textContent =
+      document.querySelector("#dcIntensity").value + "%";
+    [["#dcBase","#dcBaseHex"],["#dcInk","#dcInkHex"],["#dcEdge","#dcEdgeHex"]]
+      .forEach(function(pair){
+        var hexEl = document.querySelector(pair[1]);
+        if(hexEl && document.activeElement !== hexEl)
+          hexEl.value = document.querySelector(pair[0]).value.toUpperCase();
+      });
+    var d = dcDraft();
+    var l1 = dcLuminance(d.base), l2 = dcLuminance(d.ink);
+    var ratio = (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05);
+    var warn = document.querySelector("#dcWarn");
+    if(warn) warn.classList.toggle("show", ratio < 3);
+    if(typeof Dice3D !== "undefined"){
+      Dice3D.setCustomFinish(d);
+      if(!Dice3D.rolling()){
+        Dice3D.idle();
+        if(Dice3D.setPreviewSpin) Dice3D.setPreviewSpin(true);
+      }
+    }
+  }
+  function dcRenderList(){
+    var list = document.querySelector("#dcList");
+    if(!list) return;
+    var customs = state.diceCustom || [];
+    list.innerHTML = customs.length ? customs.map(function(d){
+      return '<div class="custom-row"><span class="sw" style="background:' +
+        esc(d.base) + '"></span><span class="nm">' + esc(d.name) + '</span>' +
+        '<button type="button" class="btn small" data-dc-apply="' + esc(d.id) + '">Usa</button>' +
+        '<button type="button" class="btn small" data-dc-edit="' + esc(d.id) + '">Modifica</button>' +
+        '<button type="button" class="btn small danger" data-dc-del="' + esc(d.id) + '">Elimina</button></div>';
+    }).join("") : '<p class="dice-hint" style="margin:0">Nessuna finitura personalizzata salvata.</p>';
+  }
+  function dcOpen(custom){
+    var ed = document.querySelector("#diceEditor");
+    ed.hidden = false;
+    dcEditingId = custom ? custom.id : null;
+    var d = custom || { name:"", base:"#3b2a8f", ink:"#ffe9a8", edge:"#c9a227",
+                        effect:"glitter", opacity:1, intensity:.6 };
+    document.querySelector("#dcName").value = d.name || "";
+    document.querySelector("#dcBase").value = d.base;
+    document.querySelector("#dcInk").value = d.ink;
+    document.querySelector("#dcEdge").value = d.edge;
+    document.querySelector("#dcEffect").value = d.effect;
+    document.querySelector("#dcOpacity").value = Math.round(d.opacity * 100);
+    document.querySelector("#dcIntensity").value = Math.round(d.intensity * 100);
+    dcRenderList(); dcPreview();
+  }
+  var dcBtn = document.querySelector("#diceCustomBtn");
+  if(dcBtn) dcBtn.addEventListener("click", function(){
+    var ed = document.querySelector("#diceEditor");
+    if(ed.hidden) dcOpen(null);
+    else{ ed.hidden = true;
+      if(typeof Dice3D !== "undefined" && Dice3D.setPreviewSpin)
+        Dice3D.setPreviewSpin(false);
+      if(typeof syncDicePrefs === "function") syncDicePrefs();
+      if(typeof Dice3D !== "undefined" && !Dice3D.rolling()) Dice3D.idle(); }
+  });
+  ["#dcName","#dcBase","#dcInk","#dcEdge","#dcEffect","#dcOpacity","#dcIntensity"]
+    .forEach(function(sel){
+      var el = document.querySelector(sel);
+      if(el){ el.addEventListener("input", dcPreview);
+              el.addEventListener("change", dcPreview); }
+    });
+  var dcSave = document.querySelector("#dcSaveBtn");
+  if(dcSave) dcSave.addEventListener("click", function(){
+    var d = dcDraft();
+    if(!state.diceCustom) state.diceCustom = [];
+    if(dcEditingId){
+      var i = state.diceCustom.findIndex(function(x){ return x.id === dcEditingId; });
+      if(i >= 0) state.diceCustom[i] = d; else state.diceCustom.push(d);
+    }else{
+      d.id = uid(); state.diceCustom.push(d);
+    }
+    state.diceSet = "custom:" + d.id;
+    dcEditingId = d.id;
+    save();
+    if(typeof buildDice === "function") buildDice();
+    if(typeof syncDicePrefs === "function") syncDicePrefs();
+    dcRenderList();
+  });
+  [["#dcBaseHex","#dcBase"],["#dcInkHex","#dcInk"],["#dcEdgeHex","#dcEdge"]]
+    .forEach(function(pair){
+      var hexEl = document.querySelector(pair[0]);
+      if(!hexEl) return;
+      hexEl.addEventListener("input", function(){
+        var v = hexEl.value.trim();
+        if(/^#[0-9a-f]{6}$/i.test(v)){
+          document.querySelector(pair[1]).value = v.toLowerCase();
+          dcPreview();
+        }
+      });
+      hexEl.addEventListener("blur", function(){
+        hexEl.value = document.querySelector(pair[1]).value.toUpperCase();
+      });
+    });
+  var dcCancel = document.querySelector("#dcCancelBtn");
+  if(dcCancel) dcCancel.addEventListener("click", function(){
+    document.querySelector("#diceEditor").hidden = true;
+    if(typeof Dice3D !== "undefined" && Dice3D.setPreviewSpin)
+      Dice3D.setPreviewSpin(false);
+    dcEditingId = null;
+    if(typeof syncDicePrefs === "function") syncDicePrefs();
+    if(typeof Dice3D !== "undefined" && !Dice3D.rolling()) Dice3D.idle();
+  });
+  document.addEventListener("click", function(e){
+    var t = e.target;
+    if(!t.closest) return;
+    var apply = t.closest("[data-dc-apply]"), edit = t.closest("[data-dc-edit]"),
+        del = t.closest("[data-dc-del]");
+    if(apply){
+      state.diceSet = "custom:" + apply.getAttribute("data-dc-apply");
+      save(); if(typeof syncDicePrefs === "function") syncDicePrefs();
+      if(typeof Dice3D !== "undefined" && !Dice3D.rolling()) Dice3D.idle();
+    }else if(edit){
+      var c = (state.diceCustom || []).filter(function(x){
+        return x.id === edit.getAttribute("data-dc-edit"); })[0];
+      if(c) dcOpen(c);
+    }else if(del){
+      var id = del.getAttribute("data-dc-del");
+      state.diceCustom = (state.diceCustom || []).filter(function(x){ return x.id !== id; });
+      if(state.diceSet === "custom:" + id) state.diceSet = "ossidiana";
+      save();
+      if(typeof buildDice === "function") buildDice();
+      if(typeof syncDicePrefs === "function") syncDicePrefs();
+      dcRenderList();
+    }
+  });
+
+  /* --- generatore incontri casuali --- */
+  var genResult = null;
+  (function initGenerator(){
+    var tab = document.querySelector("#tab-mostri");
+    if(!tab) return;
+    var box = document.createElement("div");
+    box.className = "gen-box";
+    box.innerHTML =
+      '<h3 class="section-title" style="margin-top:0">Generatore casuale</h3>' +
+      '<div class="grid">' +
+      '<div><label for="genEnv">Ambiente</label><select id="genEnv">' +
+      '<option value="qualsiasi">Qualsiasi</option>' +
+      '<option value="dungeon">Dungeon</option>' +
+      '<option value="foresta">Foresta</option>' +
+      '<option value="citta">Città / strada</option>' +
+      '<option value="cripta">Cimitero / cripta</option>' +
+      '<option value="montagna">Montagna</option>' +
+      '<option value="palude">Palude</option>' +
+      '<option value="costa">Mare / costa</option>' +
+      '<option value="inferi">Inferi</option>' +
+      '</select></div>' +
+      '<div><label for="genDiff">Difficoltà</label><select id="genDiff">' +
+      '<option value="facile">Facile</option><option value="media" selected>Media</option>' +
+      '<option value="difficile">Difficile</option><option value="mortale">Mortale</option>' +
+      '</select></div></div>' +
+      '<div class="row" style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
+      '<button type="button" class="btn primary" id="genBtn" style="flex:1;justify-content:center">🎲 Genera incontro</button>' +
+      '<button type="button" class="btn" id="genPlaceBtn" style="flex:1;justify-content:center" disabled>Piazza pedine + iniziativa</button></div>' +
+      '<div class="gen-result" id="genResult">Pesca dai mostri disponibili (preset e tuoi), calibrato su numero e livello del gruppo qui sotto. Le quantità generate si possono modificare prima di piazzare le pedine.</div>';
+    var title = null;
+    tab.querySelectorAll(".section-title").forEach(function(h){
+      if(h.textContent.indexOf("Costruttore") >= 0) title = h;
+    });
+    if(title) tab.insertBefore(box, title); else tab.appendChild(box);
+
+    var ENV = {
+      dungeon:["goblin","scheletro","ragno","cultista","orco"],
+      foresta:["lupo","ragno","bandito","orco","goblin"],
+      citta:["bandito","cultista","cavaliere","goblin"],
+      cripta:["scheletro","zombie","cultista","ragno","strega"],
+      montagna:["orco","capo","drago","strega","cavaliere"],
+      palude:["zombie","ragno","lupo","strega","goblin"],
+      costa:["bandito","ragno","cavaliere","lupo","cultista"],
+      inferi:["cultista","strega","drago","scheletro","capo"]
+    };
+    function pool(env){
+      var all = state.monsters || [];
+      if(env === "qualsiasi") return all;
+      var keys = ENV[env] || [];
+      var picked = all.filter(function(m){
+        var n = (m.name + " " + m.type).toLowerCase();
+        return keys.some(function(k){ return n.indexOf(k) >= 0; });
+      });
+      return picked.length ? picked : all;
+    }
+    function genSummary(){
+      if(!genResult) return;
+      var partyCount = clamp(state.encounter.partyCount || 4, 1, 12);
+      var partyLevel = clamp(state.encounter.partyLevel || 3, 1, 20);
+      var th = XP_THRESHOLDS[partyLevel - 1].map(function(v){ return v * partyCount; });
+      var count = 0, xp = 0;
+      Object.keys(genResult.qty).forEach(function(id){
+        var m = state.monsters.filter(function(x){ return x.id === id; })[0];
+        var q = clamp(parseInt(genResult.qty[id], 10) || 0, 0, 30);
+        if(m){ count += q; xp += q * crXp(m.cr); }
+      });
+      genResult.count = count; genResult.xp = xp;
+      genResult.adjusted = Math.round(xp * encounterMultiplier(count, partyCount));
+      var label = count === 0 ? "—" :
+        genResult.adjusted >= th[3] ? "Mortale" :
+        genResult.adjusted >= th[2] ? "Difficile" :
+        genResult.adjusted >= th[1] ? "Media" : "Facile";
+      var el = document.querySelector("#genSummary");
+      if(el) el.innerHTML = "Difficoltà stimata: <b>" + label + "</b> · " + count +
+        " mostri · " + xp.toLocaleString("it-IT") + " PE (" +
+        genResult.adjusted.toLocaleString("it-IT") + " corretti) per " + partyCount +
+        " personaggi di livello " + partyLevel + ".";
+      document.querySelector("#genPlaceBtn").disabled = count === 0;
+    }
+    function genRender(){
+      var rows = Object.keys(genResult.qty).map(function(id){
+        var m = state.monsters.filter(function(x){ return x.id === id; })[0];
+        if(!m) return "";
+        return '<div class="gen-row"><span class="nm">' + esc(m.name) +
+          "<small>GS " + esc(m.cr) + " · " + crXp(m.cr).toLocaleString("it-IT") +
+          ' PE ciascuno</small></span>' +
+          '<label class="sr-only" for="gen-qty-' + esc(id) + '">Quantità di ' +
+          esc(m.name) + '</label>' +
+          '<input id="gen-qty-' + esc(id) + '" type="number" min="0" max="30" step="1" value="' +
+          genResult.qty[id] + '" data-gen-qty="' + esc(id) + '"></div>';
+      }).join("");
+      document.querySelector("#genResult").innerHTML = rows +
+        '<div id="genSummary" style="margin-top:9px"></div>' +
+        '<div style="color:var(--muted);font-size:12.5px;margin-top:4px">' +
+        'Modifica le quantità o premi di nuovo «Genera incontro» per rigenerare.</div>';
+      genSummary();
+    }
+    function generate(){
+      var env = document.querySelector("#genEnv").value;
+      var diff = document.querySelector("#genDiff").value;
+      var partyCount = clamp(state.encounter.partyCount || 4, 1, 12);
+      var partyLevel = clamp(state.encounter.partyLevel || 3, 1, 20);
+      var th = XP_THRESHOLDS[partyLevel - 1].map(function(v){ return v * partyCount; });
+      var target = diff === "facile" ? th[0] : diff === "media" ? th[1] :
+                   diff === "difficile" ? th[2] : th[3];
+      var candidates = pool(env).filter(function(m){
+        return crValue(m.cr) <= partyLevel + 2;
+      });
+      if(!candidates.length) candidates = pool(env);
+      if(!candidates.length) return;
+      var best = null;
+      for(var attempt = 0; attempt < 300; attempt++){
+        var qty = {}, count = 0, xp = 0;
+        var groups = 1 + Math.floor(Math.random() * 3);
+        for(var g = 0; g < groups; g++){
+          var m = candidates[Math.floor(Math.random() * candidates.length)];
+          var n = 1 + Math.floor(Math.random() * (crValue(m.cr) >= 3 ? 2 : 5));
+          qty[m.id] = (qty[m.id] || 0) + n;
+          count += n; xp += n * crXp(m.cr);
+        }
+        if(count > 12) continue;
+        var adjusted = Math.round(xp * encounterMultiplier(count, partyCount));
+        var score = Math.abs(adjusted - target) +
+          (adjusted > th[3] * 1.25 ? (adjusted - th[3]) * 2 : 0);
+        if(!best || score < best.score)
+          best = { qty:qty, count:count, xp:xp, adjusted:adjusted, score:score };
+      }
+      genResult = best;
+      genRender();
+    }
+    document.querySelector("#genBtn").addEventListener("click", generate);
+    document.querySelector("#genResult").addEventListener("input", function(e){
+      var inp = e.target.closest && e.target.closest("[data-gen-qty]");
+      if(!inp || !genResult) return;
+      genResult.qty[inp.getAttribute("data-gen-qty")] =
+        clamp(parseInt(inp.value, 10) || 0, 0, 30);
+      genSummary();
+    });
+    document.querySelector("#genPlaceBtn").addEventListener("click", function(){
+      if(!genResult) return;
+      var spawned = [];
+      Object.keys(genResult.qty).forEach(function(id){
+        var m = state.monsters.filter(function(x){ return x.id === id; })[0];
+        var q = clamp(parseInt(genResult.qty[id], 10) || 0, 0, 30);
+        if(m && q > 0) spawned = spawned.concat(spawnMonsters(m, q));
+      });
+      if(!spawned.length) return;
+      state.initiative = { entries: [], activeId: null, round: 1 };
+      save(); renderInitiative();
+      var participants = state.characters.map(function(c){
+        return { kind:"char", obj:c, mod:statMod(c.stats.DES) };
+      }).concat(spawned.map(function(c){
+        return { kind:"creature", obj:c, mod:c.initMod || 0 };
+      }));
+      if(window.innerWidth < 1024) setView("mappa");
+      rollGroupInitiative(null, participants, "Iniziativa dell'incontro casuale");
+      if(typeof setMonsterStatus === "function")
+        setMonsterStatus("Incontro casuale in mappa: " + spawned.length + " pedine, iniziativa tirata.");
+    });
+  })();
+
+  /* --- compendio incantesimi SRD (riassunti originali) ---
+     [nome, livello, scuola, classi, tempo, gittata, durata, componenti,
+      formula, descrizione, flag C/R, scaling] */
+  var SPELLS = [
+    ["Luce","Trucchetto","Evocazione","Bardo, Chierico, Mago, Stregone","1 azione","Contatto","1 ora","V, M","","Un oggetto emana luce intensa per 6 m e fioca per altri 6 m.","",""],
+    ["Mano magica","Trucchetto","Trasmutazione","Bardo, Mago, Stregone, Warlock","1 azione","9 m","1 minuto","V, S","","Una mano spettrale manipola oggetti leggeri a distanza.","",""],
+    ["Prestidigitazione","Trucchetto","Trasmutazione","Bardo, Mago, Stregone, Warlock","1 azione","3 m","Fino a 1 ora","V, S","","Piccoli trucchi magici: scintille, sapori, pulizia, un simbolo temporaneo.","",""],
+    ["Luci danzanti","Trucchetto","Evocazione","Bardo, Mago, Stregone","1 azione","36 m","Conc. 1 min","V, S, M","","Fino a quattro luci fluttuanti che sposti con un'azione bonus.","C",""],
+    ["Dardo di fuoco","Trucchetto","Evocazione","Mago, Stregone","1 azione","36 m","Istantanea","V, S","1d10","Un dardo di fiamma colpisce un bersaglio: danni da fuoco.","","+1d10 ai livelli 5, 11 e 17."],
+    ["Scarica occulta","Trucchetto","Evocazione","Warlock","1 azione","36 m","Istantanea","V, S","1d10","Un raggio di energia crepitante: danni da forza.","","Più raggi ai livelli 5, 11 e 17."],
+    ["Fiamma sacra","Trucchetto","Evocazione","Chierico","1 azione","18 m","Istantanea","V, S","1d8","Fiamma radiante su un bersaglio visibile: TS su Des per evitarla, niente copertura.","","+1d8 ai livelli 5, 11 e 17."],
+    ["Tocco gelido","Trucchetto","Necromanzia","Mago, Stregone, Warlock","1 azione","36 m","1 round","V, S","1d8","Una mano scheletrica: danni necrotici e il bersaglio non recupera PV fino al tuo prossimo turno.","","+1d8 ai livelli 5, 11 e 17."],
+    ["Spruzzo velenoso","Trucchetto","Evocazione","Druido, Mago, Stregone, Warlock","1 azione","3 m","Istantanea","V, S","1d12","Gas velenoso su una creatura vicina: TS su Cos per evitare i danni da veleno.","","+1d12 ai livelli 5, 11 e 17."],
+    ["Guida","Trucchetto","Divinazione","Chierico, Druido","1 azione","Contatto","Conc. 1 min","V, S","1d4","Un alleato aggiunge 1d4 a una prova di caratteristica.","C",""],
+    ["Dardo incantato","1","Evocazione","Mago, Stregone","1 azione","36 m","Istantanea","V, S","3d4+3","Tre dardi di forza colpiscono automaticamente, distribuibili tra i bersagli.","","+1 dardo per slot superiore (pulsante +1 slot)."],
+    ["Cura ferite","1","Evocazione","Bardo, Chierico, Druido, Paladino, Ranger","1 azione","Contatto","Istantanea","V, S","1d8","Ripristina punti vita pari a 1d8 + modificatore di incantatore.","","+1d8 per slot superiore."],
+    ["Parola guaritrice","1","Evocazione","Bardo, Chierico, Druido","1 azione bonus","18 m","Istantanea","V","1d4","Una creatura visibile recupera 1d4 + modificatore di incantatore PV.","","+1d4 per slot superiore."],
+    ["Scudo","1","Abiurazione","Mago, Stregone","1 reazione","Personale","1 round","V, S","","+5 alla CA fino all'inizio del prossimo turno, blocca dardo incantato.","",""],
+    ["Scudo della fede","1","Abiurazione","Chierico, Paladino","1 azione bonus","18 m","Conc. 10 min","V, S, M","","+2 alla CA di una creatura finché dura la concentrazione.","C",""],
+    ["Benedizione","1","Ammaliamento","Chierico, Paladino","1 azione","9 m","Conc. 1 min","V, S, M","1d4","Fino a tre alleati aggiungono 1d4 ad attacchi e tiri salvezza.","C","+1 alleato per slot superiore."],
+    ["Dardo tracciante","1","Evocazione","Chierico","1 azione","36 m","1 round","V, S","4d6","Un lampo radiante: se colpisce, danni radianti e il prossimo attacco contro il bersaglio ha vantaggio.","","+1d6 per slot superiore."],
+    ["Mani brucianti","1","Evocazione","Mago, Stregone","1 azione","Cono 4,5 m","Istantanea","V, S","3d6","Fiamme a cono: danni da fuoco, TS su Des dimezza.","","+1d6 per slot superiore."],
+    ["Raggio di infermità","1","Necromanzia","Mago, Stregone","1 azione","18 m","Istantanea","V, S","2d8","Un raggio malaticcio: danni da veleno e svantaggio agli attacchi del bersaglio fino al tuo prossimo turno.","","+1d8 per slot superiore."],
+    ["Charme su persone","1","Ammaliamento","Bardo, Druido, Mago, Stregone, Warlock","1 azione","9 m","1 ora","V, S","","Un umanoide ti considera un amico se fallisce il TS su Saggezza.","","+1 bersaglio per slot superiore."],
+    ["Sonno","1","Ammaliamento","Bardo, Mago, Stregone","1 azione","27 m","1 minuto","V, S, M","5d8","Creature in un'area cadono addormentate fino a esaurire i PV del tiro.","","+2d8 per slot superiore."],
+    ["Armatura magica","1","Abiurazione","Mago, Stregone","1 azione","Contatto","8 ore","V, S, M","","La CA base del bersaglio senza armatura diventa 13 + Des.","",""],
+    ["Caduta morbida","1","Trasmutazione","Bardo, Mago, Stregone","1 reazione","18 m","1 minuto","V, M","","Fino a cinque creature cadono lentamente e non subiscono danni da caduta.","",""],
+    ["Allarme","1","Abiurazione","Mago, Ranger","1 minuto","9 m","8 ore","V, S, M","","Un allarme magico avvisa se una creatura entra nell'area protetta.","R",""],
+    ["Identificare","1","Divinazione","Bardo, Mago","1 minuto","Contatto","Istantanea","V, S, M","","Scopri proprietà e uso di un oggetto magico o di un incantesimo attivo.","R",""],
+    ["Passo velato","2","Evocazione","Mago, Stregone, Warlock","1 azione bonus","Personale","Istantanea","V, S","","Ti teletrasporti fino a 9 m in uno spazio visibile libero.","",""],
+    ["Invisibilità","2","Illusione","Bardo, Mago, Stregone, Warlock","1 azione","Contatto","Conc. 1 ora","V, S, M","","Il bersaglio è invisibile finché non attacca o lancia incantesimi.","C","+1 bersaglio per slot superiore."],
+    ["Immagine speculare","2","Illusione","Mago, Stregone, Warlock","1 azione","Personale","1 minuto","V, S","","Tre duplicati illusori assorbono gli attacchi al posto tuo.","",""],
+    ["Oscurità","2","Evocazione","Mago, Stregone, Warlock","1 azione","18 m","Conc. 10 min","V, M","","Oscurità magica in una sfera di 4,5 m: la scurovisione non la penetra.","C",""],
+    ["Silenzio","2","Illusione","Bardo, Chierico, Ranger","1 azione","36 m","Conc. 10 min","V, S","","Sfera di 6 m senza suono: niente incantesimi con componente verbale.","CR",""],
+    ["Ragnatela","2","Evocazione","Mago, Stregone","1 azione","18 m","Conc. 1 ora","V, S, M","","Ragnatele appiccicose in un cubo di 6 m: terreno difficile, TS su Des o trattenuti.","C",""],
+    ["Blocca persone","2","Ammaliamento","Bardo, Chierico, Mago, Stregone, Warlock","1 azione","18 m","Conc. 1 min","V, S, M","","Un umanoide resta paralizzato se fallisce il TS su Saggezza.","C","+1 bersaglio per slot superiore."],
+    ["Frantumare","2","Evocazione","Bardo, Mago, Stregone, Warlock","1 azione","18 m","Istantanea","V, S, M","3d8","Un boato in una sfera di 3 m: danni da tuono, TS su Cos dimezza.","","+1d8 per slot superiore."],
+    ["Freccia acida","2","Evocazione","Mago","1 azione","27 m","Istantanea","V, S, M","4d4","Una freccia di acido: danni immediati e altri a fine turno se colpisce.","","+1d4 per slot superiore."],
+    ["Aiuto","2","Abiurazione","Chierico, Paladino","1 azione","9 m","8 ore","V, S, M","","Tre alleati aumentano PV attuali e massimi di 5.","","+5 PV per slot superiore."],
+    ["Ristorare minore","2","Abiurazione","Bardo, Chierico, Druido, Paladino, Ranger","1 azione","Contatto","Istantanea","V, S","","Termina una malattia o una condizione tra accecato, assordato, paralizzato, avvelenato.","",""],
+    ["Zona di verità","2","Ammaliamento","Bardo, Chierico, Paladino","1 azione","18 m","10 minuti","V, S","","In una sfera di 4,5 m non si può mentire deliberatamente: TS su Carisma.","",""],
+    ["Palla di fuoco","3","Evocazione","Mago, Stregone","1 azione","45 m","Istantanea","V, S, M","8d6","Esplosione in sfera di 6 m: danni da fuoco, TS su Des dimezza.","","+1d6 per slot superiore."],
+    ["Fulmine","3","Evocazione","Mago, Stregone","1 azione","Linea 30 m","Istantanea","V, S, M","8d6","Linea di fulmini: danni da fulmine, TS su Des dimezza.","","+1d6 per slot superiore."],
+    ["Spiriti guardiani","3","Evocazione","Chierico","1 azione","Personale, raggio 4,5 m","Conc. 10 min","V, S, M","3d8","Spiriti protettivi rallentano i nemici vicini: danni radianti o necrotici, TS su Sag dimezza.","C","+1d8 per slot superiore."],
+    ["Parola guaritrice di massa","3","Evocazione","Bardo, Chierico","1 azione bonus","18 m","Istantanea","V","1d4","Fino a sei creature recuperano 1d4 + modificatore di incantatore PV.","","+1d4 per slot superiore."],
+    ["Controincantesimo","3","Abiurazione","Mago, Stregone, Warlock","1 reazione","18 m","Istantanea","S","","Interrompi un incantesimo in lancio; per quelli più forti serve una prova.","","Slot più alto = interrompe incantesimi più forti."],
+    ["Dissolvi magie","3","Abiurazione","Bardo, Chierico, Mago, Stregone, Warlock","1 azione","36 m","Istantanea","V, S","","Termina effetti magici sul bersaglio, con prova per i più forti.","","Slot più alto = termina effetti più forti."],
+    ["Velocità","3","Trasmutazione","Mago, Stregone","1 azione","9 m","Conc. 1 min","V, S, M","","Un alleato: velocità doppia, +2 CA, vantaggio ai TS su Des e un'azione extra limitata.","C",""],
+    ["Volare","3","Trasmutazione","Mago, Stregone, Warlock","1 azione","Contatto","Conc. 10 min","V, S, M","","Il bersaglio ottiene velocità di volo di 18 m.","C","+1 bersaglio per slot superiore."],
+    ["Protezione dall'energia","3","Abiurazione","Chierico, Druido, Mago, Ranger, Stregone","1 azione","Contatto","Conc. 1 ora","V, S","","Resistenza a un tipo di danno tra acido, freddo, fuoco, fulmine, tuono.","C",""],
+    ["Chiaroveggenza","3","Divinazione","Bardo, Chierico, Mago, Stregone","10 minuti","1,5 km","Conc. 10 min","V, S, M","","Un sensore invisibile ti fa vedere o sentire un luogo lontano.","C",""],
+    ["Parlare con i morti","3","Necromanzia","Bardo, Chierico","1 azione","3 m","10 minuti","V, S, M","","Poni fino a cinque domande a un cadavere, che risponde con ciò che sapeva in vita.","",""],
+    ["Rianimare morti","3","Necromanzia","Chierico, Paladino","1 azione","Contatto","Istantanea","V, S, M","","Riporta in vita una creatura morta da non più di 1 minuto, con 1 PV.","",""],
+    ["Porta dimensionale","4","Evocazione","Bardo, Mago, Stregone, Warlock","1 azione","150 m","Istantanea","V","","Ti teletrasporti con un compagno consenziente fino a 150 m.","",""],
+    ["Muro di fuoco","4","Evocazione","Druido, Mago, Stregone","1 azione","36 m","Conc. 1 min","V, S, M","5d8","Un muro di fiamme danneggia chi lo attraversa o vi resta vicino: TS su Des dimezza.","C","+1d8 per slot superiore."],
+    ["Polimorfismo","4","Trasmutazione","Bardo, Druido, Mago, Stregone","1 azione","18 m","Conc. 1 ora","V, S, M","","Trasforma una creatura in una bestia a scelta: TS su Sag per i non consenzienti.","C",""],
+    ["Cono di freddo","5","Evocazione","Mago, Stregone","1 azione","Cono 18 m","Istantanea","V, S, M","8d8","Freddo glaciale a cono: danni da freddo, TS su Cos dimezza.","","+1d8 per slot superiore."],
+    ["Muro di forza","5","Evocazione","Mago","1 azione","36 m","Conc. 10 min","V, S, M","","Un muro invisibile e indistruttibile blocca passaggio e incantesimi.","C",""],
+    ["Teletrasporto","7","Evocazione","Bardo, Mago, Stregone","1 azione","Illimitata","Istantanea","V","","Trasporti il gruppo in un luogo conosciuto, con rischi se è poco familiare.","",""],
+    ["Desiderio","9","Evocazione","Mago, Stregone","1 azione","Personale","Istantanea","V","","Duplica un incantesimo fino all'8° livello o piega la realtà, a caro prezzo.","",""]
+  ];
+  (function initSpells(){
+    var list = document.querySelector("#spellList");
+    if(!list) return;
+    function fill(sel, values){
+      var el = document.querySelector(sel);
+      values.forEach(function(v){
+        var o = document.createElement("option"); o.value = v; o.textContent = v;
+        el.appendChild(o);
+      });
+    }
+    fill("#spellLevel", ["Trucchetto","1","2","3","4","5","7","9"]);
+    fill("#spellSchool", Array.from(new Set(SPELLS.map(function(x){ return x[2]; }))).sort());
+    fill("#spellClass", ["Bardo","Chierico","Druido","Mago","Paladino","Ranger","Stregone","Warlock"]);
+    function upcastFormula(formula){
+      var m = /^(\d+)d(\d+)(.*)$/.exec(formula || "");
+      if(!m) return null;
+      return (parseInt(m[1], 10) + 1) + "d" + m[2] + m[3];
+    }
+    function render(){
+      var q = (document.querySelector("#spellSearch").value || "").toLowerCase();
+      var lv = document.querySelector("#spellLevel").value;
+      var sc = document.querySelector("#spellSchool").value;
+      var cl = document.querySelector("#spellClass").value;
+      var fl = document.querySelector("#spellFlag").value;
+      var favs = state.spellFavs || [];
+      var found = SPELLS.filter(function(x){
+        return (!q || x[0].toLowerCase().indexOf(q) >= 0 ||
+                x[9].toLowerCase().indexOf(q) >= 0) &&
+               (!lv || x[1] === lv) && (!sc || x[2] === sc) &&
+               (!cl || x[3].indexOf(cl) >= 0) &&
+               (!fl || (fl === "fav" ? favs.indexOf(x[0]) >= 0
+                                     : (x[10] || "").indexOf(fl) >= 0));
+      });
+      list.innerHTML = found.length ? found.map(function(x){
+        var fav = favs.indexOf(x[0]) >= 0;
+        var up = (x[1] !== "Trucchetto" && x[11]) ? upcastFormula(x[8]) : null;
+        return '<article class="spell-card"><h4>' + esc(x[0]) +
+          ' <small>' + (x[1] === "Trucchetto" ? "Trucchetto" : "Livello " + x[1]) +
+          " · " + esc(x[2]) + "</small>" +
+          '<button type="button" class="fav" data-spell-fav="' + esc(x[0]) +
+          '" aria-pressed="' + (fav ? "true" : "false") +
+          '" title="Preferito" aria-label="Segna ' + esc(x[0]) + ' come preferito">' +
+          (fav ? "★" : "☆") + "</button></h4>" +
+          '<div class="spell-meta">' + esc(x[3]) + "<br>Tempo: " + esc(x[4]) +
+          " · Gittata: " + esc(x[5]) + " · Durata: " + esc(x[6]) +
+          " · Componenti: " + esc(x[7]) +
+          ((x[10] || "").indexOf("C") >= 0
+            ? ' · <span class="spell-flag">Concentrazione</span>' : "") +
+          ((x[10] || "").indexOf("R") >= 0
+            ? ' · <span class="spell-flag">Rituale</span>' : "") +
+          "</div>" +
+          '<p class="spell-desc">' + esc(x[9]) +
+          (x[11] ? ' <span style="color:var(--muted)">' + esc(x[11]) + "</span>" : "") +
+          "</p>" +
+          '<div class="row">' +
+          (x[8] ? '<button type="button" class="btn small primary" data-spell-roll="' +
+            esc(x[8]) + '" data-spell-name="' + esc(x[0]) + '">🎲 Tira ' + esc(x[8]) + "</button>" : "") +
+          (up ? '<button type="button" class="btn small" data-spell-roll="' + esc(up) +
+            '" data-spell-name="' + esc(x[0]) + ' (+1 slot)">🎲 +1 slot: ' + esc(up) + "</button>" : "") +
+          '<button type="button" class="btn small" data-spell-assign="' + esc(x[0]) +
+          '" data-spell-level="' + esc(x[1]) + '">Alla scheda</button></div></article>';
+      }).join("") : '<p class="dice-hint">Nessun incantesimo trovato con questi filtri.</p>';
+    }
+    window.__braciereRenderSpells = render;
+    ["#spellSearch","#spellLevel","#spellSchool","#spellClass","#spellFlag"]
+      .forEach(function(sel){
+        var el = document.querySelector(sel);
+        el.addEventListener("input", render); el.addEventListener("change", render);
+      });
+    list.addEventListener("click", function(e){
+      var roll = e.target.closest && e.target.closest("[data-spell-roll]");
+      var assign = e.target.closest && e.target.closest("[data-spell-assign]");
+      var favBtn = e.target.closest && e.target.closest("[data-spell-fav]");
+      if(favBtn){
+        var name = favBtn.getAttribute("data-spell-fav");
+        if(!Array.isArray(state.spellFavs)) state.spellFavs = [];
+        var i = state.spellFavs.indexOf(name);
+        if(i >= 0) state.spellFavs.splice(i, 1);
+        else state.spellFavs.push(name);
+        save(); render();
+        return;
+      }
+      if(roll && typeof doRoll === "function")
+        doRoll(roll.getAttribute("data-spell-roll"),
+               roll.getAttribute("data-spell-name"));
+      if(assign){
+        var c = selected();
+        var line = "Incantesimo: " + assign.getAttribute("data-spell-assign") +
+          " (" + (assign.getAttribute("data-spell-level") === "Trucchetto"
+            ? "trucchetto" : "livello " + assign.getAttribute("data-spell-level")) + ")";
+        if((c.notes || "").indexOf(line) < 0)
+          c.notes = ((c.notes || "") + "\n" + line).trim().slice(0, 4000);
+        save(); renderSheet();
+        assign.textContent = "✓ Annotato su " + c.name.split(" ")[0];
+      }
+    });
+    render();
+  })();
+  lastSent = stateJSON(); lastApplied = lastSent;
+})();
+</script>
 </body>
 </html>

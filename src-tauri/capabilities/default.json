@@ -1,12 +1,18 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
-  "description": "Permessi di base delle finestre di Braciere (principale e vista giocatori)",
+  "description": "Permessi di base delle finestre di Braciere (principale, vista giocatori e pannelli staccati)",
   "identifier": "default",
   "permissions": [
     "core:default"
   ],
   "windows": [
     "main",
-    "player"
+    "player",
+    "panel-mappa",
+    "panel-schede",
+    "panel-mostri",
+    "panel-dadi",
+    "panel-iniziativa",
+    "panel-sessione"
   ]
 }
