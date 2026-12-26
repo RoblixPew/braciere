@@ -3,18 +3,128 @@
 Braciere è il tavolo della sessione D&D: mappa caricabile e generabile con
 editor di mappe, schede personaggio, dadi 3D con fisica reale, tracker
 iniziativa/turni, condizioni, mostri e incontri, vista giocatori con
-nebbia di guerra, strumenti di misura e sagome, libreria mappe e note di
-sessione.
+nebbia di guerra, **sessione giocatori collegati** da telefono/browser,
+strumenti di misura e sagome, libreria mappe e note di sessione.
 
 Questa è la versione **desktop vera**: un'app nativa installabile per
 **macOS (universal: Intel + Apple Silicon), Windows e Linux**, costruita in
 Rust con [Tauri 2](https://tauri.app). L'interfaccia è il Braciere attuale,
 incorporato nel binario (`dist/braciere.html`, caricato da un guscio
 iframe `dist/index.html`): l'app funziona
-**offline** e i salvataggi locali restano sul dispositivo, nella cartella
+**offline** (la sessione giocatori collegati richiede internet, vedi
+sotto) e i salvataggi locali restano sul dispositivo, nella cartella
 dati dell'app, tra un riavvio e l'altro.
 
-**Versione: 1.3.2** · Identifier dell'app: `local.mauro.braciere`
+**Versione: 1.4.0** · Identifier dell'app: `local.mauro.braciere`
+
+## Novità della 1.4.0
+
+- **Sessione giocatori collegati**: il DM avvia una sessione con codice
+  (e, da Braciere sul web, link e QR) e il gruppo entra da telefono o
+  browser in sola lettura, in tempo reale: mappa rivelata dalla nebbia,
+  pedine visibili, iniziativa e ultimi tiri. I giocatori possono anche
+  lanciare i dadi dalla loro vista (il tiro lo esegue e lo registra il
+  DM). Niente account e niente server di Braciere: connessione diretta
+  WebRTC tra i dispositivi, con un broker pubblico gratuito che serve
+  solo a farli incontrare. Dettagli e limiti nella sezione dedicata qui
+  sotto.
+- **Link giocatori onesto dall'app desktop**: dall'app desktop (o da
+  file) non esiste un link raggiungibile dai telefoni, quindi Braciere
+  non mostra link/QR finti: mostra il codice, il pulsante diventa
+  «Copia codice» e un avviso spiega che i giocatori devono aprire
+  Braciere dal web e inserire il codice. Link e QR compaiono solo
+  quando la sessione è avviata da Braciere sul web.
+- **WebRTC abilitato nell'app Linux**: WebKitGTK lo tiene spento di
+  default, quindi il guscio Rust lo accende (`enable-webrtc`) nella
+  finestra principale, altrimenti la sessione non partirebbe dal DM
+  desktop Linux. Su Windows (WebView2) e macOS (WKWebView) è già
+  disponibile. Limite onesto: su Linux il supporto WebRTC dipende
+  anche dal runtime di sistema (WebKitGTK + plugin GStreamer webrtc);
+  dove non è esposto — verificato nell'ambiente di build Linux —
+  Braciere lo dice in italiano e indica di avviare la sessione dalla
+  versione web, senza bloccare il resto dell'app.
+- **CSP desktop mirata per la sessione**: la policy di sicurezza della
+  webview consente in `connect-src`, oltre a quanto già previsto, solo
+  `wss://0.peerjs.com` e `https://0.peerjs.com` (segnalazione del broker
+  PeerJS: WebSocket di incontro e richieste HTTPS di servizio) e i
+  server ICE di default PeerJS `stun://stun.l.google.com:19302`,
+  `turn://eu-0.turn.peerjs.com:3478` e
+  `turn://us-0.turn.peerjs.com:3478` (attraversamento NAT). Nessuna
+  apertura generica (`*`, `https:`, `wss:`) e nessun `unsafe-eval`;
+  un test Rust presidia versione e CSP.
+
+## Sessione giocatori collegati
+
+Il gruppo guarda il tavolo dal proprio telefono o browser, in tempo
+reale e in sola lettura, mentre il DM conduce dall'app desktop o da
+Braciere sul web. Serve **internet su entrambi i lati** e la finestra
+del DM deve restare aperta: se la chiudi, la sessione finisce.
+
+### Passi del DM
+
+1. Apri la sezione **Archivio** e la card «Sessione giocatori
+   collegati» (oppure il pulsante «Sessione giocatori» sulla mappa).
+2. Tocca **«Avvia sessione giocatori»**: compare un **codice** del tipo
+   `XXXXX-XXXXX`.
+3. Manda il codice al gruppo. Se hai avviato la sessione da Braciere
+   **sul web**, puoi mandare anche il **link** di invito o far
+   inquadrare il **QR**. Se invece sei nell'**app desktop** (o hai
+   aperto Braciere da file), link e QR non esistono — l'indirizzo
+   interno dell'app non è raggiungibile dai telefoni — e Braciere te lo
+   dice chiaramente: usa «Copia codice» e manda il codice.
+4. Nella card vedi i giocatori collegati con l'orario di ingresso.
+   Da lì puoi **espellere** un giocatore (non potrà rientrare in questa
+   sessione), **rigenerare il codice** (tutti vengono scollegati e
+   serve il codice nuovo) o **chiudere la sessione** (il codice smette
+   di funzionare).
+
+### Passi dei giocatori
+
+1. Apri **Braciere dal web** con `#giocatori` in fondo all'indirizzo,
+   oppure apri direttamente il link/QR ricevuto dal DM (il codice è
+   già compilato).
+2. Inserisci il **tuo nome** (o quello del personaggio) e il **codice
+   sessione**, poi tocca «Entra nella sessione».
+3. La schermata si aggiorna da sola. Se cade la connessione, Braciere
+   riprova a ricollegarsi automaticamente.
+
+### Cosa vedono e cosa non vedono
+
+- **Vedono**: la mappa con la nebbia di guerra applicata, le pedine
+  visibili (personaggi con nome e punti vita; mostri solo come fascia
+  di salute, senza nome né dettagli), l'iniziativa e gli ultimi tiri.
+- **Non vedono**: note e spilli del DM, schede dei personaggi, schede
+  mostro, pedine nascoste o sotto nebbia, la campagna e i suoi file.
+  La vista è in **sola lettura**: dal telefono non si può modificare
+  nulla del tavolo.
+- **Tiro dadi del giocatore**: dalla propria vista il giocatore può
+  chiedere un tiro (es. `1d20+3`); il DM lo valida, lo esegue con i
+  dadi di Braciere e lo registra nella cronologia con il nome del
+  giocatore, così tutti vedono lo stesso risultato.
+
+### Limiti onesti
+
+- La connessione è diretta tra i dispositivi (WebRTC, libreria PeerJS
+  incorporata): un **broker pubblico gratuito** (`0.peerjs.com`) serve
+  solo a far incontrare DM e giocatori, poi i dati viaggiano
+  peer-to-peer (con STUN/TURN pubblici di PeerJS per attraversare i
+  NAT; in quel caso il traffico cifrato può transitare dal relay TURN).
+  Non c'è un server di Braciere: se il broker pubblico è irraggiungibile
+  o sovraccarico, la sessione non parte e Braciere mostra un errore in
+  italiano; riprova più tardi.
+- Reti molto chiuse (NAT simmetrico, firewall aziendali/scolastici,
+  VPN restrittive) possono impedire il collegamento diretto nonostante
+  STUN/TURN: in quel caso prova un'altra rete (es. dati mobili).
+- Il codice è la chiave di accesso: chi lo ha può entrare finché la
+  sessione è aperta. Mandalo solo al gruppo; se gira troppo, rigeneralo
+  o chiudi la sessione.
+- Massimo 12 giocatori collegati contemporaneamente.
+- Dall'app desktop Linux la sessione parte solo se il runtime
+  WebKitGTK/GStreamer del sistema espone WebRTC (il guscio lo abilita,
+  ma non può crearlo dove manca): in caso contrario Braciere mostra
+  l'errore e la sessione va avviata da Braciere sul web. La finestra
+  giocatori locale (#player) e i pannelli staccati non dipendono da
+  WebRTC e funzionano comunque.
 
 ## Novità della 1.3.2
 
@@ -297,7 +407,7 @@ sistemi e carica gli installer come **artifact** della run:
 1. Crea un repository GitHub e carica il contenuto di questa cartella
    (la cartella `.github/` deve stare alla radice del repository).
 2. Vai su **Actions → Build Braciere → Run workflow**
-   (oppure crea un tag `v1.3.2` e fai push: parte da sola).
+   (oppure crea un tag `v1.4.0` e fai push: parte da sola).
 3. A fine run, scarica gli artifact `Braciere-macOS universal`,
    `Braciere-Windows` e `Braciere-Linux`: dentro trovi `.dmg`, `.msi` /
    `-setup.exe`, `.deb` / `.AppImage`.

@@ -2824,6 +2824,29 @@ fn main_window_builder(app: &AppHandle) -> WebviewWindowBuilder<'_, tauri::Wry, 
         .min_inner_size(960.0, 640.0)
         .center()
         .initialization_script(init_script())
+        .on_page_load(|window, _payload| {
+            // Linux/WebKitGTK: WebRTC è spento di default
+            // (enable-webrtc=false) e senza RTCPeerConnection la
+            // sessione giocatori non può partire dall'app desktop:
+            // lo accendiamo a ogni caricamento. Resta il limite del
+            // runtime di sistema: se WebKitGTK/GStreamer non espongono
+            // WebRTC, il frontend mostra un errore in italiano e
+            // indica di avviare la sessione dalla versione web. Su
+            // Windows (WebView2) e macOS (WKWebView) WebRTC è già
+            // disponibile.
+            #[cfg(target_os = "linux")]
+            {
+                use webkit2gtk::{SettingsExt, WebViewExt};
+                let _ = window.with_webview(|platform| {
+                    if let Some(settings) = platform.inner().settings() {
+                        settings.set_enable_webrtc(true);
+                        settings.set_enable_media_stream(true);
+                    }
+                });
+            }
+            #[cfg(not(target_os = "linux"))]
+            let _ = window;
+        })
         .on_navigation(navigation_handler(app.clone()))
         .on_new_window(new_window_handler(app.clone(), "main".to_string()))
 }
@@ -3725,5 +3748,43 @@ mod tests {
             queue.back().unwrap().name,
             format!("C{}", MAX_PENDING_CAMPAIGNS + 2)
         );
+    }
+
+    #[test]
+    fn config_versione_e_csp_sessione_giocatori() {
+        // La versione in tauri.conf.json deve restare allineata a Cargo.
+        let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json"))
+            .expect("tauri.conf.json valido");
+        assert_eq!(config["version"].as_str(), Some(env!("CARGO_PKG_VERSION")));
+        // CSP: la sessione giocatori (PeerJS/WebRTC) richiede solo il
+        // broker pubblico di segnalazione e i server ICE di default
+        // PeerJS; nessuna apertura generica.
+        let csp = config["app"]["security"]["csp"]
+            .as_str()
+            .expect("CSP presente");
+        let connect = csp
+            .split(';')
+            .map(str::trim)
+            .find(|d| d.starts_with("connect-src "))
+            .expect("connect-src presente");
+        for allowed in [
+            "wss://0.peerjs.com",
+            "https://0.peerjs.com",
+            "stun://stun.l.google.com:19302",
+            "turn://eu-0.turn.peerjs.com:3478",
+            "turn://us-0.turn.peerjs.com:3478",
+        ] {
+            assert!(
+                connect.split_whitespace().any(|t| t == allowed),
+                "connect-src deve contenere {allowed}: {connect}"
+            );
+        }
+        for forbidden in ["*", "'unsafe-eval'", "https:", "wss:", "ws:"] {
+            assert!(
+                !connect.split_whitespace().any(|t| t == forbidden),
+                "connect-src non deve contenere {forbidden}: {connect}"
+            );
+        }
+        assert!(!csp.contains("'unsafe-eval'"));
     }
 }
