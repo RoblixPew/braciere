@@ -118,11 +118,12 @@ jobs:
         run: |
           VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
           echo "Versione: $VERSION"
-          find installer -type f | sort
+          mapfile -t FILES < <(find installer -type f ! -path '*/tools/*' | sort)
+          printf '%s\n' "${FILES[@]}"
           if gh release view "v$VERSION" >/dev/null 2>&1; then
-            gh release upload "v$VERSION" installer/* --clobber
+            gh release upload "v$VERSION" "${FILES[@]}" --clobber
           else
-            gh release create "v$VERSION" installer/* \
+            gh release create "v$VERSION" "${FILES[@]}" \
               --title "Braciere $VERSION" \
               --notes "Braciere $VERSION per macOS universal (Intel + Apple Silicon), Windows e Linux. Build non firmate: su Mac tasto destro -> Apri, su Windows Esegui comunque. Vedi README per i dettagli."
           fi
