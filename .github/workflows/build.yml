@@ -1,0 +1,128 @@
+name: Build Braciere
+
+# Compila gli installer per macOS (universal), Windows e Linux, li carica
+# come artifact della run e li pubblica in una Release GitHub v<versione>.
+# Le build NON sono firmate: vedi README.md per gli avvisi di
+# "sviluppatore non verificato" e per come firmare/notarizzare.
+# Avvio: push su main, manuale (Actions -> Build Braciere -> Run workflow)
+# oppure push di un tag di versione, es. v1.1.2.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macOS universal: un unico .dmg per Intel e Apple Silicon.
+          - name: macOS universal
+            os: macos-latest
+            target: universal-apple-darwin
+            args: --target universal-apple-darwin
+            bundles: src-tauri/target/universal-apple-darwin/release/bundle
+          - name: Windows
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            args: ""
+            bundles: src-tauri/target/release/bundle
+          - name: Linux
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            args: ""
+            bundles: src-tauri/target/release/bundle
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Dipendenze di sistema (Linux)
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential \
+            curl wget file libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - name: Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.name == 'macOS universal' && 'aarch64-apple-darwin,x86_64-apple-darwin' || matrix.target }}
+
+      - name: Cache Cargo
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Node.js (per la CLI Tauri)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # Le icone binarie non sono nel repo: si rigenerano dall'icona sorgente
+      # codificata in base64 (src-tauri/icons/app-icon.png.b64).
+      - name: Genera le icone
+        shell: bash
+        run: |
+          npm install --global @tauri-apps/cli@^2
+          node -e "const fs=require('fs');fs.writeFileSync('src-tauri/icons/app-icon.png',Buffer.from(fs.readFileSync('src-tauri/icons/app-icon.png.b64','utf8'),'base64'))"
+          tauri icon src-tauri/icons/app-icon.png -o src-tauri/icons
+
+      - name: Test Rust (logica campagne/backup/recenti)
+        if: matrix.os == 'ubuntu-22.04'
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build Tauri
+        run: tauri build ${{ matrix.args }}
+
+      - name: Carica gli installer come artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Braciere-${{ matrix.name }}
+          path: |
+            ${{ matrix.bundles }}/**/*.dmg
+            ${{ matrix.bundles }}/**/*.msi
+            ${{ matrix.bundles }}/**/*-setup.exe
+            ${{ matrix.bundles }}/**/*.deb
+            ${{ matrix.bundles }}/**/*.AppImage
+            ${{ matrix.bundles }}/**/*.rpm
+          if-no-files-found: error
+
+  release:
+    name: Release GitHub
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Scarica gli installer
+        uses: actions/download-artifact@v4
+        with:
+          path: installer
+          merge-multiple: true
+
+      - name: Pubblica la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "Versione: $VERSION"
+          find installer -type f | sort
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" installer/* --clobber
+          else
+            gh release create "v$VERSION" installer/* \
+              --title "Braciere $VERSION" \
+              --notes "Braciere $VERSION per macOS universal (Intel + Apple Silicon), Windows e Linux. Build non firmate: su Mac tasto destro -> Apri, su Windows Esegui comunque. Vedi README per i dettagli."
+          fi
