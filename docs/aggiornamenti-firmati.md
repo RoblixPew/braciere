@@ -234,3 +234,18 @@ dell'aggiornamento ≠ firma del sistema operativo (Gatekeeper/
 SmartScreen restano finché non ci sono certificati Apple/Microsoft),
 e la chiave privata diventa un segreto critico da custodire per
 sempre.
+
+## Relay TURN dedicato (sessione giocatori)
+
+Diagnostica reale 2026-12-27 (telefono Opera Android, rete mobile):
+broker e DM raggiunti, ICE checking con host/srflx, TURN PeerJS
+pubblico in errore 701 (host lookup/failed), nessun candidato relay,
+connessione fallita anche con relay forzato. Causa: TURN PeerJS
+irraggiungibile da quella rete + CGNAT mobile che blocca il diretto.
+
+Dalla 2.2.0 il relay primario è Open Relay (Metered) su porte
+80/443 UDP/TCP/TLS con credenziali pubbliche documentate; PeerJS
+resta fallback. Per un relay dedicato e garantito serve un account
+gratuito Metered/Open Relay di RoblixPew (20 GB/mese): poi in
+Braciere → Sessione → Diagnostica si incolla l'endpoint credenziali
+HTTPS dell'account (mai chiavi nel repo) e Braciere lo usa in più.

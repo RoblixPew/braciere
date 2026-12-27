@@ -1145,6 +1145,100 @@ pub async fn open_downloaded_update(
     })
 }
 
+
+/// `install_update_and_restart` (2.2.0): installa l'aggiornamento già
+/// scaricato e riavvia Braciere, con il minimo intervento possibile.
+/// Percorso onesto senza updater firmato (chiave privata solo secret
+/// GitHub + workflow: vedi docs/aggiornamenti-firmati.md):
+/// - Windows setup.exe (NSIS): installazione silenziosa /S, poi uscita
+///   (l'installer riavvia/aggiorna i file; SmartScreen può chiedere
+///   conferma perché la build non è firmata Microsoft);
+/// - Windows .msi: msiexec passivo;
+/// - Linux AppImage: sostituisce il file AppImage corrente e riavvia;
+/// - Linux .deb/.rpm: pkexec (chiede password) poi riavvio;
+/// - macOS .dmg: apre l'immagine (trascina in Applicazioni), niente
+///   sostituzione automatica senza firma/notarizzazione.
+/// Il frontend salva la campagna prima di chiamare questo comando.
+#[tauri::command]
+pub async fn install_update_and_restart(
+    app: AppHandle,
+    window: WebviewWindow,
+    path: String,
+) -> Result<OpenedUpdate, String> {
+    ensure_can_mutate(&window, "l'installazione dell'aggiornamento")?;
+    let mut allowed = vec![std::env::temp_dir().join("braciere-aggiornamenti")];
+    if let Ok(dir) = app.path().download_dir() {
+        allowed.push(dir);
+    }
+    let canonical = validate_open_path(Path::new(&path), &allowed)?;
+    let name = canonical
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let lower = name.to_ascii_lowercase();
+    let msg = if lower.ends_with("-setup.exe") {
+        std::process::Command::new(&canonical)
+            .arg("/S")
+            .spawn()
+            .map_err(|e| format!("Avvio installer non riuscito: {e}"))?;
+        "Installazione avviata in silenzio: Braciere si chiude e si aggiorna. Se Windows chiede conferma (build non firmata), accettala.".to_string()
+    } else if lower.ends_with(".msi") {
+        std::process::Command::new("msiexec")
+            .args(["/i", &canonical.display().to_string(), "/passive", "/norestart"])
+            .spawn()
+            .map_err(|e| format!("Avvio installer MSI non riuscito: {e}"))?;
+        "Installazione avviata: Braciere si chiude e si aggiorna.".to_string()
+    } else if lower.ends_with(".appimage") {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&canonical, std::fs::Permissions::from_mode(0o755));
+            if let Ok(current) = std::env::var("APPIMAGE") {
+                let cur = Path::new(&current);
+                if cur != canonical {
+                    std::fs::copy(&canonical, cur).map_err(|e| {
+                        format!("Sostituzione AppImage non riuscita: {e}")
+                    })?;
+                    let _ = std::fs::set_permissions(cur, std::fs::Permissions::from_mode(0o755));
+                }
+                std::process::Command::new(cur)
+                    .spawn()
+                    .map_err(|e| format!("Riavvio nuova versione non riuscito: {e}"))?;
+            } else {
+                std::process::Command::new(&canonical)
+                    .spawn()
+                    .map_err(|e| format!("Avvio nuova versione non riuscito: {e}"))?;
+            }
+        }
+        "Nuova versione installata e riavviata.".to_string()
+    } else if lower.ends_with(".deb") || lower.ends_with(".rpm") {
+        let tool = if lower.ends_with(".deb") { "dpkg" } else { "rpm" };
+        let flag = if lower.ends_with(".deb") { "-i" } else { "-U" };
+        let status = std::process::Command::new("pkexec")
+            .args([tool, flag, &canonical.display().to_string()])
+            .status()
+            .map_err(|e| format!("Installazione non riuscita: {e}"))?;
+        if !status.success() {
+            return Err("Installazione annullata o non riuscita: la versione attuale resta attiva.".to_string());
+        }
+        app.restart();
+    } else {
+        // macOS .dmg e altri: apertura guidata minima.
+        return Ok(OpenedUpdate {
+            path: canonical.display().to_string(),
+            message: open_installer(&app, &canonical)?,
+        });
+    };
+    let out = OpenedUpdate { path: canonical.display().to_string(), message: msg };
+    // Lascia partire l'installer, poi chiudi: i file in uso si liberano.
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(1200));
+        handle.exit(0);
+    });
+    Ok(out)
+}
+
 // ---------------------------------------------------------------------------
 // Test della logica pura (+ due test di rete reali, ignorati di default)
 // ---------------------------------------------------------------------------

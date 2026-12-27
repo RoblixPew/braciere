@@ -15,7 +15,58 @@ iframe `dist/index.html`): l'app funziona
 sotto) e i salvataggi locali restano sul dispositivo, nella cartella
 dati dell'app, tra un riavvio e l'altro.
 
-**Versione: 2.1.0** · Identifier dell'app: `local.mauro.braciere`
+**Versione: 2.2.0**
+
+## Novità della 2.2.0
+
+- **Aggiornamenti automatici veri**: all'avvio Braciere controlla,
+  salva la campagna, scarica, installa e riavvia da solo
+  (disattivabile in Archivio → Aggiornamenti). Windows: installazione
+  silenziosa, con possibile conferma di sicurezza perché la build
+  non è firmata; Linux AppImage si sostituisce e riavvia, .deb/.rpm
+  chiedono la password; Mac: l'immagine va trascinata in
+  Applicazioni. L'updater firmato Tauri resta predisposto in
+  `docs/aggiornamenti-firmati.md` (serve chiave privata come secret
+  GitHub + workflow, mai nel repo).
+- **Collegamento giocatori**: diagnostica passo-passo con verdetto e
+  «Copia diagnostica» ripulita (niente IP/codice), fallback relay
+  forzato al secondo tentativo, **ping mappa** DM e giocatori
+  (sotto nebbia mai ritrasmesso).
+- **Preparazione Lazy** 8 passi nel Diario con segreti/indizi,
+  **schermo DM stampabile** componibile, statistiche e recap
+  automatico dai dati reali.
+- **Homebrew** import/export JSON con provenienza e licenza per voce,
+  badge distinto dai contenuti SRD, **tabelle casuali pesate**.
+- **Luce semplice** (torcia/lanterna/incantesimo/buio con durata
+  sull'orologio del mondo) ed **elevazione** pedine in metri.
+- **Accessibilità/mobile**: target touch 44px, niente zoom iOS sugli
+  input, contrasto pulsanti temi scuri, overflow ridotti.
+- **Debug mirato 2.1.0**: corretti trapelamenti snapshot (nomi
+  NPC/mostri senza pedina, disegno sotto nebbia), immagine mappa
+  persa per backpressure, undo cross-sezione a metà, concentrazione
+  creatura persa al ricarico e altri bug minori.
+
+- **Finestra aggiornamento all'apertura** con novità, conto alla
+  rovescia annullabile, progresso e riavvio; mai con sessione
+  giocatori attiva.
+- **Dadi**: clic nel vassoio lancia da quel punto; tieni premuto,
+  agita e rilascia per lanciare con la velocità del gesto
+  (disattivabile; fisica vera, nessun risultato pre-deciso).
+- **Barra Campagna sempre visibile**: Nuova (vuota o con esempi),
+  Apri, Salva, Salva con nome, Recenti; esempi distinguibili ed
+  eliminabili in blocco con annulla. «I miei mostri e NPC» in
+  sezione Mostri, fuori da Schede.
+- **Magie e Mostri a sottocategorie collassate** con conteggi;
+  ricerca e filtri aprono i risultati. **Guida visiva** con
+  icone/emoji e card espandibili.
+- **Sfondo personalizzabile e OLED nero vero** nelle Impostazioni,
+  contrasto testo automatico.
+- **Il giocatore sceglie il personaggio** all'ingresso (con
+  approvazione del DM o libera, impostabile in Sessione).
+- **Relay giocatori rinforzato**: Open Relay su 80/443 UDP/TCP/TLS
+  come primario dopo la diagnostica reale sul TURN PeerJS
+  irraggiungibile da rete mobile; PeerJS resta fallback.
+- Crediti e licenza intestati a **RoblixPew**.
 
 ## Novità della 2.1.0
 
@@ -718,7 +769,7 @@ AppImage).
 ## Licenza
 
 Il **codice di Braciere** è rilasciato sotto licenza **MIT**:
-Copyright (c) 2026 Mauro (RoblixPew). Testo completo nel file
+Copyright (c) 2026 RoblixPew. Testo completo nel file
 [`LICENSE`](LICENSE) alla radice del progetto: puoi usare, copiare,
 modificare e ridistribuire il codice, anche commercialmente, a patto di
 mantenere l'avviso di copyright e il testo della licenza; il software è

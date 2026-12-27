@@ -3338,7 +3338,8 @@ pub fn run() {
             open_external,
             update::check_for_updates,
             update::download_update,
-            update::open_downloaded_update
+            update::open_downloaded_update,
+            update::install_update_and_restart
         ])
         .setup(|app| {
             // Capability minima della vista giocatori (sola lettura),
