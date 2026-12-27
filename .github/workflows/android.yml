@@ -1,21 +1,29 @@
 name: Braciere Android APK
+
+# APK Android ottimizzato solo arm64 (aarch64) per la release v3.1.0:
+# niente APK universale, niente simboli di debug nelle librerie native,
+# compressione legacy delle .so. Asset: Braciere_3.1.0_android-arm64.apk (< 80 MB).
 on:
   workflow_dispatch:
   push:
     tags:
       - "v*"
+
 permissions:
   contents: write
+
 jobs:
   android-apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - name: Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+
       - name: Android SDK del runner
         run: |
           export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -29,6 +37,7 @@ jobs:
           if [ -z "$SDKMANAGER" ]; then SDKMANAGER=$(command -v sdkmanager); fi
           echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
           yes | "$SDKMANAGER" --licenses || true
+
       - name: Pacchetti SDK e NDK
         run: |
           for attempt in 1 2 3; do
@@ -40,55 +49,110 @@ jobs:
             sleep 20
           done
           echo "NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125" >> "$GITHUB_ENV"
-      - name: Rust + target Android
+
+      - name: Rust + target Android arm64
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+          targets: aarch64-linux-android
+
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+
       - name: Tauri CLI
         run: cargo install tauri-cli --version "^2" --locked
+
       - name: Genera le icone
         run: |
           base64 -d src-tauri/icons/app-icon.png.b64 > src-tauri/icons/app-icon.png
           cargo tauri icon src-tauri/icons/app-icon.png -o src-tauri/icons
+
       - name: Inizializza progetto Android
         run: cargo tauri android init --ci
-      - name: Permessi rete e microfono
-        run: |
-          MANIFEST=src-tauri/gen/android/app/src/main/AndroidManifest.xml
-          grep -q "android.permission.INTERNET" "$MANIFEST" || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.INTERNET" />\n</manifest>#' "$MANIFEST"
-          grep -q "android.permission.RECORD_AUDIO" "$MANIFEST" || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n</manifest>#' "$MANIFEST"
-      - name: Firma release da secret (se presenti)
+
+      - name: Firma release se i secret sono presenti
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/braciere.keystore"
-            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/braciere.keystore" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > src-tauri/gen/android/keystore.properties
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > src-tauri/gen/android/keystore.jks
+            printf 'storeFile=../keystore.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > src-tauri/gen/android/keystore.properties
             echo "SIGNED_RELEASE=1" >> "$GITHUB_ENV"
+            echo "Firma release configurata."
+          else
+            echo "SIGNED_RELEASE=0" >> "$GITHUB_ENV"
+            echo "Nessun secret di firma: build debug firmata automaticamente, installabile per test."
           fi
-      - name: Build APK
+
+      - name: Permessi rete e microfono
         run: |
-          if [ "$SIGNED_RELEASE" = "1" ]; then cargo tauri android build --apk; else cargo tauri android build --apk --debug; fi
-      - name: Raccogli APK
+          MANIFEST=src-tauri/gen/android/app/src/main/AndroidManifest.xml
+          grep -q "android.permission.INTERNET" "$MANIFEST" || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.INTERNET" />\n</manifest>#' "$MANIFEST"
+          grep -q "android.permission.RECORD_AUDIO" "$MANIFEST" || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n</manifest>#' "$MANIFEST"
+          grep -q "android.permission.MODIFY_AUDIO_SETTINGS" "$MANIFEST" || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n</manifest>#' "$MANIFEST"
+          cat "$MANIFEST"
+
+      - name: Ottimizza APK (strip simboli debug, compressione librerie native)
         run: |
-          mkdir -p dist-apk
-          APK=$(find src-tauri/gen/android -name "*universal*.apk" | head -1)
-          [ -z "$APK" ] && APK=$(find src-tauri/gen/android -name "*.apk" | head -1)
-          cp "$APK" dist-apk/Braciere_3.0.0_android.apk
-          ls -lh dist-apk/
-      - uses: actions/upload-artifact@v4
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path("src-tauri/gen/android/app/build.gradle.kts")
+          s = p.read_text()
+          # Il template Tauri tiene i simboli di debug nelle .so (APK enorme):
+          # rimuovendo keepDebugSymbols, AGP li strip-a nel packaging.
+          s = re.sub(r"keepDebugSymbols\s*\+=\s*listOf\([^)]*\)", "", s, flags=re.S)
+          s = re.sub(r'keepDebugSymbols\s*\+=\s*"[^"]*"', "", s)
+          # Comprimi le librerie native dentro l'APK (installazione diretta).
+          if "useLegacyPackaging" not in s and "jniLibs {" in s:
+              s = s.replace("jniLibs {", "jniLibs {\n            useLegacyPackaging = true", 1)
+          p.write_text(s)
+          print(s)
+          PY
+
+      - name: Build APK arm64
+        run: |
+          if [ "$SIGNED_RELEASE" = "1" ]; then cargo tauri android build --apk --target aarch64; else cargo tauri android build --apk --debug --target aarch64; fi
+
+      - name: Rinomina APK e verifica dimensione sotto 80 MB
+        run: |
+          find src-tauri/gen/android -name "*.apk" -exec ls -lh {} \;
+          APK=$(find src-tauri/gen/android -path "*release*" -name "*.apk" | head -1)
+          if [ -z "$APK" ]; then APK=$(find src-tauri/gen/android -name "*.apk" | head -1); fi
+          echo "APK sorgente: $APK"
+          cp "$APK" Braciere_3.1.0_android-arm64.apk
+          ls -lh Braciere_3.1.0_android-arm64.apk
+          SIZE=$(stat -c%s Braciere_3.1.0_android-arm64.apk)
+          echo "Dimensione APK: $SIZE byte"
+          if [ "$SIZE" -ge 80000000 ]; then
+            echo "::error::APK troppo grande: $SIZE byte (limite 80 MB)"
+            exit 1
+          fi
+
+      - name: Carica artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: braciere-android-apk
-          path: dist-apk/Braciere_3.0.0_android.apk
-      - name: Carica nella Release v3.0.0
+          name: Braciere_3.1.0_android-arm64
+          path: Braciere_3.1.0_android-arm64.apk
+          if-no-files-found: error
+
+      - name: Pubblica APK nella release v3.1.0
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload v3.0.0 dist-apk/Braciere_3.0.0_android.apk --clobber || gh release create v3.0.0 dist-apk/Braciere_3.0.0_android.apk --title "Braciere 3.0.0" --notes "Braciere 3.0.0: desktop, online e APK Android."
+          # La release puo' essere creata in parallelo dalla CI desktop (tag):
+          # attendila con calma, poi carica l'asset. Se non esiste ancora,
+          # l'artifact resta disponibile e basta ri-eseguire questo workflow.
+          for attempt in $(seq 1 30); do
+            if gh release view v3.1.0 >/dev/null 2>&1; then
+              gh release upload v3.1.0 Braciere_3.1.0_android-arm64.apk --clobber
+              gh release view v3.1.0 --json assets --jq '.assets[] | "\(.name) \(.size) byte"'
+              exit 0
+            fi
+            echo "Release v3.1.0 non ancora presente (tentativo $attempt/30), attendo 20s"
+            sleep 20
+          done
+          echo "::warning::Release v3.1.0 non trovata: APK disponibile come artifact, ri-eseguire il workflow dopo la creazione della release."
