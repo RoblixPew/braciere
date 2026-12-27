@@ -1,9 +1,9 @@
 name: Braciere Android APK
 
-# APK Android ottimizzato solo arm64 (aarch64) per la release v3.3.0:
+# APK Android ottimizzato solo arm64 (aarch64) per la release v4.0.0:
 # build sempre release (niente APK universale/debug), niente simboli di
 # debug nelle librerie native, compressione legacy delle .so, firma con
-# apksigner. Asset: Braciere_3.3.0_android-arm64.apk (< 80 MB).
+# apksigner. Asset: Braciere_4.0.0_android-arm64.apk (< 80 MB).
 on:
   workflow_dispatch:
   push:
@@ -137,10 +137,10 @@ jobs:
           KEY_ALIAS=$(sed -n 's/^keyAlias=//p' "$PROPS")
           KEY_PASS=$(sed -n 's/^keyPassword=//p' "$PROPS")
           "$BUILD_TOOLS/zipalign" -p -f 4 "$APK" aligned.apk
-          "$BUILD_TOOLS/apksigner" sign --ks src-tauri/gen/android/keystore.jks --ks-pass "pass:$STORE_PASS" --ks-key-alias "$KEY_ALIAS" --key-pass "pass:$KEY_PASS" --out Braciere_3.3.0_android-arm64.apk aligned.apk
-          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs Braciere_3.3.0_android-arm64.apk
-          ls -lh Braciere_3.3.0_android-arm64.apk
-          SIZE=$(stat -c%s Braciere_3.3.0_android-arm64.apk)
+          "$BUILD_TOOLS/apksigner" sign --ks src-tauri/gen/android/keystore.jks --ks-pass "pass:$STORE_PASS" --ks-key-alias "$KEY_ALIAS" --key-pass "pass:$KEY_PASS" --out Braciere_4.0.0_android-arm64.apk aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs Braciere_4.0.0_android-arm64.apk
+          ls -lh Braciere_4.0.0_android-arm64.apk
+          SIZE=$(stat -c%s Braciere_4.0.0_android-arm64.apk)
           echo "Dimensione APK firmato: $SIZE byte"
           if [ "$SIZE" -ge 80000000 ]; then
             echo "::error::APK troppo grande: $SIZE byte (limite 80 MB)"
@@ -150,11 +150,11 @@ jobs:
       - name: Carica artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Braciere_3.3.0_android-arm64
-          path: Braciere_3.3.0_android-arm64.apk
+          name: Braciere_4.0.0_android-arm64
+          path: Braciere_4.0.0_android-arm64.apk
           if-no-files-found: error
 
-      - name: Pubblica APK nella release v3.3.0
+      - name: Pubblica APK nella release v4.0.0
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -162,12 +162,12 @@ jobs:
           # attendila con calma, poi carica l'asset. Se non esiste ancora,
           # l'artifact resta disponibile e basta ri-eseguire questo workflow.
           for attempt in $(seq 1 30); do
-            if gh release view v3.3.0 >/dev/null 2>&1; then
-              gh release upload v3.3.0 Braciere_3.3.0_android-arm64.apk --clobber
-              gh release view v3.3.0 --json assets --jq '.assets[] | "\(.name) \(.size) byte"'
+            if gh release view v4.0.0 >/dev/null 2>&1; then
+              gh release upload v4.0.0 Braciere_4.0.0_android-arm64.apk --clobber
+              gh release view v4.0.0 --json assets --jq '.assets[] | "\(.name) \(.size) byte"'
               exit 0
             fi
-            echo "Release v3.3.0 non ancora presente (tentativo $attempt/30), attendo 20s"
+            echo "Release v4.0.0 non ancora presente (tentativo $attempt/30), attendo 20s"
             sleep 20
           done
-          echo "::warning::Release v3.3.0 non trovata: APK disponibile come artifact, ri-eseguire il workflow dopo la creazione della release."
+          echo "::warning::Release v4.0.0 non trovata: APK disponibile come artifact, ri-eseguire il workflow dopo la creazione della release."
