@@ -864,10 +864,10 @@ const INIT_SCRIPT: &str = r##"
       }
       const panelMatch = internal
         ? hash.match(
-            /^#panel=(mappa|schede|mostri|dadi|iniziativa|sessione|incantesimi|diario)$/
+            /^#panel=(mappa|schede|mostri|dadi|iniziativa|sessione|incantesimi|diario|guida)$/
           ) ||
           String(name || "").match(
-            /^braciere-panel-(mappa|schede|mostri|dadi|iniziativa|sessione|incantesimi|diario)$/
+            /^braciere-panel-(mappa|schede|mostri|dadi|iniziativa|sessione|incantesimi|diario|guida)$/
           )
         : null;
       if (panelMatch) {
@@ -2205,7 +2205,7 @@ fn create_or_focus_player(app: &AppHandle) -> Result<(), String> {
 /// Pannelli staccabili in finestre native separate (1.2.0, incantesimi
 /// dalla 1.3.1, diario dalla 1.5.0: prima il frontend li staccava e il
 /// guscio li rifiutava in silenzio).
-const PANELS: [&str; 8] = [
+const PANELS: [&str; 9] = [
     "mappa",
     "schede",
     "mostri",
@@ -2214,6 +2214,7 @@ const PANELS: [&str; 8] = [
     "sessione",
     "incantesimi",
     "diario",
+    "guida",
 ];
 
 fn panel_title(panel: &str) -> &'static str {
@@ -2225,6 +2226,7 @@ fn panel_title(panel: &str) -> &'static str {
         "iniziativa" => "Braciere — Iniziativa",
         "incantesimi" => "Braciere — Compendio incantesimi",
         "diario" => "Braciere — Diario e generatori",
+        "guida" => "Braciere — Guida del DM",
         _ => "Braciere — Sessione",
     }
 }
@@ -2232,7 +2234,7 @@ fn panel_title(panel: &str) -> &'static str {
 fn panel_size(panel: &str) -> (f64, f64) {
     match panel {
         "mappa" => (1280.0, 820.0),
-        "mostri" | "sessione" | "incantesimi" | "diario" => (620.0, 860.0),
+        "mostri" | "sessione" | "incantesimi" | "diario" | "guida" => (620.0, 860.0),
         "iniziativa" => (560.0, 760.0),
         // 1.5.1: finestra Dadi compatta di default (solo l'essenziale
         // per tirare, editor colori chiuso), liberamente
@@ -3275,7 +3277,7 @@ mod tests {
 
     #[test]
     fn pannello_incantesimi_noto_e_mutabile() {
-        assert_eq!(PANELS.len(), 8);
+        assert_eq!(PANELS.len(), 9);
         assert!(PANELS.contains(&"incantesimi"));
         assert_eq!(
             panel_title("incantesimi"),
@@ -3287,6 +3289,10 @@ mod tests {
         assert_eq!(panel_title("diario"), "Braciere — Diario e generatori");
         assert_eq!(panel_size("diario"), (620.0, 860.0));
         assert!(label_can_mutate("panel-diario"));
+        assert!(PANELS.contains(&"guida"));
+        assert_eq!(panel_title("guida"), "Braciere — Guida del DM");
+        assert_eq!(panel_size("guida"), (620.0, 860.0));
+        assert!(label_can_mutate("panel-guida"));
         assert!(label_can_mutate("main"));
         assert!(!label_can_mutate("player"));
         assert!(!label_can_mutate("panel-archivio"));

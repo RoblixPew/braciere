@@ -15,7 +15,53 @@ iframe `dist/index.html`): l'app funziona
 sotto) e i salvataggi locali restano sul dispositivo, nella cartella
 dati dell'app, tra un riavvio e l'altro.
 
-**Versione: 1.5.1** · Identifier dell'app: `local.mauro.braciere`
+**Versione: 2.0.0** · Identifier dell'app: `local.mauro.braciere`
+
+## Novità della 2.0.0
+
+- **Bestiario completo**: **325 mostri SRD 5.1** cercabili per nome,
+  grado sfida e tipo nella sezione Mostri, con attacchi, tratti,
+  sensi e lingue in italiano breve. «Usa» copia il mostro nelle tue
+  schede modificabili, «In mappa» lo piazza con iniziativa; anche
+  generatore casuale e incontri pescano dal bestiario.
+- **Magie complete**: **335 incantesimi SRD** (trucchetti e livelli
+  1–9) con ricerca, filtri per livello/scuola/classe,
+  concentrazione/rituale, preferiti e tiro danni/cura con dadi veri.
+- **Guida del DM (tasto 0)**: nuova sezione cercabile con **100
+  voci** — monete e cambi, prezzi di equipaggiamento/alloggio/
+  servizi/trasporti, ricompense per livello, CD tipiche, tutte le
+  condizioni, azioni in combattimento, riposo, concentrazione,
+  luce e viaggio, nomi di re/regine/casate e titoli, luoghi,
+  calendario e feste, tabelle rapide e gestione del tavolo. Copia
+  o aggiungi al diario; si stacca in finestra nativa.
+- **Giocatori che muovono la propria pedina**: nella sessione
+  collegati il DM assegna a ogni giocatore un personaggio; il
+  giocatore trascina solo la propria pedina (validazione lato DM,
+  blocco globale o per giocatore, limite opzionale di quadretti per
+  mossa) e vede la propria scheda in sola lettura. Mai schede
+  altrui, note, spilli o HP esatti dei mostri.
+- **Temi e aspetto**: Braciere (segue il sistema), Scuro profondo,
+  Chiaro leggibile, più dimensione testo e densità compatta/comoda
+  in Archivio → Aspetto, ricordati e applicati ovunque.
+- **Ricerca globale Ctrl/Cmd+K**: mostri, magie, guida, personaggi,
+  sezioni e azioni da tastiera; `?` mostra le scorciatoie.
+  Trascina un file `.braciere` o un'immagine mappa nella finestra
+  per aprirli. Eliminazioni con **Annulla**. Sezione ripristinata
+  all'avvio.
+- **Panoramica del gruppo e timer effetti** in Sessione: PV/CA/
+  percezione passiva a colpo d'occhio; timer di concentrazione ed
+  effetti che scalano a ogni turno successivo.
+- **Doppia selezione corretta**: nelle sezioni a tutta finestra
+  resta evidenziata solo la barra dall'alto (prima anche le schede
+  laterali ripetevano la stessa sezione); allineamenti rivisti.
+
+Contenuti: materiale derivato dall'SRD 5.1, tradotto e riassunto.
+This work includes material taken from the System Reference
+Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available
+at https://dnd.wizards.com/resources/systems-reference-document.
+The SRD 5.1 is licensed under the Creative Commons Attribution 4.0
+International License available at
+https://creativecommons.org/licenses/by/4.0/legalcode.
 
 ## Novità della 1.5.1
 
