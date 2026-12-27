@@ -2017,6 +2017,9 @@ fn touch_recent_best_effort(app: &AppHandle, path: &Path) {
 
 fn focus_window(window: &WebviewWindow) {
     let _ = window.show();
+    // `unminimize` esiste solo desktop: su Android/iOS la finestra è
+    // unica e non minimizzabile, show+focus bastano.
+    #[cfg(desktop)]
     let _ = window.unminimize();
     let _ = window.set_focus();
 }
@@ -2175,13 +2178,17 @@ fn player_window_builder(
 ) -> WebviewWindowBuilder<'_, tauri::Wry, AppHandle> {
     let mut builder =
         WebviewWindowBuilder::new(app, "player", WebviewUrl::App("index.html#player".into()));
+    // `window_features` esiste solo desktop (vista correlata Linux,
+    // environment Windows, configurazione webview macOS: stessa
+    // sessione/dati della finestra principale, così localStorage e
+    // BroadcastChannel restano condivisi tra DM e vista giocatori).
+    // Su mobile non c'è una seconda finestra nativa da correlare.
+    #[cfg(desktop)]
     if let Some(features) = features {
-        // Gestisce vista correlata (Linux), environment (Windows) e
-        // configurazione webview (macOS): stessa sessione/dati della
-        // finestra principale, così localStorage e BroadcastChannel
-        // restano condivisi tra DM e vista giocatori.
         builder = builder.window_features(features);
     }
+    #[cfg(mobile)]
+    let _ = features;
     if let Some((x, y)) = secondary_window_position(app, 1100.0, 750.0) {
         builder = builder.position(x, y);
     }
@@ -2466,9 +2473,13 @@ fn panel_window_builder<'a>(
         label,
         WebviewUrl::App(format!("index.html#panel={panel}").into()),
     );
+    // Vedi player_window_builder: `window_features` solo desktop.
+    #[cfg(desktop)]
     if let Some(features) = features {
         builder = builder.window_features(features);
     }
+    #[cfg(mobile)]
+    let _ = features;
     // Finestra nuova (i chiamanti verificano prima che non esista):
     // nessun ciclo di crescita editor ereditato da una vita precedente
     // della stessa label.
@@ -3244,11 +3255,15 @@ fn init_script() -> String {
 /// binario. I salvataggi locali (localStorage) persistono nella
 /// cartella dati dell'app tra un riavvio e l'altro.
 fn main_window_builder(app: &AppHandle) -> WebviewWindowBuilder<'_, tauri::Wry, AppHandle> {
-    WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+    let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Braciere")
         .inner_size(1280.0, 800.0)
-        .min_inner_size(960.0, 640.0)
-        .center()
+        .min_inner_size(960.0, 640.0);
+    // `center` esiste solo desktop: su mobile la finestra è a tutto
+    // schermo e la posizione la decide il sistema.
+    #[cfg(desktop)]
+    let builder = builder.center();
+    builder
         .initialization_script(init_script())
         .on_page_load(|window, _payload| {
             // Linux/WebKitGTK: WebRTC è spento di default
