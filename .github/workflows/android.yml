@@ -1,8 +1,9 @@
 name: Braciere Android APK
 
 # APK Android ottimizzato solo arm64 (aarch64) per la release v3.1.0:
-# niente APK universale, niente simboli di debug nelle librerie native,
-# compressione legacy delle .so. Asset: Braciere_3.1.0_android-arm64.apk (< 80 MB).
+# build sempre release (niente APK universale/debug), niente simboli di
+# debug nelle librerie native, compressione legacy delle .so.
+# Asset: Braciere_3.1.0_android-arm64.apk (< 80 MB).
 on:
   workflow_dispatch:
   push:
@@ -71,7 +72,7 @@ jobs:
       - name: Inizializza progetto Android
         run: cargo tauri android init --ci
 
-      - name: Firma release se i secret sono presenti
+      - name: Firma release (secret o keystore effimero)
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -81,11 +82,15 @@ jobs:
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
             printf '%s' "$KEYSTORE_B64" | base64 -d > src-tauri/gen/android/keystore.jks
             printf 'storeFile=../keystore.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > src-tauri/gen/android/keystore.properties
-            echo "SIGNED_RELEASE=1" >> "$GITHUB_ENV"
-            echo "Firma release configurata."
+            echo "Firma release dai secret configurata."
           else
-            echo "SIGNED_RELEASE=0" >> "$GITHUB_ENV"
-            echo "Nessun secret di firma: build debug firmata automaticamente, installabile per test."
+            # Senza secret NON usare la build debug (APK enorme, simboli inclusi):
+            # build release ottimizzata firmata con keystore effimero del runner.
+            # Nota: firma diversa a ogni run, per aggiornare puo' servire
+            # disinstallare la versione precedente. Con i secret la firma e' stabile.
+            keytool -genkeypair -v -keystore src-tauri/gen/android/keystore.jks -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
+            printf 'storeFile=../keystore.jks\nstorePassword=android\nkeyAlias=androiddebugkey\nkeyPassword=android\n' > src-tauri/gen/android/keystore.properties
+            echo "Nessun secret di firma: keystore effimero, build release installabile."
           fi
 
       - name: Permessi rete e microfono
@@ -102,20 +107,22 @@ jobs:
           import pathlib, re
           p = pathlib.Path("src-tauri/gen/android/app/build.gradle.kts")
           s = p.read_text()
-          # Il template Tauri tiene i simboli di debug nelle .so (APK enorme):
-          # rimuovendo keepDebugSymbols, AGP li strip-a nel packaging.
-          s = re.sub(r"keepDebugSymbols\s*\+=\s*listOf\([^)]*\)", "", s, flags=re.S)
-          s = re.sub(r'keepDebugSymbols\s*\+=\s*"[^"]*"', "", s)
-          # Comprimi le librerie native dentro l'APK (installazione diretta).
-          if "useLegacyPackaging" not in s and "jniLibs {" in s:
-              s = s.replace("jniLibs {", "jniLibs {\n            useLegacyPackaging = true", 1)
+          # Il template Tauri tiene i simboli di debug nelle .so
+          # (jniLibs.keepDebugSymbols.add(...)): rimuovili, AGP li strip-a.
+          s = re.sub(r"[^\n]*keepDebugSymbols[^\n]*\n", "", s)
+          # Comprimi le librerie native dentro l'APK release (legacy packaging).
+          if "useLegacyPackaging" not in s:
+              s = s.replace(
+                  'getByName("release") {',
+                  'getByName("release") {\n            packaging {\n                jniLibs {\n                    useLegacyPackaging = true\n                }\n            }',
+                  1,
+              )
           p.write_text(s)
           print(s)
           PY
 
-      - name: Build APK arm64
-        run: |
-          if [ "$SIGNED_RELEASE" = "1" ]; then cargo tauri android build --apk --target aarch64; else cargo tauri android build --apk --debug --target aarch64; fi
+      - name: Build APK arm64 release
+        run: cargo tauri android build --apk --target aarch64
 
       - name: Rinomina APK e verifica dimensione sotto 80 MB
         run: |
