@@ -16,14 +16,14 @@ var sortedInitiative = _combat.sortedInitiative;
 var state = null;
 function configure(deps) { if (deps && deps.state) state = deps.state; }
 
-/* [verbatim] findEntity — index.html:10859 */
+/* [verbatim] findEntity — index.html:10945 */
 function findEntity(kind, id){
   var list = kind === "creature" ? state.creatures : state.characters;
   if(!Array.isArray(list)) return null;
   return list.filter(function(x){ return x && x.id === id; })[0] || null;
 }
 
-/* [verbatim] allEntities — index.html:10864 */
+/* [verbatim] allEntities — index.html:10950 */
 function allEntities(){
   var chars = Array.isArray(state.characters) ? state.characters : [];
   var creatures = Array.isArray(state.creatures) ? state.creatures : [];
@@ -31,7 +31,7 @@ function allEntities(){
     .concat(creatures.map(function(c){ return { kind:"creature", obj:c }; }));
 }
 
-/* [verbatim] pointInShape — index.html:11419 */
+/* [verbatim] pointInShape — index.html:11505 */
 function pointInShape(p, shape){
   if(shape.type === "cells"){
     var cell = shape.cell || 25;
@@ -46,7 +46,7 @@ function pointInShape(p, shape){
   return Math.hypot(p.x - shape.x, p.y - shape.y) <= shape.r;
 }
 
-/* [verbatim] pointFogged — index.html:11432 */
+/* [verbatim] pointFogged — index.html:11518 */
 function pointFogged(p, fog){
   fog = fog || state.fog;
   if(!fog || fog.mode !== "fog") return false;
@@ -57,7 +57,7 @@ function pointFogged(p, fog){
   return fogged;
 }
 
-/* [verbatim] buildPlayerSnapshot — index.html:12670 */
+/* [verbatim] buildPlayerSnapshot — index.html:12756 */
 function buildPlayerSnapshot(){
   var map = state.map || {};
   var grid = state.grid || {};
@@ -87,6 +87,8 @@ function buildPlayerSnapshot(){
       /* aspetto 3D scelto dal DM (modello/arma/colori): solo pedine
          già visibili, campi sanificati, nessun segreto */
       look3d: sanitizeLook3d(o.look3d),
+      rot: ((tok.rot || 0) % 360 + 360) % 360,
+      scalePct: clamp(tok.scalePct || 100, 40, 300),
       isChar: e.kind === "char"
     };
   });
@@ -229,7 +231,7 @@ function buildPlayerSnapshot(){
   };
 }
 
-/* [verbatim] snapshotFingerprint — index.html:12846 */
+/* [verbatim] snapshotFingerprint — index.html:12934 */
 function snapshotFingerprint(snap){
   try{
     var light = {
@@ -247,7 +249,7 @@ function snapshotFingerprint(snap){
       }),
       tokens: snap.tokens.map(function(t){
         return { id:t.id || "", name:t.name, color:t.color, x:t.x, y:t.y, hpPct:t.hpPct, hpBand:t.hpBand,
-                 conditions:t.conditions, defeated:t.defeated, isChar:t.isChar,
+                 conditions:t.conditions, defeated:t.defeated, isChar:t.isChar, rot:t.rot||0, scalePct:t.scalePct||100,
                  look3d:t.look3d || null,
                  portrait: t.portrait
                    ? t.portrait.length + ":" + t.portrait.slice(-24) : "" };
@@ -257,10 +259,10 @@ function snapshotFingerprint(snap){
   }catch(e){ return null; }
 }
 
-/* [verbatim] CODE_RE — index.html:49633 */
+/* [verbatim] CODE_RE — index.html:49983 */
 var CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$/;
 
-/* [verbatim] parseInvite — index.html:49634 */
+/* [verbatim] parseInvite — index.html:49984 */
 function parseInvite(text){
   var raw = String(text == null ? "" : text).trim();
   if(!raw) return "";
@@ -280,13 +282,13 @@ function parseInvite(text){
   return "";
 }
 
-/* [verbatim] formatCode — index.html:49652 */
+/* [verbatim] formatCode — index.html:50002 */
 function formatCode(code){
   code = String(code || "");
   return code.length > 5 ? code.slice(0,5) + "-" + code.slice(5) : code;
 }
 
-/* [verbatim] permissionsOf — index.html:49656 */
+/* [verbatim] permissionsOf — index.html:50006 */
 function permissionsOf(snap){
   var p = (snap && ((snap.you && snap.you.permissions) ||
                     snap.permissions)) || {};
@@ -294,7 +296,7 @@ function permissionsOf(snap){
            target: p.target === true };
 }
 
-/* [verbatim] formulaFromPrep — index.html:49662 */
+/* [verbatim] formulaFromPrep — index.html:50012 */
 function formulaFromPrep(prep, mod){
   var parts = [], total = 0;
   [100,20,12,10,8,6,4].forEach(function(s){
@@ -308,7 +310,7 @@ function formulaFromPrep(prep, mod){
   return f;
 }
 
-/* [verbatim] phaseOf — index.html:49674 */
+/* [verbatim] phaseOf — index.html:50024 */
 function phaseOf(statusText, welcomed, connecting){
   if(welcomed) return 4;
   var m = /Fase\s*(\d)\s*\/\s*4/i.exec(String(statusText || ""));
@@ -316,19 +318,19 @@ function phaseOf(statusText, welcomed, connecting){
   return connecting ? 1 : 0;
 }
 
-/* [verbatim] num — index.html:49680 */
+/* [verbatim] num — index.html:50030 */
 function num(v, d){ v = +v; return isFinite(v) ? v : (d || 0); }
 
-/* [verbatim] str — index.html:49681 */
+/* [verbatim] str — index.html:50031 */
 function str(v, n){ return String(v == null ? "" : v).slice(0, n || 200); }
 
-/* [verbatim] dataImg — index.html:49682 */
+/* [verbatim] dataImg — index.html:50032 */
 function dataImg(v){
   return (typeof v === "string" &&
     /^data:image\/(png|jpe?g|gif|webp);base64,/i.test(v)) ? v : "";
 }
 
-/* [verbatim] cleanPoints — index.html:49686 */
+/* [verbatim] cleanPoints — index.html:50036 */
 function cleanPoints(points){
   if(!Array.isArray(points)) return [];
   return points.slice(0, 400).map(function(p){
@@ -336,7 +338,7 @@ function cleanPoints(points){
   });
 }
 
-/* [verbatim] cleanDrawingObject — index.html:49692 */
+/* [verbatim] cleanDrawingObject — index.html:50042 */
 function cleanDrawingObject(o){
   if(!o || typeof o !== "object") return null;
   if(o.secret) return null;
@@ -352,7 +354,7 @@ function cleanDrawingObject(o){
     width:num(o.width), seed:num(o.seed) };
 }
 
-/* [verbatim] cleanFog — index.html:49706 */
+/* [verbatim] cleanFog — index.html:50056 */
 function cleanFog(fog){
   if(!fog || fog.mode !== "fog" || !Array.isArray(fog.ops))
     return { mode:"none", ops:[] };
@@ -368,7 +370,7 @@ function cleanFog(fog){
   }) };
 }
 
-/* [verbatim] cleanLook3d — index.html:49720 */
+/* [verbatim] cleanLook3d — index.html:50070 */
 function cleanLook3d(raw){
   if(!raw || typeof raw !== "object") return undefined;
   var id=function(v){ return typeof v==="string" && /^[a-z0-9-]{1,40}$/.test(v) ? v : ""; };
@@ -386,7 +388,7 @@ function cleanLook3d(raw){
   return Object.keys(out).length ? out : undefined;
 }
 
-/* [verbatim] sanitizeSnapshot — index.html:49736 */
+/* [verbatim] sanitizeSnapshot — index.html:50086 */
 function sanitizeSnapshot(snap){
   if(!snap || typeof snap !== "object" || !snap.map ||
      typeof snap.map !== "object") return null;

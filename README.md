@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Versione 4.0.0</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA) · 🌐 Web<br>
+  <b>Versione 4.0.1</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA) · 🌐 Web<br>
   Codice sotto licenza <a href="LICENSE">MIT</a> © 2026 RoblixPew
 </p>
 
@@ -121,7 +121,12 @@ Braciere, in Sessione.
 Dettaglio completo (passi, cosa vedono i giocatori, limiti onesti) più
 sotto, in «Sessione giocatori collegati».
 
-## 🆕 Novità della 4.0.0 — ultimo controllo UI/debug
+## 🆕 Novità della 4.0.1 — mappa in tempo reale, pedine ruotabili
+- Mappa DM→giocatori in tempo reale: pedine, nebbia, porte, oggetti e disegni con delta leggeri (~30 fps, interpolazione).
+- Pedine ruotabili 2D/3D: maniglia ↻, R / Maiusc+R, Alt+trascina in 3D, slider; orientamento salvato e sincronizzato.
+- Pedine e oggetti 3D ridimensionabili: maniglia ⤢, slider, Alt+rotella, limiti 40–300% / 16–300; salvato e sincronizzato.
+
+## Novità della 4.0.0 — ultimo controllo UI/debug
 
 - Segnala/Freccia/Disegna/Pulisci segni/Chat in dock statico sotto la mappa: mai sopra pannelli, pedine, dadi o navigazione.
 - Audit UI desktop/mobile/giocatori/finestre, scala z-index corretta, nav mobile ancorata, orologio/badge senza sovrapposizioni.
