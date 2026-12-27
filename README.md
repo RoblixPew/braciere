@@ -15,7 +15,76 @@ iframe `dist/index.html`): l'app funziona
 sotto) e i salvataggi locali restano sul dispositivo, nella cartella
 dati dell'app, tra un riavvio e l'altro.
 
-**Versione: 2.0.0** · Identifier dell'app: `local.mauro.braciere`
+**Versione: 2.1.0** · Identifier dell'app: `local.mauro.braciere`
+
+## Novità della 2.1.0
+
+- **Pedine sulla mappa corrette**: il centro del disco è il punto
+  mappa (prima, con nomi lunghi o zoom basso, la pedina risultava
+  spostata di lato e si afferrava male); trascinamento con punto di
+  presa reale anche per la pedina del giocatore collegato (niente
+  salto al centro del dito); fine pinch con un dito rimasto continua
+  come pan senza sollevare; se trascini una pedina, la sincronizzazione
+  dalle altre finestre non te la strappa di mano (niente jitter);
+  limite quadretti per mossa misurato dall'inizio della mossa.
+- **Finestra Dadi ingrandibile quanto vuoi**: rimosso il tetto
+  artificiale (2400×1800); il palco e il vassoio fisico crescono con
+  la finestra, anche grande/ultrawide, e la dimensione scelta viene
+  ritrovata alla riapertura. Minimi più bassi per tutti i pannelli
+  (Dadi 320×420). Aprendo «Personalizza finitura» la finestra cresce
+  solo se serve e non viene mai rimpicciolita contro la tua volontà.
+- **Dadi essenziali e nome del tiro**: impostazioni e cronologia si
+  nascondono indipendentemente e la scelta è ricordata tra riavvii
+  (separata tra finestra principale e pannello staccato, che parte
+  dall'essenziale). Ogni tiro può avere un nome (con suggerimenti
+  rapidi), rinominabile in cronologia, con stella per gli importanti,
+  filtro «solo importanti» e nomi precompilati; i tiri dei giocatori
+  collegati portano il loro nome.
+- **Annulla contestuale per sezione**: Ctrl+Z/Ctrl+Shift+Z agiscono
+  sulla sezione in cui stai lavorando, con etichetta dell'azione
+  annullata/ripristinata; nei campi di testo resta l'annulla nativo.
+- **Mostri nascosti finché non li riveli**: le pedine mostro nuove
+  nascono nascoste ai giocatori, con indicatore e «Mostra ai
+  giocatori» sulla pedina; i nomi nascosti non trapelano nemmeno da
+  iniziativa o cronologia tiri. «Rivela/nascondi stanza» per la nebbia
+  di un'intera stanza.
+- **NPC dedicati**: personaggi non giocanti con pedina visibile ai
+  giocatori di default; segreti, leva e note restano solo del DM e
+  non entrano mai nello snapshot inviato ai giocatori.
+- **Sessione giocatori più solida**: configurazione ICE esplicita
+  uguale su entrambi i lati, secondo tentativo con relay forzato e
+  terzo con la configurazione predefinita, timeout per fase, id di
+  sessione deterministico identico su ogni dispositivo, diagnostica
+  ICE passo-passo copiabile, snapshot leggero con backpressure su
+  rete lenta. Il pulsante «Sessione giocatori» dalla Mappa funziona
+  su desktop, telefono e finestra Mappa staccata.
+- **Scheda più completa**: classe/stirpe (specie), sottoclasse,
+  background e talento selezionabili da liste SRD 5.2.1 con testo
+  libero sempre modificabile; magie in scheda con slot, preparate e
+  CD; creazione guidata e salita di livello assistita (proposta da
+  confermare, niente automatismi nascosti).
+- **Mostri modificabili e «I miei mostri e NPC»**: raccolta
+  personale riutilizzabile; «Schiera incontro» piazza l'incontro in
+  mappa con iniziativa.
+- **Strumenti di sessione**: handout/documenti da mostrare ai
+  giocatori, concentrazione e condizioni con scadenza a turni,
+  scheda del proprio personaggio sul telefono, negozio e bottino
+  assegnabile, orologio del mondo, fazioni con clock di minaccia
+  (condivisibili ai giocatori solo se lo decidi tu).
+- **Impostazioni dedicate e interfaccia personalizzabile**: tema,
+  colore d'accento, dimensione testo, densità, dimensione pedine e
+  nomi, ordine/visibilità delle sezioni, lato e larghezza pannello,
+  animazioni ridotte, contrasto alto, ripristina predefiniti;
+  profili di disposizione Combattimento / Esplorazione /
+  Preparazione. Tutto ricordato e sincronizzato tra finestre.
+- **Licenze chiare**: codice di Braciere sotto licenza MIT (file
+  `LICENSE`, testo anche in Archivio); contenuti SRD con attribuzione
+  Creative Commons separata (vedi sotto).
+- **Braciere sul web (GitHub Pages)**: https://roblixpew.github.io/braciere/
+  I giocatori aprono https://roblixpew.github.io/braciere/#giocatori dal
+  telefono/browser, inseriscono nome e codice sessione e entrano senza
+  account e senza installare nulla. Con `#join=CODICE` in fondo
+  all'indirizzo il codice è già compilato.
 
 ## Novità della 2.0.0
 
@@ -431,6 +500,8 @@ campagna oltre i 50 MB vengono rifiutati con un errore esplicito.
 
 ```
 braciere-desktop/
+├── LICENSE                 # licenza MIT del codice Braciere
+├── README.md
 ├── dist/
 │   ├── index.html          # guscio iframe (evita la collisione isTauri)
 │   └── braciere.html       # frontend Braciere (file unico autocontenuto)
@@ -643,3 +714,25 @@ AppImage).
   salvo nuovi comandi nativi richiesti dal frontend.
 - **Icona**: sorgente in `src-tauri/icons/app-icon.png` (1024×1024); il set
   completo (PNG, `.ico`, `.icns`) è già generato nella stessa cartella.
+
+## Licenza
+
+Il **codice di Braciere** è rilasciato sotto licenza **MIT**:
+Copyright (c) 2026 Mauro (RoblixPew). Testo completo nel file
+[`LICENSE`](LICENSE) alla radice del progetto: puoi usare, copiare,
+modificare e ridistribuire il codice, anche commercialmente, a patto di
+mantenere l'avviso di copyright e il testo della licenza; il software è
+fornito «così com'è», senza garanzia.
+
+La licenza MIT copre solo il codice di Braciere, non tutto ciò che
+l'app contiene:
+
+- **Contenuti SRD**: il materiale derivato dal System Reference
+  Document 5.1 / 5.2 (SRD 5.1 / SRD 5.2) di Wizards of the Coast LLC
+  resta sotto **Creative Commons Attribution 4.0 International
+  (CC-BY 4.0)**, con la sua attribuzione separata — riportata qui
+  sopra (sezione «Novità della 2.0.0») e nell'app — che resta
+  invariata e non è sostituita né coperta dalla licenza MIT.
+- **Librerie di terze parti**: PeerJS, Three.js e le altre librerie
+  incorporate o usate da Braciere restano sotto le rispettive
+  licenze (MIT per PeerJS e Three.js), con i loro avvisi di copyright.

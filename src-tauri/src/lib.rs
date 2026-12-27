@@ -2093,7 +2093,10 @@ fn clamp_window_position(
 /// click «Stacca» sembra non fare nulla. Coordinate logiche, limitate
 /// all'area di lavoro del monitor della principale: con un monitor a
 /// sinistra di quello primario le coordinate sono negative e un
-/// semplice `.max(0)` spedirebbe la finestra sull'altro schermo.
+/// semplice `.max(0)` spedirebbe la finestra sull'altro schermo. Si
+/// limita solo la posizione, mai la misura: una finestra ricordata più
+/// grande dell'area nasce allineata all'origine e deborda, libera di
+/// essere spostata/ingrandita a mano oltre.
 fn secondary_window_position(app: &AppHandle, width: f64, height: f64) -> Option<(f64, f64)> {
     let main = app.get_webview_window("main")?;
     let scale = main.scale_factor().ok().filter(|s| *s > 0.0)?;
@@ -2245,19 +2248,135 @@ fn panel_size(panel: &str) -> (f64, f64) {
 }
 
 fn panel_min_size(panel: &str) -> (f64, f64) {
+    // 2.1.0: minimi più bassi e sensati (la finestra Dadi compatta deve
+    // poter stare in un angolo dello schermo); nessun massimo, vedi
+    // `sanitize_panel_size`.
     match panel {
-        "dadi" => (380.0, 520.0),
-        _ => (420.0, 480.0),
+        "dadi" => (320.0, 420.0),
+        "mappa" => (480.0, 360.0),
+        _ => (340.0, 400.0),
     }
 }
 
+/// Guardia anti-corruzione per le dimensioni pannello: ben oltre
+/// qualsiasi schermo reale o span multi-monitor (un 4K è 3840 logici a
+/// scala 100%, tre 4K affiancati 11520), serve solo a non passare al
+/// sistema operativo valori assurdi da un file danneggiato. NON è un
+/// tetto d'uso: fino a qui la misura scelta da Mauro passa intatta.
+const PANEL_SIZE_SANITY_MAX: f64 = 16384.0;
+
 /// Dimensioni finestra pannello ricordate tra un'apertura e l'altra
 /// (`panel-sizes.json` nella cartella dati): Mauro può ingrandire la
-/// finestra Dadi (o un altro pannello) e la ritrova com'era.
-fn clamp_panel_size(width: f64, height: f64) -> (f64, f64) {
-    let w = if width.is_finite() { width } else { 560.0 };
-    let h = if height.is_finite() { height } else { 760.0 };
-    (w.clamp(360.0, 2400.0), h.clamp(420.0, 1800.0))
+/// finestra Dadi (o un altro pannello) quanto vuole — 2.1.0, prima un
+/// clamp a 2400×1800 la tagliava alla riapertura e nel resize
+/// programmatico — e la ritrova com'era. Qui si correggono solo valori
+/// impossibili: non finiti o non positivi tornano alla misura di
+/// default del pannello, sotto il minimo si sale al minimo (così la
+/// misura ricordata non confligge con `min_inner_size`), sopra la
+/// guardia anti-corruzione si scende a quella.
+fn sanitize_panel_size(panel: &str, width: f64, height: f64) -> (f64, f64) {
+    let (default_w, default_h) = panel_size(panel);
+    let (min_w, min_h) = panel_min_size(panel);
+    let w = if width.is_finite() && width > 0.0 {
+        width
+    } else {
+        default_w
+    };
+    let h = if height.is_finite() && height > 0.0 {
+        height
+    } else {
+        default_h
+    };
+    (
+        w.clamp(min_w, PANEL_SIZE_SANITY_MAX),
+        h.clamp(min_h, PANEL_SIZE_SANITY_MAX),
+    )
+}
+
+/// Crescita programmatica in corso per un pannello (editor finitura
+/// Dadi): misura prima della crescita (`baseline`) e misura applicata
+/// dal guscio (`applied`). Serve a garantire lato guscio che la
+/// chiusura dell'editor non rimpicciolisca mai la finestra contro la
+/// volontà di Mauro, anche se il frontend perdesse il conto (resize
+/// manuale entro la sua finestra di soppressione, stato perso): il
+/// ritorno alla misura precedente è ammesso solo se la finestra è
+/// ancora esattamente alla misura applicata dal guscio.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct ProgrammaticPanelResize {
+    baseline: (f64, f64),
+    applied: (f64, f64),
+}
+
+static PROGRAMMATIC_PANEL_RESIZES: Mutex<
+    std::collections::BTreeMap<String, ProgrammaticPanelResize>,
+> = Mutex::new(std::collections::BTreeMap::new());
+
+fn clear_programmatic_panel_resize(panel: &str) {
+    PROGRAMMATIC_PANEL_RESIZES
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .remove(panel);
+}
+
+/// Tolleranza (px logici) per arrotondamenti scala/DPI nel confronto
+/// tra misura richiesta e misura reale della finestra.
+const PANEL_RESIZE_TOLERANCE: f64 = 2.0;
+
+/// Decide un resize programmatico: restituisce la misura da applicare
+/// (`None` = non toccare la finestra) e il nuovo stato tracciato.
+///
+/// - Se un ciclo è in corso ma la finestra non è più alla misura
+///   applicata dal guscio, Mauro è intervenuto a mano (o il sistema ha
+///   imposto la sua misura): si rifiuta qualsiasi ulteriore resize
+///   programmatico del ciclo e lo si chiude. Senza questa regola, dopo
+///   un rimpicciolimento manuale il «ritorno alla baseline» farebbe
+///   ricrescere la finestra contro la sua volontà.
+/// - Crescita (anche in una sola dimensione): si applica il massimo
+///   per dimensione tra misura attuale e richiesta, così una finestra
+///   già più grande del target editor non viene mai rimpicciolita per
+///   «farla crescere». La `baseline` di una crescita già in corso si
+///   conserva.
+/// - Misura uguale all'attuale: nessun intervento, stato invariato.
+/// - Rimpicciolimento: ammesso solo come ritorno da una crescita del
+///   guscio (finestra ancora alla misura applicata, vedi sopra). In
+///   ogni altro caso si rifiuta: la finestra resta com'è.
+fn panel_resize_decision(
+    current: (f64, f64),
+    target: (f64, f64),
+    tracked: Option<ProgrammaticPanelResize>,
+) -> (Option<(f64, f64)>, Option<ProgrammaticPanelResize>) {
+    if let Some(t) = tracked {
+        let at_applied = (current.0 - t.applied.0).abs() <= PANEL_RESIZE_TOLERANCE
+            && (current.1 - t.applied.1).abs() <= PANEL_RESIZE_TOLERANCE;
+        if !at_applied {
+            return (None, None);
+        }
+    }
+    let grows = target.0 > current.0 + PANEL_RESIZE_TOLERANCE
+        || target.1 > current.1 + PANEL_RESIZE_TOLERANCE;
+    if grows {
+        let applied = (current.0.max(target.0), current.1.max(target.1));
+        let baseline = tracked.map(|t| t.baseline).unwrap_or(current);
+        return (
+            Some(applied),
+            Some(ProgrammaticPanelResize { baseline, applied }),
+        );
+    }
+    let same = (target.0 - current.0).abs() <= PANEL_RESIZE_TOLERANCE
+        && (target.1 - current.1).abs() <= PANEL_RESIZE_TOLERANCE;
+    if same {
+        return (None, tracked);
+    }
+    // Rimpicciolimento: solo ritorno pulito da una crescita del guscio.
+    match tracked {
+        Some(t)
+            if (current.0 - t.applied.0).abs() <= PANEL_RESIZE_TOLERANCE
+                && (current.1 - t.applied.1).abs() <= PANEL_RESIZE_TOLERANCE =>
+        {
+            (Some(target), None)
+        }
+        _ => (None, None),
+    }
 }
 
 fn panel_sizes_path(data_dir: &Path) -> PathBuf {
@@ -2288,7 +2407,7 @@ fn load_panel_sizes_from(data_dir: &Path) -> HashMap<String, (f64, f64)> {
         ) else {
             continue;
         };
-        out.insert(panel.clone(), clamp_panel_size(w, h));
+        out.insert(panel.clone(), sanitize_panel_size(panel, w, h));
     }
     out
 }
@@ -2298,7 +2417,7 @@ fn save_panel_size_to(data_dir: &Path, panel: &str, width: f64, height: f64) -> 
         return Err(format!("Pannello sconosciuto: {panel}"));
     }
     let mut sizes = load_panel_sizes_from(data_dir);
-    sizes.insert(panel.to_string(), clamp_panel_size(width, height));
+    sizes.insert(panel.to_string(), sanitize_panel_size(panel, width, height));
     let serializable: HashMap<&str, [f64; 2]> = sizes
         .iter()
         .map(|(k, (w, h))| (k.as_str(), [*w, *h]))
@@ -2327,6 +2446,15 @@ fn panel_window_builder<'a>(
     if let Some(features) = features {
         builder = builder.window_features(features);
     }
+    // Finestra nuova (i chiamanti verificano prima che non esista):
+    // nessun ciclo di crescita editor ereditato da una vita precedente
+    // della stessa label.
+    clear_programmatic_panel_resize(panel);
+    // Misura ricordata intatta anche se più grande dello schermo del
+    // monitor principale: la posizione viene limitata all'area di
+    // lavoro (`secondary_window_position`), la misura no — e nessun
+    // `max_inner_size`: l'ingrandimento manuale è libero, decide il
+    // sistema operativo.
     let (w, h) = stored_panel_size(app, panel).unwrap_or_else(|| panel_size(panel));
     let (min_w, min_h) = panel_min_size(panel);
     let hash_script = format!(
@@ -2708,6 +2836,7 @@ async fn close_panel_window(
         win.close()
             .map_err(|e| format!("Impossibile chiudere il pannello {panel}: {e}"))?;
     }
+    clear_programmatic_panel_resize(&panel);
     Ok(())
 }
 
@@ -2725,6 +2854,10 @@ fn ensure_own_panel(window: &WebviewWindow, panel: &str) -> Result<(), String> {
 }
 
 /// Ricorda la dimensione scelta da Mauro per una finestra pannello.
+/// Il frontend la invoca solo per resize manuali (quelli programmatici
+/// dell'editor sono soppressi lato frontend): è quindi anche il segnale
+/// che Mauro ha preso in mano la finestra, e chiude un eventuale ciclo
+/// di crescita editor tracciato dal guscio.
 #[tauri::command]
 async fn remember_panel_size(
     app: AppHandle,
@@ -2734,13 +2867,17 @@ async fn remember_panel_size(
     height: f64,
 ) -> Result<(), String> {
     ensure_own_panel(&window, &panel)?;
+    clear_programmatic_panel_resize(&panel);
     let dir = app_data_dir(&app)?;
     save_panel_size_to(&dir, &panel, width, height)
 }
 
 /// Ridimensiona la finestra pannello stessa (1.5.1: aprendo
 /// «Personalizza finitura» la finestra Dadi cresce per dare spazio
-/// all'editor, chiudendolo torna alla misura precedente).
+/// all'editor, chiudendolo torna alla misura precedente). 2.1.0:
+/// nessun tetto alla crescita e mai un rimpicciolimento contro la
+/// volontà di Mauro — vedi `panel_resize_decision`. Un rimpicciolimento
+/// rifiutato non è un errore: la finestra resta com'è, in silenzio.
 #[tauri::command]
 async fn resize_panel_window(
     window: WebviewWindow,
@@ -2749,10 +2886,60 @@ async fn resize_panel_window(
     height: f64,
 ) -> Result<(), String> {
     ensure_own_panel(&window, &panel)?;
-    let (w, h) = clamp_panel_size(width, height);
-    window
-        .set_size(tauri::LogicalSize::new(w, h))
-        .map_err(|e| format!("Impossibile ridimensionare la finestra {panel}: {e}"))
+    let target = sanitize_panel_size(&panel, width, height);
+    // Misura attuale in px logici, stessa base di `set_size` e delle
+    // misure ricordate. Se non si riesce a leggerla non si tocca nulla:
+    // meglio un editor senza crescita automatica (Mauro può trascinare
+    // il bordo) che un rimpicciolimento alla cieca.
+    let current = window.inner_size().ok().and_then(|size| {
+        let scale = window.scale_factor().ok().filter(|s| *s > 0.0)?;
+        Some((
+            f64::from(size.width) / scale,
+            f64::from(size.height) / scale,
+        ))
+    });
+    let Some(current) = current else {
+        eprintln!("Braciere: misura finestra {panel} non leggibile, resize automatico saltato");
+        return Ok(());
+    };
+    let (apply, previous) = {
+        let mut tracked = PROGRAMMATIC_PANEL_RESIZES
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let previous = tracked.get(&panel).copied();
+        let (apply, next) = panel_resize_decision(current, target, previous);
+        match next {
+            Some(state) => {
+                tracked.insert(panel.clone(), state);
+            }
+            None => {
+                tracked.remove(&panel);
+            }
+        }
+        (apply, previous)
+    };
+    let Some((w, h)) = apply else {
+        return Ok(());
+    };
+    if let Err(e) = window.set_size(tauri::LogicalSize::new(w, h)) {
+        // Ripristina lo stato tracciato: la crescita/ritorno non è
+        // avvenuta, un prossimo tentativo deve ripartire da qui.
+        let mut tracked = PROGRAMMATIC_PANEL_RESIZES
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        match previous {
+            Some(state) => {
+                tracked.insert(panel.clone(), state);
+            }
+            None => {
+                tracked.remove(&panel);
+            }
+        }
+        return Err(format!(
+            "Impossibile ridimensionare la finestra {panel}: {e}"
+        ));
+    }
+    Ok(())
 }
 
 #[derive(Clone, Serialize)]
@@ -3301,9 +3488,33 @@ mod tests {
     #[test]
     fn finestra_dadi_compatta_e_dimensioni_ricordate() {
         assert_eq!(panel_size("dadi"), (480.0, 720.0));
-        assert_eq!(panel_min_size("dadi"), (380.0, 520.0));
-        assert_eq!(clamp_panel_size(100.0, 99999.0), (360.0, 1800.0));
-        assert_eq!(clamp_panel_size(f64::NAN, f64::INFINITY), (560.0, 760.0));
+        assert_eq!(panel_min_size("dadi"), (320.0, 420.0));
+        // 2.1.0: nessun tetto d'uso — misure da schermo grande,
+        // ultrawide e span multi-monitor passano intatte per ogni
+        // pannello (prima: taglio a 2400×1800).
+        for panel in PANELS {
+            assert_eq!(sanitize_panel_size(panel, 3840.0, 2160.0), (3840.0, 2160.0));
+            assert_eq!(sanitize_panel_size(panel, 7680.0, 2160.0), (7680.0, 2160.0));
+        }
+        assert_eq!(
+            sanitize_panel_size("dadi", 5120.0, 1440.0),
+            (5120.0, 1440.0)
+        );
+        // Solo valori impossibili vengono corretti: sotto il minimo si
+        // sale al minimo del pannello, non finiti/non positivi tornano
+        // al default, oltre la guardia anti-corruzione si scende a
+        // quella (mai un valore assurdo al sistema operativo).
+        assert_eq!(sanitize_panel_size("dadi", 100.0, 100.0), (320.0, 420.0));
+        assert_eq!(sanitize_panel_size("schede", 100.0, 100.0), (340.0, 400.0));
+        assert_eq!(
+            sanitize_panel_size("dadi", f64::NAN, f64::INFINITY),
+            (480.0, 720.0)
+        );
+        assert_eq!(sanitize_panel_size("dadi", 0.0, -50.0), (480.0, 720.0));
+        assert_eq!(
+            sanitize_panel_size("dadi", 99999.0, 99999.0),
+            (PANEL_SIZE_SANITY_MAX, PANEL_SIZE_SANITY_MAX)
+        );
         let dir = temp_dir("panel-sizes");
         assert!(load_panel_sizes_from(&dir).is_empty());
         save_panel_size_to(&dir, "dadi", 640.0, 900.0).expect("salva dimensione");
@@ -3311,20 +3522,78 @@ mod tests {
         let loaded = load_panel_sizes_from(&dir);
         assert_eq!(loaded.get("dadi"), Some(&(640.0, 900.0)));
         assert_eq!(loaded.get("schede"), Some(&(700.0, 800.0)));
+        // Misura grande ricordata e ritrovata intatta, senza tagli.
+        save_panel_size_to(&dir, "dadi", 3840.0, 2160.0).expect("salva grande");
+        let loaded = load_panel_sizes_from(&dir);
+        assert_eq!(loaded.get("dadi"), Some(&(3840.0, 2160.0)));
         assert!(save_panel_size_to(&dir, "archivio", 1.0, 1.0).is_err());
         // File corrotto o pannelli sconosciuti: ignorati, mai panic.
+        // Valori impossibili nel file: corretti, non propagati.
         std::fs::write(
             panel_sizes_path(&dir),
-            "{\"dadi\":[500,700],\"archivio\":[1,1],\"schede\":\"x\"}",
+            "{\"dadi\":[500,700],\"archivio\":[1,1],\"schede\":\"x\",\
+             \"mappa\":[-10,99999]}",
         )
         .expect("scrive file misto");
         let loaded = load_panel_sizes_from(&dir);
         assert_eq!(loaded.get("dadi"), Some(&(500.0, 700.0)));
+        assert_eq!(loaded.get("mappa"), Some(&(1280.0, PANEL_SIZE_SANITY_MAX)));
         assert!(!loaded.contains_key("archivio"));
         assert!(!loaded.contains_key("schede"));
         std::fs::write(panel_sizes_path(&dir), "non-json").expect("scrive corrotto");
         assert!(load_panel_sizes_from(&dir).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn resize_programmatico_non_rimpicciolisce_mai() {
+        // Crescita editor da finestra compatta: applicata e tracciata.
+        let (apply, tracked) = panel_resize_decision((480.0, 720.0), (560.0, 900.0), None);
+        assert_eq!(apply, Some((560.0, 900.0)));
+        let tracked = tracked.expect("crescita tracciata");
+        assert_eq!(tracked.baseline, (480.0, 720.0));
+        assert_eq!(tracked.applied, (560.0, 900.0));
+        // Chiusura editor senza resize manuali: ritorno alla baseline.
+        let (apply, next) = panel_resize_decision((560.0, 900.0), (480.0, 720.0), Some(tracked));
+        assert_eq!(apply, Some((480.0, 720.0)));
+        assert_eq!(next, None);
+        // Arrotondamenti di scala entro tolleranza: ritorno ammesso.
+        let (apply, _) = panel_resize_decision((561.0, 899.0), (480.0, 720.0), Some(tracked));
+        assert_eq!(apply, Some((480.0, 720.0)));
+        // Mauro ha ingrandito a mano con l'editor aperto: la chiusura
+        // non deve rimpicciolire, e il ciclo si chiude.
+        let (apply, next) = panel_resize_decision((1400.0, 1000.0), (480.0, 720.0), Some(tracked));
+        assert_eq!(apply, None);
+        assert_eq!(next, None);
+        // Mauro ha rimpicciolito a mano: niente ritorno forzato.
+        let (apply, next) = panel_resize_decision((400.0, 600.0), (480.0, 720.0), Some(tracked));
+        assert_eq!(apply, None);
+        assert_eq!(next, None);
+        // Finestra già più grande del target editor: nessuna crescita
+        // richiesta dal frontend, ma se arrivasse un rimpicciolimento
+        // senza ciclo tracciato va rifiutato.
+        let (apply, next) = panel_resize_decision((2000.0, 1000.0), (560.0, 900.0), None);
+        assert_eq!(apply, None);
+        assert_eq!(next, None);
+        // Finestra larga ma bassa: cresce solo in altezza, la larghezza
+        // scelta da Mauro non viene toccata; baseline = misura vera.
+        let (apply, tracked) = panel_resize_decision((2000.0, 700.0), (560.0, 900.0), None);
+        assert_eq!(apply, Some((2000.0, 900.0)));
+        let tracked = tracked.expect("crescita tracciata");
+        assert_eq!(tracked.baseline, (2000.0, 700.0));
+        let (apply, _) = panel_resize_decision((2000.0, 900.0), (2000.0, 700.0), Some(tracked));
+        assert_eq!(apply, Some((2000.0, 700.0)));
+        // Doppia crescita nello stesso ciclo: baseline originale
+        // conservata, ritorno a quella.
+        let (_, tracked) = panel_resize_decision((480.0, 720.0), (560.0, 900.0), None);
+        let (apply, tracked) = panel_resize_decision((560.0, 900.0), (700.0, 1000.0), tracked);
+        assert_eq!(apply, Some((700.0, 1000.0)));
+        let tracked = tracked.expect("crescita tracciata");
+        assert_eq!(tracked.baseline, (480.0, 720.0));
+        // Misura uguale: nessun intervento, ciclo invariato.
+        let (apply, next) = panel_resize_decision((700.0, 1000.0), (700.0, 1000.0), Some(tracked));
+        assert_eq!(apply, None);
+        assert_eq!(next, Some(tracked));
     }
 
     #[test]
