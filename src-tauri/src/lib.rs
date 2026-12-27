@@ -4341,7 +4341,17 @@ mod tests {
         for allowed in [
             "wss://0.peerjs.com",
             "https://0.peerjs.com",
+            // Endpoint credenziali TURN/cloud dell'utente: solo i
+            // sottodomini dei servizi documentati (Worker Cloudflare
+            // proprio e riserva Metered), mai https:/wss: generici.
+            "https://*.workers.dev",
+            "https://*.metered.live",
             "stun://stun.l.google.com:19302",
+            "stun://stun1.l.google.com:19302",
+            "stun://stun.cloudflare.com:3478",
+            "turn://openrelay.metered.ca:80",
+            "turn://openrelay.metered.ca:443",
+            "turns://openrelay.metered.ca:443",
             "turn://eu-0.turn.peerjs.com:3478",
             "turn://us-0.turn.peerjs.com:3478",
         ] {
