@@ -2909,6 +2909,11 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
         <button type="button" class="tool-btn" id="redoBtn" title="Ripeti (Ctrl+Y)"><svg class="ic"><use href="#i-redo"/></svg>Ripeti</button>
         <button type="button" class="tool-btn" id="deleteSelBtn" disabled><svg class="ic"><use href="#i-trash"/></svg>Elimina</button>
       </div>
+      <div class="edit-row" id="doorActions" hidden role="toolbar" aria-label="Porta selezionata">
+        <span class="edit-hint"><b>Porta scelta:</b> trascinala lungo un muro per spostarla</span>
+        <button type="button" class="tool-btn" id="toggleDoorBtn">Apri porta</button>
+        <button type="button" class="tool-btn" id="rotateDoorBtn" title="Ruota la porta di 90 gradi (R)">Ruota 90°</button>
+      </div>
       <div class="edit-row" id="objectKinds" hidden role="toolbar" aria-label="Tipo di oggetto">
         <span class="edit-hint"><b>Oggetto:</b></span>
         <button type="button" class="tool-btn" data-object-kind="torcia" aria-pressed="true">Torcia</button>
@@ -13013,10 +13018,17 @@ function drawPath(ctx, points){
 function drawDoor(ctx, o){
   var s = o.size || 50;
   ctx.save(); ctx.translate(o.x,o.y);
+  if(o.preview){
+    ctx.save();
+    ctx.strokeStyle = o.onWall ? "#4d8f2f" : "#d96c2c";
+    ctx.lineWidth = 4; ctx.setLineDash([8,6]);
+    ctx.beginPath(); ctx.arc(0,0,s*.72,0,Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
   if(o.rot) ctx.rotate(o.rot * Math.PI / 180); /* 3.2 costruzione */
   else if(o.dir === "v") ctx.rotate(Math.PI/2);
   ctx.fillStyle = "#e9d6ac";
-  ctx.fillRect(-s/2,-9,s,18);
+  ctx.fillRect(-s/2,-10,s,20);
   ctx.strokeStyle = "#4a3826"; ctx.lineWidth = 5; ctx.lineCap = "round";
   ctx.beginPath();
   ctx.moveTo(-s/2,-11); ctx.lineTo(-s/2,11);
@@ -13030,7 +13042,7 @@ function drawDoor(ctx, o){
     ctx.beginPath(); ctx.arc(-s/2+7,-s*.8,4.5,0,Math.PI*2); ctx.fill();
   }else{
     /* anta chiusa che sbarra il passaggio */
-    ctx.strokeStyle = "#6e4a22"; ctx.lineWidth = 9;
+    ctx.strokeStyle = o.col || "#6e4a22"; ctx.lineWidth = 10;
     ctx.beginPath(); ctx.moveTo(-s/2,0); ctx.lineTo(s/2,0); ctx.stroke();
     ctx.strokeStyle = "#4a3826"; ctx.lineWidth = 3;
     [-.28,0,.28].forEach(function(k){
@@ -13251,6 +13263,12 @@ function objectBounds(o){
     return { x:o.x-lw/2, y:o.y-28, w:lw, h:56 };
   }
   var s = o.size || 50;
+  if(o.type === "porta"){
+    var vertical = o.rot ? Math.abs(Math.sin(o.rot*Math.PI/180)) > .7
+                         : o.dir === "v";
+    return vertical ? { x:o.x-s*.34, y:o.y-s*.62, w:s*.68, h:s*1.24 }
+                    : { x:o.x-s*.62, y:o.y-s*.34, w:s*1.24, h:s*.68 };
+  }
   return { x:o.x-s*.85, y:o.y-s*.85, w:s*1.7, h:s*1.7 };
 }
 function drawDrawingObjects(ctx, objects, phase, player){
@@ -14115,11 +14133,11 @@ document.addEventListener("keydown", function(e){
 /* ================= EDITOR DI MAPPE ================= */
 var TOOL_HINTS = {
   mano: "<b>Mano:</b> trascina per spostare la vista. Ctrl+rotella o pinch per lo zoom; rotella normale per scorrere.",
-  seleziona: "<b>Seleziona:</b> tocca un elemento per selezionarlo, trascinalo per spostarlo. L'angolo arancione ridimensiona le stanze; doppio tocco su un'etichetta per modificarla.",
+  seleziona: "<b>Seleziona:</b> tocca un elemento e trascinalo. Le porte si agganciano ai muri; con una porta scelta puoi aprirla, ruotarla o eliminarla dai pulsanti qui sopra.",
   stanza: "<b>Stanza:</b> trascina per disegnare il rettangolo della stanza. Un semplice tocco piazza una stanza pronta.",
   corridoio: "<b>Corridoio:</b> trascina lungo il percorso: il corridoio segue la griglia, largo un quadretto.",
   muro: "<b>Muro:</b> trascina per tracciare un muro o una parete divisoria.",
-  porta: "<b>Porta:</b> tocca dove va la porta; trascina in orizzontale o in verticale per orientarla.",
+  porta: "<b>Porta:</b> avvicinati a un muro: la porta si aggancia da sola e si orienta col muro (cerchio verde). Clicca per piazzarla; trascina per farla scorrere lungo il muro. Senza muro vicino resta libera (cerchio arancione).",
   oggetto: "<b>Oggetto:</b> scegli il tipo qui sopra, poi tocca la mappa per piazzarlo.",
   etichetta: "<b>Etichetta:</b> tocca la mappa e scrivi il nome della stanza o un avviso. Con «Solo DM» l'etichetta resta segreta e i giocatori non la vedono.",
   gomma: "<b>Gomma:</b> tocca o trascina sugli elementi da cancellare. Annulla ripristina tutto."
@@ -14150,6 +14168,8 @@ function redoDrawing(){
 }
 function setTool(tool){
   editor.tool = tool;
+  if(tool !== "porta" && editor.preview && editor.preview.type === "porta")
+    editor.preview = null;
   if(tool !== "etichetta") hideLabelRow();
   updateEditUI();
 }
@@ -14171,6 +14191,14 @@ function updateEditUI(){
   $("#undoBtn").disabled = secUndo ? !secUndo.undo : !editor.undo.length;
   $("#redoBtn").disabled = secUndo ? !secUndo.redo : !editor.redo.length;
   $("#deleteSelBtn").disabled = !editor.selectedId;
+  var selDoor = state.drawing.objects.filter(function(o){
+    return o.id === editor.selectedId && o.type === "porta";
+  })[0];
+  var doorRow = $("#doorActions");
+  if(doorRow) doorRow.hidden = !(editor.on && selDoor);
+  var toggleDoorBtn = $("#toggleDoorBtn");
+  if(toggleDoorBtn && selDoor)
+    toggleDoorBtn.textContent = selDoor.open ? "Chiudi porta" : "Apri porta";
   $("#snapBtn").setAttribute("aria-pressed", editor.snap ? "true" : "false");
   $("#blankBtn").textContent = state.map.type === "blank"
     ? (state.baseBackup ? "Ripristina base precedente" : "Foglio vuoto ✓")
@@ -14258,13 +14286,105 @@ function distToSegment(p, a, b){
   var x = a[0]+t*dx, y = a[1]+t*dy;
   return Math.hypot(p.x-x, p.y-y);
 }
+/* Porte: aggancio magnetico ai muri. Una porta appartiene a un muro:
+   centro sul segmento, orientamento del segmento, posizione agganciata
+   alla griglia lungo il muro. Senza muro vicino resta libera al centro
+   del quadretto. Questo evita porte sfalsate di mezzo quadretto. */
+function doorWallSegments(objects){
+  var segs = [];
+  (objects || []).forEach(function(o){
+    if(o.type === "stanza"){
+      segs.push([[o.x,o.y],[o.x+o.w,o.y]], [[o.x+o.w,o.y],[o.x+o.w,o.y+o.h]],
+                [[o.x+o.w,o.y+o.h],[o.x,o.y+o.h]], [[o.x,o.y+o.h],[o.x,o.y]]);
+    }else if(o.type === "muro" && Array.isArray(o.points)){
+      for(var i=0;i+1<o.points.length;i++) segs.push([o.points[i],o.points[i+1]]);
+    }else if(o.type === "corridoio" && Array.isArray(o.points)){
+      var half = (o.width || state.grid.size) / 2;
+      for(var j=0;j+1<o.points.length;j++){
+        var a=o.points[j], b=o.points[j+1];
+        var dx=b[0]-a[0], dy=b[1]-a[1], len=Math.hypot(dx,dy)||1;
+        var nx=-dy/len*half, ny=dx/len*half;
+        segs.push([[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny]],
+                  [[a[0]-nx,a[1]-ny],[b[0]-nx,b[1]-ny]]);
+      }
+    }else if(o.type === "oggetto" && o.kind === "muro"){
+      var ang = (o.rot || 0) * Math.PI / 180;
+      var hx = Math.cos(ang) * (o.size || state.grid.size) * .52;
+      var hy = Math.sin(ang) * (o.size || state.grid.size) * .52;
+      segs.push([[o.x-hx,o.y-hy],[o.x+hx,o.y+hy]]);
+    }
+  });
+  return segs;
+}
+function snapDoorPlacement(p, preferredDir, objects){
+  var g = state.grid.size;
+  var dir = preferredDir === "v" ? "v" : "h";
+  if(!editor.snap)
+    return { x:p.x, y:p.y, dir:dir, rot:dir === "v" ? 90 : 0, onWall:false };
+  var best = null;
+  doorWallSegments(objects || state.drawing.objects).forEach(function(seg){
+    var a=seg[0], b=seg[1], dx=b[0]-a[0], dy=b[1]-a[1];
+    var len2=dx*dx+dy*dy; if(!len2) return;
+    var len=Math.sqrt(len2);
+    var t=clamp(((p.x-a[0])*dx+(p.y-a[1])*dy)/len2,0,1);
+    var qx=a[0]+dx*t, qy=a[1]+dy*t;
+    var dist=Math.hypot(p.x-qx,p.y-qy);
+    if(!best || dist < best.dist)
+      best={a:a,b:b,dx:dx,dy:dy,len:len,t:t,x:qx,y:qy,dist:dist};
+  });
+  if(best && best.dist <= g*.95){
+    /* scorri lungo il muro a passi di quadretto; estremi inclusi solo
+       se il muro è corto, altrimenti la porta resta tutta nel muro */
+    var along = best.t * best.len;
+    var snappedAlong = (Math.floor(along/g)+.5)*g;
+    if(best.len > g) snappedAlong=clamp(snappedAlong,g/2,best.len-g/2);
+    else snappedAlong=best.len/2;
+    var tt=snappedAlong/best.len;
+    var x=best.a[0]+best.dx*tt, y=best.a[1]+best.dy*tt;
+    var rot=((Math.round(Math.atan2(best.dy,best.dx)*180/Math.PI)%180)+180)%180;
+    return { x:x, y:y, dir:Math.abs(Math.cos(rot*Math.PI/180))>=.5?"h":"v",
+             rot:rot, onWall:true };
+  }
+  return { x:snapCenter(p.x), y:snapCenter(p.y), dir:dir,
+           rot:dir === "v" ? 90 : 0, onWall:false };
+}
+function doorHitDistance(o,p){
+  var s=o.size||state.grid.size;
+  var ang=(o.rot ? o.rot : (o.dir==="v"?90:0))*Math.PI/180;
+  var dx=Math.cos(ang), dy=Math.sin(ang);
+  var relx=p.x-o.x, rely=p.y-o.y;
+  var along=relx*dx+rely*dy, across=Math.abs(-relx*dy+rely*dx);
+  if(Math.abs(along)>s*.66) return Infinity;
+  return across;
+}
+function selectedDoor(){
+  return state.drawing.objects.filter(function(o){
+    return o.id===editor.selectedId && o.type==="porta";
+  })[0] || null;
+}
+function toggleSelectedDoor(){
+  var door=selectedDoor(); if(!door) return;
+  pushUndo(); door.open=!door.open;
+  save(); drawMap(); updateEditUI();
+}
+function rotateSelectedDoor(){
+  var door=selectedDoor(); if(!door) return;
+  pushUndo();
+  door.dir=door.dir==="v"?"h":"v";
+  door.rot=door.dir==="v"?90:0;
+  save(); drawMap(); updateEditUI();
+}
 function hitObject(p){
-  var tol = 15/Math.max(view.scale,.25);
+  var tol = 15/Math.max(view.scale,.25), g = state.grid.size;
   var objs = state.drawing.objects;
   var ordered = objs.filter(function(o){ return o.type!=="stanza" && o.type!=="corridoio"; }).reverse()
     .concat(objs.filter(function(o){ return o.type==="stanza" || o.type==="corridoio"; }).reverse());
   for(var i=0;i<ordered.length;i++){
     var o = ordered[i];
+    if(o.type === "porta"){
+      if(doorHitDistance(o,p) <= Math.max(15,(o.size||g)*.3)+tol) return o;
+      continue;
+    }
     if(o.type === "stanza"){
       if(p.x>=o.x-tol && p.x<=o.x+o.w+tol && p.y>=o.y-tol && p.y<=o.y+o.h+tol) return o;
     }else if(o.type === "corridoio" || o.type === "muro"){
@@ -14396,9 +14516,20 @@ function editorPointerDown(e){
     return true;
   }
   if(editor.tool === "porta"){
-    var c = { x:snapCenter(p.x), y:snapCenter(p.y) };
-    editorDrag = { kind:"porta", start:p, center:c };
-    editor.preview = { id:"preview", type:"porta", x:c.x, y:c.y, dir:"h", size:g };
+    var placed = snapDoorPlacement(p, "h");
+    var existingDoor = state.drawing.objects.filter(function(o){
+      return o.type === "porta" &&
+        Math.hypot(o.x-placed.x,o.y-placed.y) < g*.4;
+    })[0];
+    if(existingDoor){
+      editor.selectedId = existingDoor.id; editor.preview = null;
+      drawMap(); updateEditUI();
+      return true;
+    }
+    editorDrag = { kind:"porta", start:p, placement:placed };
+    editor.preview = { id:"preview", type:"porta", preview:true,
+      x:placed.x, y:placed.y, dir:placed.dir, rot:placed.rot,
+      onWall:placed.onWall, open:false, size:g };
     drawMap();
     return true;
   }
@@ -14439,10 +14570,29 @@ function editorPointerMove(e){
     }
   }else if(d.kind === "porta"){
     var dx = p.x-d.start.x, dy = p.y-d.start.y;
-    if(Math.hypot(dx,dy) > 12) editor.preview.dir = Math.abs(dx) >= Math.abs(dy) ? "h" : "v";
+    var preferred = Math.hypot(dx,dy) > 12
+      ? (Math.abs(dx) >= Math.abs(dy) ? "h" : "v")
+      : (editor.preview ? editor.preview.dir : "h");
+    /* trascinando si scorre lungo il muro vicino; lontano dai muri
+       la direzione del gesto orienta la porta libera */
+    var placedMove = snapDoorPlacement(p, preferred);
+    d.placement = placedMove;
+    editor.preview = { id:"preview", type:"porta", preview:true,
+      x:placedMove.x, y:placedMove.y, dir:placedMove.dir,
+      rot:placedMove.rot, onWall:placedMove.onWall, open:false, size:g };
     drawMap();
   }else if(d.kind === "gomma"){
     eraseAt(p, d);
+  }else if(d.kind === "move" && d.obj.type === "porta"){
+    var candidate = { x:d.orig.x + (p.x-d.start.x),
+                      y:d.orig.y + (p.y-d.start.y) };
+    var placedDrag = snapDoorPlacement(candidate, d.orig.dir,
+      state.drawing.objects.filter(function(o){ return o.id !== d.obj.id; }));
+    if(placedDrag.x !== d.orig.x || placedDrag.y !== d.orig.y ||
+       placedDrag.rot !== (d.orig.rot || 0)) d.changed = true;
+    d.obj.x=placedDrag.x; d.obj.y=placedDrag.y;
+    d.obj.dir=placedDrag.dir; d.obj.rot=placedDrag.rot;
+    drawMap();
   }else if(d.kind === "move"){
     var mdx = p.x-d.start.x, mdy = p.y-d.start.y;
     if(editor.snap){
@@ -14499,9 +14649,10 @@ function editorPointerUp(e){
       drawMap();
     }
   }else if(d.kind === "porta"){
-    var dir = editor.preview ? editor.preview.dir : "h";
+    var placedUp = d.placement || snapDoorPlacement(d.start, "h");
     editor.preview = null;
-    addDrawObject({ id:uid(), type:"porta", x:d.center.x, y:d.center.y, dir:dir, size:g });
+    addDrawObject({ id:uid(), type:"porta", x:placedUp.x, y:placedUp.y,
+                    dir:placedUp.dir, rot:placedUp.rot, open:false, size:g });
   }else if(d.kind === "move" || d.kind === "resize"){
     if(d.changed){ pushUndoSnapshot(d.before); save(); positionTokens(); }
     drawMap(); updateEditUI();
@@ -14513,6 +14664,9 @@ function editorPointerUp(e){
 function editorCancelDrag(){
   if(editorDrag && (editorDrag.kind === "move" || editorDrag.kind === "resize")){
     var obj = editorDrag.obj, orig = editorDrag.orig;
+    Object.keys(obj).forEach(function(k){
+      if(!(k in orig)) delete obj[k];
+    });
     Object.keys(orig).forEach(function(k){ obj[k] = orig[k]; });
     if(editorDrag.carried){
       var adx = editorDrag.appliedDx || 0, ady = editorDrag.appliedDy || 0;
@@ -14538,6 +14692,29 @@ function bindEditorEvents(){
   $("#undoBtn").addEventListener("click", undoDrawing);
   $("#redoBtn").addEventListener("click", redoDrawing);
   $("#deleteSelBtn").addEventListener("click", deleteSelected);
+  var toggleDoorBtn = $("#toggleDoorBtn");
+  if(toggleDoorBtn) toggleDoorBtn.addEventListener("click", toggleSelectedDoor);
+  var rotateDoorBtn = $("#rotateDoorBtn");
+  if(rotateDoorBtn) rotateDoorBtn.addEventListener("click", rotateSelectedDoor);
+  var mapVp = $("#mapViewport");
+  if(mapVp){
+    mapVp.addEventListener("pointermove", function(e){
+      if(!editor.on || editor.tool !== "porta" || editorDrag ||
+         e.pointerType !== "mouse" || e.buttons) return;
+      var hp = clampWorld(screenToWorld(e));
+      var placedHover = snapDoorPlacement(hp, "h");
+      editor.preview = { id:"preview", type:"porta", preview:true,
+        x:placedHover.x, y:placedHover.y, dir:placedHover.dir,
+        rot:placedHover.rot, onWall:placedHover.onWall,
+        open:false, size:state.grid.size };
+      drawMap();
+    });
+    mapVp.addEventListener("pointerleave", function(){
+      if(editor.preview && editor.preview.type === "porta" && !editorDrag){
+        editor.preview = null; drawMap();
+      }
+    });
+  }
   $("#snapBtn").addEventListener("click", function(){
     editor.snap = !editor.snap; updateEditUI();
   });
@@ -14579,6 +14756,10 @@ function bindEditorEvents(){
       if(e.shiftKey) redoDrawing(); else undoDrawing();
     }else if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y"){
       e.preventDefault(); redoDrawing();
+    }else if((e.key === "r" || e.key === "R") && selectedDoor()){
+      e.preventDefault(); rotateSelectedDoor();
+    }else if((e.key === "o" || e.key === "O") && selectedDoor()){
+      e.preventDefault(); toggleSelectedDoor();
     }else if(e.key === "Delete" || e.key === "Backspace"){
       if(editor.selectedId){ e.preventDefault(); deleteSelected(); }
     }else if(e.key === "Escape"){
@@ -17447,10 +17628,12 @@ function mapToolPointerDown(e){
       /* porta: un tocco (senza trascinare) la apre o la chiude;
          se invece trascini, la mappa si sposta come sempre */
       var door = state.drawing.objects.filter(function(o){
-        return o.type === "porta" &&
-          Math.abs(o.x - p.x) <= (o.size || 50) * .62 &&
-          Math.abs(o.y - p.y) <= (o.size || 50) * .62;
-      })[0];
+        return o.type === "porta";
+      }).map(function(o){ return { o:o, d:doorHitDistance(o,p) }; })
+        .filter(function(x){
+          return x.d <= Math.max(18,(x.o.size||50)*.34);
+        }).sort(function(a,b){ return a.d-b.d; })
+        .map(function(x){ return x.o; })[0];
       if(door && !e.target.closest(".token")) pendingDoorTap = door;
     }
     if(toolMode === "sagoma"){
@@ -18136,6 +18319,16 @@ function buildPlayerSnapshot(){
          Array.isArray(o.points) && o.points.length)
         return !o.points.every(function(p){
           return pointFogged({ x:p[0], y:p[1] }, state.fog); });
+      if(o.type === "porta"){
+        /* porta sul confine: visibile se un lato è rivelato */
+        var ang=(o.rot ? o.rot : (o.dir==="v"?90:0))*Math.PI/180;
+        var nx=-Math.sin(ang), ny=Math.cos(ang), off=(o.size||50)*.38;
+        return [[o.x,o.y],[o.x+nx*off,o.y+ny*off],
+                [o.x-nx*off,o.y-ny*off]]
+          .some(function(pt){
+            return !pointFogged({x:pt[0],y:pt[1]}, state.fog);
+          });
+      }
       return !pointFogged({ x:o.x, y:o.y }, state.fog);
     }) },
     fog: deepClone(state.fog || { mode:"none", ops: [] }),
@@ -43143,6 +43336,97 @@ if(typeof document !== "undefined"){
       return Math.hypot(s.x2 - s.x1, s.y2 - s.y1) > 4;
     });
   }
+  function doorAngle(o) {
+    var rot = isNum(o && o.rot) ? o.rot
+      : ((o && o.dir) === "v" ? 90 : 0);
+    return ((Math.round(rot) % 180) + 180) % 180;
+  }
+  function segmentDoorGaps(a, b, doors, cell) {
+    var vx = b[0] - a[0], vy = b[1] - a[1];
+    var len = Math.hypot(vx, vy) || 1;
+    var segAng = ((Math.round(Math.atan2(vy, vx) * 180 / Math.PI) % 180) + 180) % 180;
+    var gaps = [];
+    (doors || []).forEach(function (d) {
+      var diff = Math.abs(doorAngle(d) - segAng);
+      diff = Math.min(diff, 180 - diff);
+      if (diff > 35) return; /* porta trasversale: non buca questo muro */
+      var t = ((d.x - a[0]) * vx + (d.y - a[1]) * vy) / (len * len);
+      if (t < 0 || t > 1) return;
+      var px = a[0] + vx * t, py = a[1] + vy * t;
+      if (Math.hypot(d.x - px, d.y - py) > cell * 0.75) return;
+      gaps.push({ at: t, half: ((d.size || cell) / 2) / len });
+    });
+    return gaps;
+  }
+  function wallSegmentsForDoors(data) {
+    var cell = cellOf(data && data.grid), segs = [];
+    var objs = (data && data.drawing && data.drawing.objects) || [];
+    ((data && data.rooms) || []).forEach(function (r) {
+      segs.push([[r.x,r.y],[r.x+r.w,r.y]],
+                [[r.x+r.w,r.y],[r.x+r.w,r.y+r.h]],
+                [[r.x+r.w,r.y+r.h],[r.x,r.y+r.h]],
+                [[r.x,r.y+r.h],[r.x,r.y]]);
+    });
+    objs.forEach(function (o) {
+      if (o.type === "muro" && Array.isArray(o.points)) {
+        for (var i=0;i+1<o.points.length;i++)
+          segs.push([o.points[i], o.points[i+1]]);
+      } else if (o.type === "corridoio" && Array.isArray(o.points)) {
+        var half = (o.width || cell) / 2;
+        for (var j=0;j+1<o.points.length;j++) {
+          var a=o.points[j], b=o.points[j+1];
+          var dx=b[0]-a[0], dy=b[1]-a[1], len=Math.hypot(dx,dy)||1;
+          var nx=-dy/len*half, ny=dx/len*half;
+          segs.push([[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny]],
+                    [[a[0]-nx,a[1]-ny],[b[0]-nx,b[1]-ny]]);
+        }
+      } else if (o.type === "oggetto" && o.kind === "muro") {
+        var ang=(o.rot||0)*Math.PI/180;
+        var hx=Math.cos(ang)*(o.size||cell)*.52;
+        var hy=Math.sin(ang)*(o.size||cell)*.52;
+        segs.push([[o.x-hx,o.y-hy],[o.x+hx,o.y+hy]]);
+      }
+    });
+    return segs;
+  }
+  /* Stessa regola dell'editor 2D: vicino a un muro la porta si
+     aggancia al segmento e ne prende l'orientamento; lontano resta
+     libera al centro del quadretto con la rotazione scelta. */
+  function snapDoorPlacement(x, y, data, snapOn, preferredRot, ignoreId) {
+    var cell = cellOf(data && data.grid);
+    var rot = ((Math.round(numOr(preferredRot,0)) % 180)+180)%180;
+    if (snapOn === false)
+      return { x:x, y:y, rot:rot, dir:rot===90?"v":"h", onWall:false };
+    var objs = ((data && data.drawing && data.drawing.objects) || [])
+      .filter(function(o){ return o.id !== ignoreId; });
+    var scoped = { grid:data && data.grid, rooms:data && data.rooms,
+                   drawing:{ objects:objs } };
+    var best = null;
+    wallSegmentsForDoors(scoped).forEach(function(seg){
+      var a=seg[0], b=seg[1], dx=b[0]-a[0], dy=b[1]-a[1];
+      var len2=dx*dx+dy*dy; if(!len2) return;
+      var len=Math.sqrt(len2);
+      var t=clamp(((x-a[0])*dx+(y-a[1])*dy)/len2,0,1);
+      var qx=a[0]+dx*t, qy=a[1]+dy*t;
+      var dist=Math.hypot(x-qx,y-qy);
+      if(!best || dist<best.dist)
+        best={a:a,dx:dx,dy:dy,len:len,t:t,dist:dist};
+    });
+    if (best && best.dist <= cell*.95) {
+      var along=best.t*best.len;
+      var snapped=(Math.floor(along/cell)+.5)*cell;
+      snapped = best.len>cell ? clamp(snapped,cell/2,best.len-cell/2)
+                              : best.len/2;
+      var tt=snapped/best.len;
+      var wallRot=((Math.round(Math.atan2(best.dy,best.dx)*180/Math.PI)%180)+180)%180;
+      return { x:best.a[0]+best.dx*tt, y:best.a[1]+best.dy*tt,
+               rot:wallRot,
+               dir:Math.abs(Math.cos(wallRot*Math.PI/180))>=.5?"h":"v",
+               onWall:true };
+    }
+    var c=snapToCell(x,y,data && data.grid);
+    return { x:c.x, y:c.y, rot:rot, dir:rot===90?"v":"h", onWall:false };
+  }
   function roomWallSegments(room, doors, cell) {
     var x = room.x, y = room.y, w = room.w, h = room.h;
     var sides = [
@@ -43151,19 +43435,9 @@ if(typeof document !== "undefined"){
     ];
     var out = [];
     sides.forEach(function (side) {
-      var a = side[0], b = side[1];
-      var len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      var gaps = [];
-      (doors || []).forEach(function (d) {
-        /* proiezione del centro porta sul lato */
-        var vx = b[0] - a[0], vy = b[1] - a[1];
-        var t = ((d.x - a[0]) * vx + (d.y - a[1]) * vy) / (len * len);
-        if (t < 0 || t > 1) return;
-        var px = a[0] + vx * t, py = a[1] + vy * t;
-        if (Math.hypot(d.x - px, d.y - py) > cell * 0.75) return;
-        gaps.push({ at: t, half: ((d.size || cell) / 2) / len });
-      });
-      splitSegment(a, b, gaps).forEach(function (s) { out.push(s); });
+      splitSegment(side[0], side[1],
+        segmentDoorGaps(side[0], side[1], doors, cell))
+        .forEach(function (s) { out.push(s); });
     });
     return out;
   }
@@ -43185,12 +43459,15 @@ if(typeof document !== "undefined"){
     objs.forEach(function (o) {
       if (o.type === "muro" && Array.isArray(o.points)) {
         for (var i = 0; i + 1 < o.points.length; i++) {
-          walls.push({ x1: o.points[i][0], y1: o.points[i][1],
-                       x2: o.points[i + 1][0], y2: o.points[i + 1][1],
-                       h: WALL_H, lvl: numOr(o.lvl, 0),
-                       col: /^#[0-9a-f]{6}$/i.test(o.col || "")
-                         ? o.col : null,
-                       th: clamp((o.width || 12) / cell, 0.12, 0.6) });
+          splitSegment(o.points[i], o.points[i + 1],
+            segmentDoorGaps(o.points[i], o.points[i + 1], doors, cell))
+          .forEach(function (sg) {
+            walls.push({ x1: sg.x1, y1: sg.y1, x2: sg.x2, y2: sg.y2,
+                         h: WALL_H, lvl: numOr(o.lvl, 0),
+                         col: /^#[0-9a-f]{6}$/i.test(o.col || "")
+                           ? o.col : null,
+                         th: clamp((o.width || 12) / cell, 0.12, 0.6) });
+          });
         }
       } else if (o.type === "corridoio" && Array.isArray(o.points)) {
         var half = (o.width || cell) / 2;
@@ -43202,9 +43479,12 @@ if(typeof document !== "undefined"){
           floors.push({ x1: a[0], y1: a[1], x2: b[0], y2: b[1],
                         w: o.width || cell, kind: "corridoio" });
           [1, -1].forEach(function (s) {
-            walls.push({ x1: a[0] + nx * s, y1: a[1] + ny * s,
-                         x2: b[0] + nx * s, y2: b[1] + ny * s,
-                         h: 0.72, th: 0.14 });
+            var ea=[a[0]+nx*s,a[1]+ny*s], eb=[b[0]+nx*s,b[1]+ny*s];
+            splitSegment(ea, eb, segmentDoorGaps(ea, eb, doors, cell))
+            .forEach(function (sg) {
+              walls.push({ x1: sg.x1, y1: sg.y1, x2: sg.x2, y2: sg.y2,
+                           h: 0.72, th: 0.14 });
+            });
           });
         }
       }
@@ -43350,7 +43630,7 @@ if(typeof document !== "undefined"){
     obj.size = Math.round(clamp(cellOf({ size: cell }) * scale, 16, 300));
     if (tool.type === "oggetto") obj.kind = tool.kind;
     if (tool.type === "porta") {
-      obj.dir = (rot % 180 === 90) ? "v" : "h";
+      obj.dir = Math.abs(Math.sin(rot * Math.PI / 180)) > .7 ? "v" : "h";
       obj.open = false;
     }
     if (rot) obj.rot = rot;
@@ -43398,7 +43678,8 @@ if(typeof document !== "undefined"){
     qualitySettings: qualitySettings,
     autoQualityStep: autoQualityStep, normalizeRot: normalizeRot,
     buildTool: buildTool, buildObject: buildObject,
-    snapWorld: snapWorld,
+    snapWorld: snapWorld, snapDoorPlacement: snapDoorPlacement,
+    segmentDoorGaps: segmentDoorGaps,
     MODELS: MODELS, MODEL_LABELS: MODEL_LABELS,
     MODEL_GROUPS: MODEL_GROUPS, WEAPONS: WEAPONS,
     OFFHANDS: OFFHANDS, COLOR_PARTS: COLOR_PARTS, CAM: CAM,
@@ -44946,19 +45227,19 @@ if(typeof document !== "undefined"){
       return f;
     }
     if (kind === "porta") {
-      part(g, U.box, wood, -0.52, 0.56, 0, 0.16, 1.12, 0.26);
-      part(g, U.box, wood, 0.52, 0.56, 0, 0.16, 1.12, 0.26);
-      part(g, U.box, wood, 0, 1.18, 0, 1.24, 0.16, 0.26);
+      part(g, U.box, wood, -0.52, 0.52, 0, 0.16, 1.04, 0.26);
+      part(g, U.box, wood, 0.52, 0.52, 0, 0.16, 1.04, 0.26);
+      part(g, U.box, wood, 0, 1.06, 0, 1.2, 0.12, 0.26);
       if (opts.open) {
-        part(g, U.box, main, -0.48, 0.52, -0.46, 0.08, 1.04, 0.92);
-        part(g, U.sphere, gold, -0.48, 0.52, -0.84, 0.11, 0.11, 0.11);
+        part(g, U.box, main, -0.48, 0.49, -0.46, 0.08, 0.98, 0.92);
+        part(g, U.sphere, gold, -0.48, 0.49, -0.84, 0.11, 0.11, 0.11);
       } else {
-        part(g, U.box, main, 0, 0.52, 0, 0.94, 1.04, 0.09);
+        part(g, U.box, main, 0, 0.49, 0, 0.94, 0.98, 0.09);
         [-0.3, 0, 0.3].forEach(function (px) {
-          part(g, U.box, dark, px, 0.52, 0.055, 0.05, 0.98, 0.02);
+          part(g, U.box, dark, px, 0.49, 0.055, 0.05, 0.92, 0.02);
         });
-        part(g, U.box, steel, 0, 0.82, 0.06, 0.9, 0.09, 0.03);
-        part(g, U.sphere, gold, 0.34, 0.52, 0.1, 0.11, 0.11, 0.11);
+        part(g, U.box, steel, 0, 0.78, 0.06, 0.9, 0.09, 0.03);
+        part(g, U.sphere, gold, 0.34, 0.49, 0.1, 0.11, 0.11, 0.11);
       }
     } else if (kind === "muro") {
       part(g, U.box, main, 0, 0.56, 0, 1.04, 1.12, 0.24);
@@ -45980,6 +46261,10 @@ if(typeof document !== "undefined"){
       s.btnDel = rowBtn(rowAct, "Elimina",
         "Elimina l'oggetto scelto (Canc)",
         function () { deleteBuild(s); });
+      s.btnDoor = rowBtn(rowAct, "Apri porta",
+        "Apre o chiude la porta scelta (tasto O)",
+        function () { toggleDoorBuild(s); });
+      s.btnDoor.disabled = true;
       s.buildStatus = el("div", "status", "");
       s.buildPanel.appendChild(s.buildStatus);
     }
@@ -45999,6 +46284,8 @@ if(typeof document !== "undefined"){
       "<li><b>Tasto centrale trascina</b> o <b>due dita</b>: sposta la vista</li>" +
       "<li><b>Rotella / pizzico</b>: zoom verso il cursore / tra le dita</li>" +
       "<li><b>Doppio clic</b>: centra la vista lì</li>" +
+      (audience === "dm"
+        ? "<li><b>Porta</b>: clic/tocco la apre o la chiude; in Costruisci si aggancia ai muri</li>" : "") +
       "<li><b>W A S D / frecce</b>: muovi la vista (tieni premuto) · " +
       "<b>Spazio</b>: reset vista</li>" +
       "<li><b>Q / E</b>: ruota a sinistra/destra · <b>R / F</b>: vista più alta/bassa</li>" +
@@ -46635,8 +46922,11 @@ if(typeof document !== "undefined"){
           (o.type === "porta" || o.type === "oggetto")) {
         var hit = new T.Mesh(U.box, hitMaterial());
         var hs = Math.max(size, 0.85);
-        hit.scale.set(hs, 1.7, hs);
-        hit.position.set(c.x, lvl + 0.85, c.z);
+        if (o.type === "porta") {
+          hit.scale.set(hs * 1.15, 1.35, Math.max(.45, hs * .5));
+          hit.rotation.y = grp.rotation.y;
+        } else hit.scale.set(hs, 1.7, hs);
+        hit.position.set(c.x, lvl + 0.72, c.z);
         hit.userData = { objId: o.id };
         g.add(hit);
         s.propHits.push(hit);
@@ -46964,17 +47254,25 @@ if(typeof document !== "undefined"){
       s.buildMat.value = MATERIALS[mt] ? mt : "legno";
     s.btnDup.disabled = !sel;
     s.btnDel.disabled = !sel;
+    if (s.btnDoor) {
+      var isDoor = !!(sel && sel.type === "porta");
+      s.btnDoor.disabled = !isDoor;
+      s.btnDoor.textContent = isDoor && sel.open ? "Chiudi porta"
+                                                  : "Apri porta";
+    }
     if (msg) { s.buildStatus.textContent = msg; return; }
     if (b.tool === "seleziona") {
       s.buildStatus.textContent = sel
         ? "Scelto: " + buildObjLabel(sel) +
-          " — trascinalo per spostarlo, T ruota, Ctrl+D duplica, " +
-          "Canc elimina. Livello/colore/materiale agiscono su di lui."
+          (sel.type === "porta"
+            ? " — trascinala lungo un muro, O o «Apri porta» per aprirla/chiuderla, T ruota, Canc elimina."
+            : " — trascinalo per spostarlo, T ruota, Ctrl+D duplica, Canc elimina. Livello/colore/materiale agiscono su di lui.")
         : "Clicca un oggetto già piazzato per sceglierlo e " +
           "trascinarlo. Trascina il vuoto per ruotare la vista.";
     } else {
-      s.buildStatus.textContent =
-        "Clicca sulla mappa per piazzare: " +
+      s.buildStatus.textContent = b.tool === "porta"
+        ? "Porta: avvicinati a un muro, si aggancia e si orienta da sola (anello verde). Clicca per piazzarla."
+        : "Clicca sulla mappa per piazzare: " +
         (tool ? tool.label : "") + " · livello " +
         String(b.lvl).replace(".", ",") + " · T ruota · " +
         "Maiusc inverte l'aggancio · Esc per smettere.";
@@ -46992,6 +47290,18 @@ if(typeof document !== "undefined"){
     var id = (typeof G.uid === "function") ? G.uid()
       : "b3d" + Date.now().toString(36) +
         Math.random().toString(36).slice(2, 8);
+    if (s.build.tool === "porta") {
+      var existing = list.filter(function(o){
+        return o.type === "porta" &&
+          Math.hypot(o.x-world.x,o.y-world.y) < cell*.4;
+      })[0];
+      if (existing) {
+        s.build.selId = existing.id;
+        updateBuildUI(s, "Porta già presente: scelta. O la apre/chiude, trascinala lungo il muro, Canc la elimina.");
+        s.dirty = true;
+        return;
+      }
+    }
     var obj = buildObject(s.build.tool, world.x, world.y,
       { rot: s.build.rot, lvl: s.build.lvl, col: s.build.col,
         mat: s.build.mat, scale: s.build.scale }, cell, id);
@@ -47004,6 +47314,13 @@ if(typeof document !== "undefined"){
       (obj.lvl ? " al livello " + String(obj.lvl).replace(".", ",")
                : "") + ". Clicca per piazzarne un altro, " +
       "«Seleziona / sposta» per muoverlo.");
+  }
+  function toggleDoorBuild(s) {
+    var sel = selectedBuildObj(s);
+    if (!sel || sel.type !== "porta") return;
+    pushBuildUndo();
+    sel.open = !sel.open;
+    commitBuild(s, sel.open ? "Porta aperta." : "Porta chiusa.");
   }
   function deleteBuild(s) {
     var sel = selectedBuildObj(s);
@@ -47143,9 +47460,11 @@ if(typeof document !== "undefined"){
       s.previewGroup.rotation.y = -b.rot * Math.PI / 180;
       s.previewGroup.scale.set(b.scale, b.scale, b.scale);
       if (b.previewRing)
-        b.previewRing.material = b.previewValid
-          ? mat("#a8e063", { emissive: "#3a6b12" })
-          : mat("#ff6b4a", { emissive: "#7a1a08" });
+        b.previewRing.material = !b.previewValid
+          ? mat("#ff6b4a", { emissive: "#7a1a08" })
+          : (b.tool === "porta" && !b.previewOnWall
+             ? mat("#ffb042", { emissive: "#7a4a08" })
+             : mat("#a8e063", { emissive: "#3a6b12" }));
       s.previewGroup.visible = true;
     } else {
       s.previewGroup.visible = false;
@@ -47162,8 +47481,23 @@ if(typeof document !== "undefined"){
       hidePreview(s);
       return;
     }
-    var snapped = snapWorld(world.x, world.y, s.data.grid,
-                            prefs.snap, shiftKey);
+    var snapped;
+    if (s.build.tool === "porta") {
+      var placed = snapDoorPlacement(world.x, world.y, s.data,
+        prefs.snap !== !!shiftKey, s.build.rot, null);
+      snapped = { x: placed.x, y: placed.y };
+      s.build.rot = placed.rot;
+      s.build.previewOnWall = placed.onWall;
+      if (s.buildRotVal) s.buildRotVal.textContent = placed.rot + "°";
+      if (s.buildStatus)
+        s.buildStatus.textContent = placed.onWall
+          ? "Porta agganciata al muro: clicca per piazzarla."
+          : "Nessun muro vicino: avvicinati a un muro, oppure clicca per una porta libera (T ruota).";
+    } else {
+      snapped = snapWorld(world.x, world.y, s.data.grid,
+                          prefs.snap, shiftKey);
+      s.build.previewOnWall = false;
+    }
     var map = s.data.map;
     s.build.previewPos = snapped;
     s.build.previewValid =
@@ -47270,6 +47604,9 @@ if(typeof document !== "undefined"){
     var sel = selectedBuildObj(s);
     if (sel && s.dragObj.moved) {
       sel.x = s.dragObj.origX; sel.y = s.dragObj.origY;
+      if (s.dragObj.origRot == null) delete sel.rot;
+      else sel.rot = s.dragObj.origRot;
+      if (s.dragObj.origDir) sel.dir = s.dragObj.origDir;
       commitBuild(s, "Spostamento annullato.");
     }
     s.dragObj = null;
@@ -47335,6 +47672,7 @@ if(typeof document !== "undefined"){
         if (s.drag) endDrag(s, true);
         if (s.dragObj) cancelDragObj(s);
         s.orbit = null;
+        s.pendingDoor = null;
         s.pendingPlace = null;
         hidePreview(s);
         return;
@@ -47366,6 +47704,8 @@ if(typeof document !== "undefined"){
           s.dragObj = { id: e.pointerId, objId: objId, moved: false,
             undoPushed: false,
             origX: sel ? sel.x : 0, origY: sel ? sel.y : 0,
+            origRot: sel ? sel.rot : null,
+            origDir: sel ? sel.dir : null,
             dx: (fp && grp) ? grp.position.x - fp.x : 0,
             dz: (fp && grp) ? grp.position.z - fp.z : 0 };
           canvas.style.cursor = "grabbing";
@@ -47384,6 +47724,21 @@ if(typeof document !== "undefined"){
         }
         e.preventDefault();
         return;
+      }
+      /* --- porta DM fuori costruzione: tocco/clic apre o chiude --- */
+      if (s.audience === "dm" && !s.build.on && e.button === 0) {
+        var doorId = pickProp(e);
+        var doorObj = doorId && G.state && G.state.drawing
+          ? (G.state.drawing.objects || []).filter(function(o){
+              return o.id === doorId && o.type === "porta";
+            })[0] : null;
+        if (doorObj && !pickToken(e)) {
+          s.pendingDoor = { id:e.pointerId, objId:doorId,
+                            x:e.clientX, y:e.clientY };
+          if (isTouch) startOrbit(e, false);
+          e.preventDefault();
+          return;
+        }
       }
       /* --- pedine: sinistro/tocco (Maiusc inverte l'aggancio) --- */
       var key = e.button === 0 ? pickToken(e) : null;
@@ -47431,6 +47786,22 @@ if(typeof document !== "undefined"){
         s.dirty = true;
         return;
       }
+      if (s.pendingDoor && e.pointerId === s.pendingDoor.id) {
+        var pd = s.pendingDoor; s.pendingDoor = null;
+        if (e.type === "pointerup" &&
+            Math.hypot(e.clientX-pd.x, e.clientY-pd.y) < 7 &&
+            G.state && G.state.drawing) {
+          var pdObj = (G.state.drawing.objects || []).filter(function(o){
+            return o.id === pd.objId && o.type === "porta";
+          })[0];
+          if (pdObj) {
+            pushBuildUndo();
+            pdObj.open = !pdObj.open;
+            s.build.selId = pdObj.id;
+            commitBuild(s, pdObj.open ? "Porta aperta." : "Porta chiusa.");
+          }
+        }
+      }
       if (s.dragObj && e.pointerId === s.dragObj.id) {
         var fp = floorPoint(e);
         var sel = selectedBuildObj(s);
@@ -47438,23 +47809,41 @@ if(typeof document !== "undefined"){
           var w = sceneToWorld(fp.x + s.dragObj.dx,
                                fp.z + s.dragObj.dz,
                                s.data.map, s.data.grid);
-          w = snapWorld(w.x, w.y, s.data.grid, prefs.snap,
-                        e.shiftKey);
+          var doorPlaced = null;
+          if (sel.type === "porta") {
+            doorPlaced = snapDoorPlacement(w.x, w.y, s.data,
+              prefs.snap !== !!e.shiftKey, sel.rot, sel.id);
+            w = { x: doorPlaced.x, y: doorPlaced.y };
+          } else {
+            w = snapWorld(w.x, w.y, s.data.grid, prefs.snap,
+                          e.shiftKey);
+          }
           w = clampTokenPos(w.x, w.y, s.data.map);
-          if (w.x !== sel.x || w.y !== sel.y) {
+          if (w.x !== sel.x || w.y !== sel.y ||
+              (doorPlaced && doorPlaced.rot !== (sel.rot || 0))) {
             if (!s.dragObj.undoPushed) {
               pushBuildUndo();
               s.dragObj.undoPushed = true;
             }
             sel.x = Math.round(w.x); sel.y = Math.round(w.y);
+            if (doorPlaced) {
+              sel.rot = doorPlaced.rot; sel.dir = doorPlaced.dir;
+            }
             s.dragObj.moved = true;
             var grp = s.propGroups && s.propGroups[sel.id];
             var p = worldToScene(sel.x, sel.y, s.data.map,
                                  s.data.grid);
-            if (grp) grp.position.set(p.x, numOr(sel.lvl, 0), p.z);
+            if (grp) {
+              grp.position.set(p.x, numOr(sel.lvl, 0), p.z);
+              if (doorPlaced)
+                grp.rotation.y = -doorPlaced.rot * Math.PI / 180;
+            }
             (s.propHits || []).forEach(function (hit) {
-              if (hit.userData.objId === sel.id)
-                hit.position.set(p.x, numOr(sel.lvl, 0) + 0.85, p.z);
+              if (hit.userData.objId === sel.id) {
+                hit.position.set(p.x, numOr(sel.lvl, 0) + 0.72, p.z);
+                if (doorPlaced)
+                  hit.rotation.y = -doorPlaced.rot * Math.PI / 180;
+              }
             });
             s.dirty = true;
           }
@@ -47664,6 +48053,8 @@ if(typeof document !== "undefined"){
         toggleBuild(s);
       else if ((k === "t" || k === "T") && s.build.on)
         rotateBuild(s, e.shiftKey ? -45 : 45);
+      else if ((k === "o" || k === "O") && s.build.on)
+        toggleDoorBuild(s);
       else if ((k === "Delete" || k === "Backspace") && s.build.on)
         deleteBuild(s);
       else if (k === "Escape") {
