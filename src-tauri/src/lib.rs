@@ -52,20 +52,32 @@ const MAX_RELAY_STORAGE_BYTES: usize = 60 * 1024 * 1024;
 const MAX_RELAY_MESSAGE_BYTES: usize = 1024 * 1024;
 /// Chiavi localStorage che il ponte può inoltrare tra finestre. Tutto il
 /// resto resta locale alla finestra che lo ha scritto.
-const RELAY_STORAGE_KEYS: [&str; 6] = [
+const RELAY_STORAGE_KEYS: [&str; 9] = [
     "braciere-tavolo-v1",
     "braciere-vista-giocatori-v1",
     "braciere-vista-giocatori-richiesta-v1",
     "braciere-ui-v1",
     "braciere-campagna-path-v1",
     "braciere-campagne-recenti-v1",
+    // Aspetto (3.0.0): senza queste chiavi le finestre staccate
+    // restavano coi colori vecchi quando il DM cambiava
+    // tema/accento/sfondo/OLED/densita/testo/skin nella principale.
+    "braciere-tema-v1",
+    "braciere-impostazioni-v1",
+    "braciere-30-slice-b-v1",
 ];
 /// Uniche chiavi che possono raggiungere la finestra giocatori: snapshot
-/// pubblicato dal DM e richiesta di sincronizzazione. Mai lo stato DM
-/// completo (`braciere-tavolo-v1`) né percorsi/recenti.
-const PLAYER_VISIBLE_KEYS: [&str; 2] = [
+/// pubblicato dal DM, richiesta di sincronizzazione e aspetto
+/// (tema/impostazioni: solo colori e interfaccia, nessun dato di gioco).
+/// Mai lo stato DM completo (`braciere-tavolo-v1`), percorsi/recenti e
+/// slice-B (`braciere-30-slice-b-v1`: contiene livelli/effetti del DM;
+/// alla vista giocatori la skin arriva solo come sottoinsieme via
+/// canale `braciere-aspetto`).
+const PLAYER_VISIBLE_KEYS: [&str; 4] = [
     "braciere-vista-giocatori-v1",
     "braciere-vista-giocatori-richiesta-v1",
+    "braciere-tema-v1",
+    "braciere-impostazioni-v1",
 ];
 /// Evento emesso verso il frontend quando l'app viene aperta con un file
 /// `.braciere` (doppio clic). Payload: `{ name, contents }`.
@@ -75,7 +87,13 @@ const OPEN_CAMPAIGN_EVENT: &str = "braciere://open-campaign";
 /// pannelli staccati: non deve mai raggiungere la vista giocatori.
 /// `braciere-giocatori` trasporta snapshot/richieste della vista
 /// giocatori e può raggiungerla.
-const BROADCAST_CHANNELS: [&str; 2] = ["braciere-pannelli", "braciere-giocatori"];
+/// `braciere-aspetto` trasporta solo tema/accento/sfondo/skin (per
+/// slice-B solo il sottoinsieme skin/a11y): può raggiungere il player.
+const BROADCAST_CHANNELS: [&str; 3] = [
+    "braciere-pannelli",
+    "braciere-giocatori",
+    "braciere-aspetto",
+];
 /// Capability separata e minima della vista giocatori (sola lettura):
 /// può solo ascoltare gli eventi Tauri che il guscio le invia. Niente
 /// `core:default` (finestra/webview/app). I comandi custom del guscio
@@ -408,6 +426,11 @@ const INIT_SCRIPT: &str = r##"
     "braciere-ui-v1",
     "braciere-campagna-path-v1",
     "braciere-campagne-recenti-v1",
+    // Aspetto: tema/accento/sfondo/OLED/densita/testo/skin devono
+    // aggiornare in tempo reale finestre staccate e vista giocatori.
+    "braciere-tema-v1",
+    "braciere-impostazioni-v1",
+    "braciere-30-slice-b-v1",
   ]);
   // Errori di sincronizzazione mai silenziosi, ma una volta sola per
   // finestra: il canale di riserva (storage condiviso/polling) resta
@@ -3605,6 +3628,9 @@ mod tests {
         assert!(broadcast_visible_to("braciere-pannelli", "panel-schede"));
         // Snapshot/richieste giocatori: può raggiungere il player.
         assert!(broadcast_visible_to("braciere-giocatori", "player"));
+        // Aspetto (solo colori/skin): raggiunge pannelli e player.
+        assert!(broadcast_visible_to("braciere-aspetto", "panel-dadi"));
+        assert!(broadcast_visible_to("braciere-aspetto", "player"));
         // Canali fuori allowlist: rifiutati ovunque.
         assert!(!broadcast_channel_allowed("altro-canale"));
         assert!(!broadcast_visible_to("altro-canale", "main"));
@@ -3977,6 +4003,20 @@ mod tests {
         assert!(!relay_key_visible_to("braciere-tavolo-v1", "player"));
         assert!(!relay_key_visible_to("braciere-campagna-path-v1", "player"));
         assert!(!relay_key_visible_to("braciere-ui-v1", "player"));
+        // Aspetto: tema/impostazioni anche al player (solo colori);
+        // slice-B intero mai al player (livelli/effetti DM), si ai pannelli.
+        assert!(relay_key_visible_to("braciere-tema-v1", "player"));
+        assert!(relay_key_visible_to("braciere-impostazioni-v1", "player"));
+        assert!(!relay_key_visible_to("braciere-30-slice-b-v1", "player"));
+        assert!(relay_key_visible_to("braciere-tema-v1", "panel-dadi"));
+        assert!(relay_key_visible_to(
+            "braciere-impostazioni-v1",
+            "panel-mappa"
+        ));
+        assert!(relay_key_visible_to(
+            "braciere-30-slice-b-v1",
+            "panel-schede"
+        ));
         // Main e pannelli ricevono tutte le chiavi in allowlist.
         assert!(relay_key_visible_to("braciere-tavolo-v1", "main"));
         assert!(relay_key_visible_to("braciere-tavolo-v1", "panel-mappa"));

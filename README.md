@@ -1,36 +1,161 @@
-# Braciere 🔥 — il tavolo D&D online e desktop
+<p align="center">
+  <img src="docs/icon-512.png" alt="Icona di Braciere" width="160">
+</p>
+
+<h1 align="center">🔥 Braciere</h1>
+
+<p align="center">
+  <b>Il tavolo della sessione D&amp;D</b> — mappa, schede, dadi 3D con fisica vera<br>
+  e giocatori collegati dal telefono, senza account.
+</p>
+
+<p align="center">
+  <b>Versione 3.0.0</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA) · 🌐 Web<br>
+  Codice sotto licenza <a href="LICENSE">MIT</a> © 2026 RoblixPew
+</p>
 
 ## ▶️ [Gioca online](https://roblixpew.github.io/braciere/) · 📱 [Entra come giocatore](https://roblixpew.github.io/braciere/#giocatori) · ⬇️ [Scarica l'app](https://github.com/RoblixPew/braciere/releases/latest)
 
-**DM in 3 passi:** 1) apri Braciere online o scarica l'app · 2) avvia **Sessione giocatori** e copia il codice · 3) rivela la mappa e gioca.
-**Giocatori in 3 passi:** 1) apri il link **Entra come giocatore** dal telefono · 2) inserisci nome e codice del DM · 3) scegli il personaggio e gioca, senza account e senza installare nulla.
+**DM in 3 passi:** 1) apri Braciere online o l'app desktop · 2) **Sessione** → avvia e mostra QR/codice · 3) rivela la mappa e gioca.
+**Giocatori in 3 passi:** 1) inquadra il QR o apri il link giocatori · 2) nome + codice · 3) scegli il personaggio e gioca dal telefono.
 
-**Versione attuale: 2.2.0** — mappa con nebbia di guerra e stanze rivelabili, pedine, schede personaggio con classe/stirpe SRD 5.2.1 e magie, bestiario e compendio completi, Guida del DM, dadi 3D con fisica vera (clic e shake), iniziativa e condizioni, NPC e handout, diario e generatori, finestre staccabili, temi/OLED e UI personalizzabile, aggiornamenti automatici desktop, sessione giocatori da telefono con diagnostica di collegamento.
+> ℹ️ Nessuno screenshot è ancora nel repository: l'immagine qui sopra è
+> l'icona ufficiale (`docs/icon-512.png`). Appena ci sarà una schermata
+> della 3.0.0 andrà in questa sezione.
 
-**Installazione:** dalla pagina [Scarica l'app](https://github.com/RoblixPew/braciere/releases/latest) scegli l'installer per macOS universal (`.dmg`), Windows (`-setup.exe` o `.msi`) o Linux (`.AppImage`, `.deb`, `.rpm`). Le build non sono firmate: al primo avvio macOS/Windows possono chiedere una conferma (dettagli sotto). Oppure usa **Gioca online** dal browser, senza installare.
+## ✨ Funzioni
 
-**Licenza:** codice MIT © 2026 RoblixPew (file `LICENSE`). Contenuti derivati da SRD 5.1/5.2 di Wizards of the Coast LLC sotto Creative Commons Attribution 4.0 International, con attribuzione separata riportata sotto e nell'app.
+- 🗺️ **Mappa completa**: caricabile da immagine o generabile, editor di
+  mappe, nebbia di guerra, righello, sagome, porte, spilli DM, libreria
+  mappe, ping mappa, luce semplice ed elevazione delle pedine.
+- 🧑 **Schede personaggio**: creazione guidata, salita di livello
+  assistita, magie con slot/preparate/CD, inventario, condizioni e
+  concentrazione con scadenza.
+- 🎲 **Dadi 3D con fisica vera**: nessun risultato pre-deciso, faccia
+  letta a dado fermo; finiture e colori personalizzabili al 100%,
+  formule `kh`/`kl`, vantaggio/svantaggio, cronologia con nomi e stelle.
+- ⚔️ **Combattimento**: tracker iniziativa/turni/round, condizioni,
+  timer effetti, barre HP sulle pedine, incontri anche casuali.
+- 👹 **Contenuti SRD cercabili**: **325 mostri**, **335 incantesimi** e
+  **Guida del DM con 100 voci** (prezzi, CD, condizioni, nomi, tabelle),
+  più homebrew import/export e tabelle casuali pesate.
+- 📱 **Sessione giocatori collegati**: QR o codice, scelta del
+  personaggio, pedina propria muovibile dal telefono, scheda propria in
+  sola lettura, chat e sussurri, contrassegni sulla mappa, tempo reale
+  per pedine/nebbia/dadi. I segreti del DM non lasciano mai il suo
+  dispositivo: ai giocatori arriva solo uno snapshot sanificato.
+- 🪟 **Finestre staccabili** (desktop): mappa, dadi, schede e altre
+  sezioni in finestre native sincronizzate, ideali per più monitor e
+  condivisione schermo; tema/accento/sfondo si aggiornano in tempo
+  reale in tutte le finestre.
+- 📓 **Preparazione e diario**: preparazione Lazy in 8 passi, schermo DM
+  stampabile, recap automatico, handout, negozio/bottino, fazioni con
+  clock di minaccia, orologio del mondo, campagne pronte e assistente DM.
+- 🎨 **Aspetto e accessibilità**: temi, skin, accento e sfondo
+  personalizzabili, OLED nero vero, densità, dimensione testo, contrasto
+  alto, movimento ridotto, target touch 44px, ricerca globale `Ctrl/Cmd+K`.
+- 💾 **Dati tuoi**: campagne `.braciere` con backup automatici e recenti,
+  autosave, aggiornamenti desktop da GitHub Releases. Offline sul
+  desktop; la sessione collegati richiede internet.
 
----
+## ⬇️ Installazione
 
-# Braciere — app desktop (Rust + Tauri 2)
+Scarica l'installer della **release più recente** da
+[GitHub Releases](https://github.com/RoblixPew/braciere/releases/latest).
+Le build **non sono firmate**: al primo avvio il sistema operativo
+avvisa, ma l'app si apre comunque (dettagli e costi della firma più
+sotto, in «Avvisi "sviluppatore non verificato" e firma»).
 
-Braciere è il tavolo della sessione D&D: mappa caricabile e generabile con
-editor di mappe, schede personaggio, dadi 3D con fisica reale, tracker
-iniziativa/turni, condizioni, mostri e incontri, vista giocatori con
-nebbia di guerra, **sessione giocatori collegati** da telefono/browser,
-strumenti di misura e sagome, libreria mappe e note di sessione.
+### 🍎 macOS (Intel + Apple Silicon)
 
-Questa è la versione **desktop vera**: un'app nativa installabile per
-**macOS (universal: Intel + Apple Silicon), Windows e Linux**, costruita in
-Rust con [Tauri 2](https://tauri.app). L'interfaccia è il Braciere attuale,
-incorporato nel binario (`dist/braciere.html`, caricato da un guscio
-iframe `dist/index.html`): l'app funziona
-**offline** (la sessione giocatori collegati richiede internet, vedi
-sotto) e i salvataggi locali restano sul dispositivo, nella cartella
-dati dell'app, tra un riavvio e l'altro.
+1. Scarica il `.dmg` **universal** dalla release.
+2. Aprilo e trascina **Braciere** in **Applicazioni**.
+3. Primo avvio: **tasto destro sull'app → Apri → Apri** (Gatekeeper),
+   oppure *Impostazioni di sistema → Privacy e sicurezza → Apri comunque*.
 
-**Versione: 2.2.0**
+### 🪟 Windows
+
+1. Scarica il `-setup.exe` (NSIS) o il `.msi` dalla release.
+2. Avvialo: se SmartScreen avvisa, **Ulteriori informazioni → Esegui
+   comunque**. WebView2, se manca, viene scaricato dall'installer.
+
+### 🐧 Linux
+
+- **`.AppImage`**: rendilo eseguibile (`chmod +x Braciere*.AppImage`) e
+  avvialo; si aggiorna da solo sostituendosi.
+- **`.deb` / `.rpm`**: installali con il gestore pacchetti della tua
+  distribuzione; per gli aggiornamenti verrà chiesta la password.
+
+### 📱 Android (PWA, senza store)
+
+1. Apri [Braciere online](https://roblixpew.github.io/braciere/) in
+   Chrome su Android.
+2. Menu **⋮ → Installa app** (o «Aggiungi a schermata Home»).
+3. Braciere si installa come app vera (icona, schermo intero, offline
+   dopo la prima apertura) e si aggiorna da sola alla riapertura.
+
+Su iPhone/iPad: Safari → **Condividi → Aggiungi a Home**. I giocatori
+non devono installare nulla: basta il link con QR/codice.
+
+## 📱 Sessione giocatori: QR e codice
+
+1. **DM**: apri **Sessione giocatori**, avvia la sessione e mostra il
+   **QR** o detta il **codice** (formato `XXXXX-XXXXX`).
+2. **Giocatori**: inquadrano il QR oppure aprono
+   [il link giocatori](https://roblixpew.github.io/braciere/#giocatori),
+   inseriscono nome e codice e scelgono il personaggio (con approvazione
+   del DM o libera, impostabile in Sessione). Con `#join=CODICE` in fondo
+   all'indirizzo il codice è già compilato.
+3. Ogni giocatore vede la mappa rivelata, muove **solo la propria
+   pedina** e consulta la propria scheda. Mai schede altrui, note del DM,
+   spilli segreti, mostri nascosti o HP esatti dei mostri.
+
+**Rete mobile difficile?** Se i giocatori su rete dati (CGNAT) non
+entrano, imposta il **relay dedicato gratuito** su Cloudflare: guida
+passo-passo in [`docs/setup-cloudflare-it.md`](docs/setup-cloudflare-it.md)
+(Worker in [`docs/worker-cloudflare.js`](docs/worker-cloudflare.js); la
+chiave segreta resta su Cloudflare, nell'app va solo l'URL pubblico del
+Worker). Diagnostica passo-passo e «Prova relay ora» sono dentro
+Braciere, in Sessione.
+
+Dettaglio completo (passi, cosa vedono i giocatori, limiti onesti) più
+sotto, in «Sessione giocatori collegati».
+
+## 🆕 Novità della 3.0.0
+
+- **Tempo reale**: pedine, nebbia e dadi del DM si muovono in diretta
+  sui telefoni dei giocatori; chat di gruppo, **sussurri** DM↔giocatore,
+  contrassegni (ping) sulla mappa e ruolo spettatore.
+- **Mappa e pedine 3D**, livelli/elevazione visivi, effetti magie,
+  overlay visione (torce, scurovisione, notte) e animazioni pedine.
+- **QR invito** e scheda **Partita** per entrare in sessione in pochi
+  secondi; campagne pronte da giocare subito e **assistente DM**.
+- **Relay dedicato configurabile** per la rete mobile: endpoint Worker
+  Cloudflare con credenziali TURN temporanee, fallback multi-provider,
+  test relay con verdetto e guida
+  [`docs/setup-cloudflare-it.md`](docs/setup-cloudflare-it.md).
+- **PWA installabile** (Android/iOS): manifest, icone e service worker
+  in `docs/`; offline dopo la prima apertura, aggiornamento alla
+  riapertura successiva.
+- **Temi, skin e accessibilità**: skin Braciere/Ghiaccio/Arcano/
+  Pergamena/OLED, sfondo personalizzabile con contrasto automatico,
+  accento libero; **sincronizzazione dell'aspetto in tempo reale** tra
+  finestra principale, finestre staccate e vista giocatori.
+- **Finestre desktop più solide**: stacco pannelli nativo diretto,
+  aggiornamenti automatici con finestra dedicata, autosave e backup
+  campagne con ripristino.
+
+Braciere è un'app **desktop vera** per **macOS (universal: Intel +
+Apple Silicon), Windows e Linux**, costruita in Rust con
+[Tauri 2](https://tauri.app), più la versione web/PWA su GitHub Pages.
+L'interfaccia è incorporata nel binario (`dist/braciere.html`, caricata
+da un guscio iframe `dist/index.html`): sul desktop funziona **offline**
+(la sessione giocatori collegati richiede internet) e i salvataggi
+locali restano sul dispositivo, nella cartella dati dell'app.
+
+## 📜 Changelog
+
+Le versioni precedenti, dalla più recente alla più vecchia:
 
 ## Novità della 2.2.0
 
@@ -571,6 +696,12 @@ braciere-desktop/
 ├── dist/
 │   ├── index.html          # guscio iframe (evita la collisione isTauri)
 │   └── braciere.html       # frontend Braciere (file unico autocontenuto)
+├── docs/                   # GitHub Pages + PWA
+│   ├── index.html          # Braciere web (stesso file unico)
+│   ├── manifest.webmanifest, sw.js, icon-192.png, icon-512.png
+│   ├── setup-cloudflare-it.md  # guida relay TURN gratuito
+│   ├── worker-cloudflare.js    # Worker credenziali TURN + sync
+│   └── aggiornamenti-firmati.md
 ├── src-tauri/
 │   ├── Cargo.toml          # crate Rust dell'app
 │   ├── build.rs
@@ -579,6 +710,7 @@ braciere-desktop/
 │   ├── icons/              # icona sorgente 1024px + set completo
 │   └── src/
 │       ├── main.rs
+│       ├── update.rs       # aggiornamenti da GitHub Releases
 │       └── lib.rs          # finestre, comandi campagne/backup/recenti,
 │                           # vista giocatori, export, link esterni, test
 └── .github/workflows/
