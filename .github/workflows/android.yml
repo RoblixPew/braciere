@@ -50,6 +50,10 @@ jobs:
           workspaces: src-tauri
       - name: Tauri CLI
         run: cargo install tauri-cli --version "^2" --locked
+      - name: Genera le icone
+        run: |
+          base64 -d src-tauri/icons/app-icon.png.b64 > src-tauri/icons/app-icon.png
+          cargo tauri icon src-tauri/icons/app-icon.png -o src-tauri/icons
       - name: Inizializza progetto Android
         run: cargo tauri android init --ci
       - name: Permessi rete e microfono
