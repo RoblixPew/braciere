@@ -26,7 +26,7 @@
   }catch(e){}
 })();
 </script>
-<title>Braciere 3.2.0 — tavolo D&amp;D</title>
+<title>Braciere 3.2.1 — tavolo D&amp;D</title>
 <script>
 /* Modalità giocatori: decisa subito, prima di costruire l'interfaccia DM.
    #player (anche #/player) o ?player=1 bastano da soli: nessun opener,
@@ -998,10 +998,40 @@ html.panel-mode-boot .panel-head{display:flex}
 #tab-mostri .enc-row input{flex:none}
 #tab-mostri .monster-chips .tchip{justify-content:flex-start}
 
-/* finiture dadi personalizzate + autosave */
-.autosave-lbl{font-size:12px;font-weight:800;color:var(--muted);white-space:nowrap}
+/* finiture dadi personalizzate + autosave.
+   Indicatore salvataggio tipo videogiochi: una piccola fiamma a
+   dimensione fissa in alto. Si accende e danza solo mentre salva,
+   poi resta spenta/discreta; dettagli e ultimo salvataggio nel
+   tooltip. Nessuna pillola testuale che cambia larghezza o flasha. */
+.autosave-lbl{appearance:none;border:0;background:transparent;padding:0;
+  width:34px;height:34px;flex:0 0 34px;display:inline-flex;
+  align-items:center;justify-content:center;border-radius:50%;
+  color:var(--muted);cursor:pointer;position:relative}
+.autosave-lbl .save-flame{width:21px;height:21px;display:block;
+  opacity:.34;filter:grayscale(.75);transform-origin:50% 88%;
+  transition:opacity .25s ease,filter .25s ease,color .25s ease}
+.autosave-lbl.saved .save-flame{opacity:.48;filter:grayscale(.35);
+  color:var(--ember)}
 .autosave-lbl.saving{color:var(--ember)}
-@media (max-width:1023px){.autosave-lbl{display:none}}
+.autosave-lbl.saving .save-flame{opacity:1;filter:none;
+  animation:braciereSaveFlame .62s ease-in-out infinite alternate;
+  filter:drop-shadow(0 0 7px rgba(255,122,26,.75))}
+.autosave-lbl.error,.autosave-lbl.warn{color:var(--bad,#d64545)}
+.autosave-lbl.error .save-flame,.autosave-lbl.warn .save-flame{
+  opacity:.95;filter:none}
+.autosave-lbl.off .save-flame{opacity:.18;filter:grayscale(1)}
+.autosave-lbl:focus-visible{outline:2px solid var(--ember);
+  outline-offset:2px}
+.autosave-lbl .save-sr{position:absolute;width:1px;height:1px;
+  overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);
+  white-space:nowrap}
+@keyframes braciereSaveFlame{
+  from{transform:scale(1,.94) rotate(-2.5deg)}
+  to{transform:scale(1.07,1.13) rotate(2.5deg)}}
+@media (prefers-reduced-motion:reduce){
+  .autosave-lbl.saving .save-flame{animation:none}}
+@media (max-width:1023px){.autosave-lbl{width:30px;height:30px;
+  flex-basis:30px}.autosave-lbl .save-flame{width:19px;height:19px}}
 .dice-editor{margin-top:12px;background:var(--panel2);border:1px solid var(--line);
   border-radius:12px;padding:12px}
 .dice-editor[hidden]{display:none}
@@ -2746,7 +2776,7 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
     <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg></span>
     <span>
       <span class="t1">Braciere</span>
-      <span class="t2">Tavolo della sessione · versione 3.2.0</span>
+      <span class="t2">Tavolo della sessione · versione 3.2.1</span>
     </span>
   </div>
   <nav class="view-nav" aria-label="Sezioni">
@@ -2765,7 +2795,7 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
   <span class="undo-pair" role="group" aria-label="Annulla e ripristina nella sezione corrente"><button type="button" class="btn small" data-section-undo title="Annulla ultima azione della sezione corrente (Ctrl+Z)" aria-label="Annulla ultima azione della sezione corrente">↩ Annulla</button><button type="button" class="btn small" data-section-redo title="Ripristina (Ctrl+Shift+Z)" aria-label="Ripristina azione annullata">↪ Ripristina</button></span>
   <button type="button" class="btn small" id="sideToggleBtn" style="margin-left:auto" title="Mostra o nascondi il pannello laterale (schede, dadi…)"><svg class="ic"><use href="#i-panel"/></svg><span>Pannello</span></button>
   <button type="button" class="campaign-chip" id="campaignChip" style="margin-left:0" title="Campagna: apri l'Archivio per salvare o aprire un file .braciere"><span class="dot"></span><span class="nm" id="campaignChipName">Campagna</span><small id="campaignChipState">copia sul dispositivo</small></button>
-  <span class="autosave-lbl" id="autosaveLbl" role="status" title="Salvataggio automatico">Autosave pronto</span>
+  <button type="button" class="autosave-lbl" id="autosaveLbl" aria-label="Salvataggio automatico attivo" title="Salvataggio automatico attivo · clicca per Campagne e backup"><svg class="save-flame" aria-hidden="true"><use href="#i-flame"/></svg><span class="save-sr" role="status">Salvataggio automatico attivo</span></button>
   <button type="button" class="last-roll" id="lastRoll" style="margin-left:0" hidden title="Apri i dadi">
     <span class="n" id="lastRollN">–</span><span class="l" id="lastRollL"></span>
   </button>
@@ -3930,7 +3960,7 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
 
         <div class="section-card" data-setting="aggiornamenti versione update">
           <h3 class="section-title" style="margin-top:0">Aggiornamenti</h3>
-          <p class="dice-hint" style="margin-top:0">Versione installata: <b>3.2.0</b></p>
+          <p class="dice-hint" style="margin-top:0">Versione installata: <b>3.2.1</b></p>
           <div class="attack-actions">
             <button type="button" class="btn small" id="setCheckUpdate">Controlla aggiornamenti</button>
           </div>
@@ -3943,7 +3973,7 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
 
         <div class="section-card" data-setting="licenze attribuzioni srd mit peerjs three versione">
           <h3 class="section-title" style="margin-top:0">Licenze e versione</h3>
-          <p class="dice-hint" style="margin-top:0">Braciere <b>3.2.0</b>, software libero con licenza <b>MIT</b> (© RoblixPew). Materiale SRD con attribuzione <b>CC-BY 4.0</b>; librerie PeerJS e Three.js (MIT). Testi completi in Archivio.</p>
+          <p class="dice-hint" style="margin-top:0">Braciere <b>3.2.1</b>, software libero con licenza <b>MIT</b> (© RoblixPew). Materiale SRD con attribuzione <b>CC-BY 4.0</b>; librerie PeerJS e Three.js (MIT). Testi completi in Archivio.</p>
           <div class="attack-actions">
             <button type="button" class="btn small" id="setOpenLicenses">Apri licenze in Archivio</button>
           </div>
@@ -19274,7 +19304,7 @@ function sessionDiagLog(side, msg){
   sessionDiagRender();
 }
 function sessionDiagText(){
-  var head = "Braciere 3.2.0 · diagnostica sessione " +
+  var head = "Braciere 3.2.1 · diagnostica sessione " +
     (sessionDiag.side || "") + " · " +
     new Date().toLocaleString("it-IT") + "\n" +
     "Browser: " + String(navigator.userAgent || "").slice(0, 160) + "\n";
@@ -19481,7 +19511,7 @@ function sessionBindTurnUI(inputSel, saveSel, noteSel){
 "use strict";
 
 /* ---------- costanti ---------- */
-var V22_VERSION = "3.2.0";
+var V22_VERSION = "3.2.1";
 var V22_ICE_MODE_NAMES = ["normale", "relay forzato", "predefinita PeerJS"];
 /* Sequenza strategie per tentativo (indice 0 = primo tentativo).
    Il secondo tentativo è SEMPRE relay forzato: è la strada che
@@ -23926,31 +23956,46 @@ function bindExtensionEvents(){
     }
   });
 
-  /* --- autosave: indicatore + toggle + flush alla chiusura --- */
+  /* --- autosave: fiamma indicatore + toggle + flush chiusura ---
+     La fiamma ha dimensione fissa: cambia solo stato/tooltip, mai
+     larghezza o layout della topbar. */
   var autosaveLbl = document.querySelector("#autosaveLbl");
   function autosaveUi(status){
     if(!autosaveLbl) return;
-    if(state.autosaveOn === false){
-      autosaveLbl.textContent = "Autosave spento";
-      autosaveLbl.classList.remove("saving"); return;
-    }
-    if(status === "ready"){
-      autosaveLbl.textContent = "Autosave pronto";
-      autosaveLbl.classList.remove("saving");
+    var sr = autosaveLbl.querySelector(".save-sr");
+    var label;
+    autosaveLbl.classList.remove("saving", "saved", "error", "off");
+    if(state.autosaveOn === false || status === "off"){
+      autosaveLbl.classList.add("off");
+      label = "Salvataggio automatico spento";
     }else if(status === "saving"){
-      autosaveLbl.textContent = "Salvataggio…";
       autosaveLbl.classList.add("saving");
+      label = "Salvataggio in corso…";
     }else if(status === "error"){
-      autosaveLbl.textContent = "Autosave non riuscito";
-      autosaveLbl.classList.remove("saving");
-    }else{
+      autosaveLbl.classList.add("error");
+      label = "Salvataggio automatico non riuscito";
+    }else if(status === "saved"){
       var now = new Date();
-      autosaveLbl.textContent = "✓ Salvato alle " +
+      autosaveLbl.dataset.lastSaved =
         String(now.getHours()).padStart(2,"0") + ":" +
         String(now.getMinutes()).padStart(2,"0") + ":" +
         String(now.getSeconds()).padStart(2,"0");
-      autosaveLbl.classList.remove("saving");
+      autosaveLbl.classList.add("saved");
+      label = "Ultimo salvataggio: " + autosaveLbl.dataset.lastSaved;
+    }else{
+      label = autosaveLbl.dataset.lastSaved
+        ? "Ultimo salvataggio: " + autosaveLbl.dataset.lastSaved
+        : "Salvataggio automatico attivo";
+      if(autosaveLbl.dataset.lastSaved)
+        autosaveLbl.classList.add("saved");
     }
+    if(sr) sr.textContent = label;
+    autosaveLbl.setAttribute("aria-label", label +
+      ". Apri Campagne e backup");
+    autosaveLbl.title = label +
+      (autosaveLbl.dataset.backupDetail
+        ? " · " + autosaveLbl.dataset.backupDetail : "") +
+      " · clicca per Campagne e backup";
   }
   window.__braciereAutosaveUi = autosaveUi;
   var autosaveToggle = document.querySelector("#autosaveToggle");
@@ -24644,7 +24689,7 @@ function bindExtensionEvents(){
    costruito per elenco esplicito di campi. */
 (function(){
   if(window.__BRACIERE_PLAYER_MODE__) return;
-  var APP_VERSION = "3.2.0";
+  var APP_VERSION = "3.2.1";
 
   /* ---------- utilità ---------- */
   function pad2(n){ return (n < 10 ? "0" : "") + n; }
@@ -42581,7 +42626,9 @@ if(typeof document !== "undefined"){
 <script>
 /* Braciere 3.2 — filone 3D (evoluzione slice-e 3.0) */
 /* =====================================================================
-   Braciere 3.2 — mappa 3D (Three.js): controlli orbit intuitivi con
+   Braciere 3.2.1 — mappa 3D (Three.js): sinistro pedine/oggetti,
+   destro ruota camera, centrale sposta, rotella zoom sul cursore,
+   WASD e Spazio reset; touch un dito ruota, due dita pan/pizzico.
    inerzia, zoom verso il cursore, preset vista, modelli procedurali
    leggeri (personaggi/mostri/oggetti), editor di costruzione in 3D
    che scrive in state.drawing.objects (campi rot/lvl/col/mat
@@ -43227,7 +43274,7 @@ if(typeof document !== "undefined"){
   function applyPan(cam, dxPx, dyPx, viewportH) {
     /* pan nel piano, assi relativi all'azimut; scala ~ distanza.
        "Afferra il mondo": trascinando a destra la mappa segue. */
-    var k = cam.dist / Math.max(200, viewportH || 600) * 1.6;
+    var k = cam.dist / Math.max(200, viewportH || 600) * 0.95;
     var sin = Math.sin(cam.az), cos = Math.cos(cam.az);
     cam.tx = clamp(cam.tx - (dxPx * cos - dyPx * sin) * k,
                    -CAM.target, CAM.target);
@@ -43416,6 +43463,21 @@ if(typeof document !== "undefined"){
     "gap:6px 8px;align-items:center}",
     ".b3d-lookgrid label{display:flex;gap:5px;align-items:center}",
     ".b3d-lookgrid .clear{padding:2px 7px;min-height:30px}",
+    ".b3d-panel{width:auto;max-width:min(340px,calc(100% - 20px));padding:6px}",
+    ".b3d-panel-head{display:flex;align-items:center;gap:8px;width:100%}",
+    ".b3d-panel .who{flex:1 1 auto;min-width:0}",
+    ".b3d-custom-btn{flex:0 0 auto}",
+    ".b3d-panel-body{display:none;width:100%;max-height:min(58dvh,520px);overflow:auto;padding-top:8px}",
+    ".b3d-panel.open .b3d-panel-body{display:block}",
+    ".b3d-panel.open{width:min(340px,calc(100% - 20px))}",
+    ".b3d-look{flex-direction:column;align-items:center;flex-wrap:nowrap}",
+    ".b3d-panel canvas.b3d-preview{position:static!important;inset:auto!important;width:112px!important;height:112px!important;aspect-ratio:1;object-fit:contain}",
+    ".b3d-lookgrid{width:100%;grid-template-columns:1fr 1fr;gap:7px}",
+    ".b3d-lookgrid label{justify-content:space-between;min-width:0}",
+    ".b3d-lookgrid label:nth-child(1),.b3d-lookgrid label:nth-child(3),.b3d-lookgrid label:nth-child(4){grid-column:1/-1}",
+    ".b3d-lookgrid label select{flex:1 1 auto;min-width:0;max-width:none}",
+    ".b3d-panel-status{display:block;margin-top:7px}",
+    "@media(max-width:560px){.b3d-panel{left:8px;bottom:8px}.b3d-panel.open{width:min(320px,calc(100% - 16px))}.b3d-preview{width:96px!important;height:96px!important}}",
     ".b3d-search{width:100%;border:1px solid #6b4d26;background:#2c2219;",
     "color:#f6e8cb;border-radius:9px;padding:8px;font-weight:700;",
     "margin-bottom:8px;min-height:38px}",
@@ -45627,7 +45689,7 @@ if(typeof document !== "undefined"){
       camFitted: !!prefs.cameras[id],
       staticGroup: null, tokenGroup: null, tokenNodes: {},
       sigStatic: "", sigTokens: "", data: null, omitted: 0,
-      selectedKey: null, drag: null, orbit: null, pointers: {},
+      selectedKey: null, drag: null, orbit: null, pointers: {}, keys: {},
       pinch: null, propHits: [], dragObj: null,
       build: { on: false, tool: "seleziona", rot: 0, lvl: 0,
                scale: 1, col: null, mat: null, selId: null,
@@ -45712,7 +45774,21 @@ if(typeof document !== "undefined"){
     container.appendChild(s.bar);
     /* pannello pedina selezionata */
     s.panel = el("div", "b3d-panel");
+    var panelHead = el("div", "b3d-panel-head");
     s.panelWho = el("span", "who", "Nessuna pedina selezionata");
+    s.btnCustom = el("button", "b3d-custom-btn", "✦ Personalizza");
+    s.btnCustom.type = "button";
+    s.btnCustom.setAttribute("aria-expanded", "false");
+    s.btnCustom.title = "Apri o chiudi la personalizzazione della pedina";
+    s.btnCustom.addEventListener("click", function () {
+      var open = s.panel.classList.toggle("open");
+      s.btnCustom.setAttribute("aria-expanded", open ? "true" : "false");
+      s.btnCustom.textContent = open ? "Chiudi" : "✦ Personalizza";
+      s.dirty = true;
+    });
+    panelHead.appendChild(s.panelWho);
+    panelHead.appendChild(s.btnCustom);
+    var panelBody = el("div", "b3d-panel-body");
     var lookWrap = el("div", "b3d-look");
     s.previewCanvas = document.createElement("canvas");
     s.previewCanvas.className = "b3d-preview";
@@ -45781,11 +45857,12 @@ if(typeof document !== "undefined"){
     lookWrap.appendChild(lookGrid);
     s.btnReset = el("button", "", "Ripristina aspetto");
     s.btnReset.type = "button";
-    s.panelStatus = el("span", "", "");
-    s.panel.appendChild(s.panelWho);
-    s.panel.appendChild(lookWrap);
-    s.panel.appendChild(s.btnReset);
-    s.panel.appendChild(s.panelStatus);
+    s.panelStatus = el("span", "b3d-panel-status", "");
+    panelBody.appendChild(lookWrap);
+    panelBody.appendChild(s.btnReset);
+    panelBody.appendChild(s.panelStatus);
+    s.panel.appendChild(panelHead);
+    s.panel.appendChild(panelBody);
     container.appendChild(s.panel);
     /* pannello costruzione (solo DM) */
     s.buildPanel = el("div", "b3d-build");
@@ -45909,22 +45986,21 @@ if(typeof document !== "undefined"){
     container.appendChild(s.buildPanel);
     s.hint = el("div", "b3d-hint",
       audience === "dm"
-        ? "Trascina: ruota · rotella: zoom sul cursore · destro/" +
-          "centrale/Maiusc: sposta vista · trascina una pedina · " +
-          "doppio clic: centra · Aiuto per tutti i controlli"
-        : "Trascina: ruota · rotella: zoom sul cursore · destro/" +
-          "centrale/Maiusc: sposta vista · due dita: zoom e sposta");
+        ? "Sinistro: pedine · destro: ruota · centrale: sposta · rotella: zoom · WASD: muovi · Spazio: reset"
+        : "Sinistro: pedina · destro/un dito: ruota · centrale/due dita: sposta · rotella/pizzico: zoom");
     container.appendChild(s.hint);
     s.help = el("div", "b3d-help");
     s.help.innerHTML =
       "<h3>Controlli mappa 3D</h3><ul>" +
-      "<li><b>Trascina</b> (tasto sinistro o un dito): ruota la vista</li>" +
-      "<li><b>Tasto destro, centrale, Maiusc+trascina sul vuoto</b> " +
-      "o <b>due dita</b>: sposta la vista (su una pedina, Maiusc " +
-      "inverte l'aggancio)</li>" +
-      "<li><b>Rotella / pizzico</b>: zoom verso il cursore</li>" +
+      "<li><b>Tasto sinistro</b>: seleziona e trascina pedine" +
+      (audience === "dm" ? " e oggetti in costruzione" : "") +
+      " (sul vuoto non muove la camera; Maiusc inverte l'aggancio)</li>" +
+      "<li><b>Tasto destro trascina</b> o <b>un dito</b>: ruota la vista</li>" +
+      "<li><b>Tasto centrale trascina</b> o <b>due dita</b>: sposta la vista</li>" +
+      "<li><b>Rotella / pizzico</b>: zoom verso il cursore / tra le dita</li>" +
       "<li><b>Doppio clic</b>: centra la vista lì</li>" +
-      "<li><b>Frecce</b>: ruota · <b>Maiusc+frecce</b> o <b>W A S D</b>: sposta</li>" +
+      "<li><b>W A S D / frecce</b>: muovi la vista (tieni premuto) · " +
+      "<b>Spazio</b>: reset vista</li>" +
       "<li><b>Q / E</b>: ruota a sinistra/destra · <b>R / F</b>: vista più alta/bassa</li>" +
       "<li><b>+ / −</b>: zoom · <b>1</b> Alto · <b>2</b> Iso · " +
       "<b>3</b> Bassa · <b>0</b> Reset</li>" +
@@ -47264,22 +47340,19 @@ if(typeof document !== "undefined"){
         return;
       }
       if (pts.length > 2) return;
-      var panMod = e.button === 2 || e.button === 1 || s.spaceDown;
-      /* --- costruzione --- */
+      /* Mouse: sinistro = pedine/oggetti, destro = ruota camera,
+         centrale = sposta vista. Touch: un dito sul vuoto ruota,
+         due dita spostano/pizzicano (gestito sopra). */
+      var isTouch = e.pointerType === "touch";
+      var cameraButton = e.button === 2 || e.button === 1;
+      /* --- costruzione: solo tasto sinistro / tocco --- */
       if (s.build.on && s.audience === "dm" && e.button === 0 &&
-          !panMod) {
+          !cameraButton) {
         if (s.build.tool !== "seleziona") {
           var w = floorWorld(e);
           if (w) updatePreviewAt(s, w, e.shiftKey);
-          if (e.shiftKey) {
-            /* Maiusc+clic piazza (aggancio invertito),
-               Maiusc+trascina sposta la vista */
-            s.pendingPlace = { id: e.pointerId, x: e.clientX,
-                               y: e.clientY };
-            startOrbit(e, true);
-          } else if (s.build.previewValid && s.build.previewPos) {
+          if (s.build.previewValid && s.build.previewPos)
             placeBuildAt(s, s.build.previewPos);
-          }
           e.preventDefault();
           return;
         }
@@ -47301,12 +47374,19 @@ if(typeof document !== "undefined"){
           e.preventDefault();
           return;
         }
-        startOrbit(e, e.shiftKey);
+        /* Sinistro sul vuoto in costruzione: deseleziona l'oggetto,
+           non muove la camera. Touch sul vuoto: ruota la vista. */
+        if (isTouch) startOrbit(e, false);
+        else if (s.build.selId) {
+          s.build.selId = null;
+          updateBuildUI(s);
+          s.dirty = true;
+        }
         e.preventDefault();
         return;
       }
-      /* --- pedine (anche con Maiusc: inverte l'aggancio) --- */
-      var key = (e.button === 0 && !panMod) ? pickToken(e) : null;
+      /* --- pedine: sinistro/tocco (Maiusc inverte l'aggancio) --- */
+      var key = e.button === 0 ? pickToken(e) : null;
       if (key) {
         selectToken(s, key, true);
         var t = s.tokenNodes[key].token;
@@ -47322,8 +47402,15 @@ if(typeof document !== "undefined"){
           e.preventDefault();
           return;
         }
+        /* Pedina selezionata ma non muovibile: col mouse il sinistro
+           resta selezione e non ruota; col dito si può ruotare. */
+        if (!isTouch) { e.preventDefault(); return; }
       }
-      startOrbit(e, panMod || e.shiftKey);
+      if (e.button === 2) startOrbit(e, false);       /* destro: ruota */
+      else if (e.button === 1) startOrbit(e, true);   /* centrale: sposta */
+      else if (isTouch && e.button === 0)
+        startOrbit(e, false);                         /* un dito: ruota */
+      /* sinistro mouse sul vuoto: nessuna azione camera */
       e.preventDefault();
     });
     canvas.addEventListener("pointermove", function (e) {
@@ -47417,9 +47504,11 @@ if(typeof document !== "undefined"){
             ((s.goal.tz - tz0) / dt) * 0.65;
           s.vel.az = 0; s.vel.pol = 0;
         } else {
-          applyOrbit(s.goal, -dx * 0.0052, -dy * 0.0052);
-          s.vel.az = s.vel.az * 0.35 + (-dx * 0.0052 / dt) * 0.65;
-          s.vel.pol = s.vel.pol * 0.35 + (-dy * 0.0052 / dt) * 0.65;
+          applyOrbit(s.goal, -dx * 0.0038, -dy * 0.0032);
+          s.vel.az = clamp(s.vel.az * 0.45 +
+            (-dx * 0.0038 / dt) * 0.55, -2.4, 2.4);
+          s.vel.pol = clamp(s.vel.pol * 0.45 +
+            (-dy * 0.0032 / dt) * 0.55, -1.8, 1.8);
           s.vel.tx = 0; s.vel.tz = 0;
         }
         s.dirty = true;
@@ -47431,12 +47520,12 @@ if(typeof document !== "undefined"){
           var w4 = floorWorld(e);
           if (w4) updatePreviewAt(s, w4, e.shiftKey);
           canvas.style.cursor =
-            s.build.tool === "seleziona" ? "grab" : "crosshair";
+            s.build.tool === "seleziona" ? "default" : "crosshair";
         } else {
           var nowH = performance.now();
           if (nowH - (s.lastHover || 0) > 70) {
             s.lastHover = nowH;
-            canvas.style.cursor = pickToken(e) ? "pointer" : "grab";
+            canvas.style.cursor = pickToken(e) ? "pointer" : "default";
           }
         }
       }
@@ -47484,7 +47573,7 @@ if(typeof document !== "undefined"){
           s.dirty = true;
         }
       }
-      canvas.style.cursor = "grab";
+      canvas.style.cursor = "default";
     }
     canvas.addEventListener("pointerup", endPointer);
     canvas.addEventListener("pointercancel", endPointer);
@@ -47529,7 +47618,17 @@ if(typeof document !== "undefined"){
         return;
       }
       var k = e.key, handled = true, H = s.container.clientHeight;
-      if (k === " ") { s.spaceDown = true; }
+      var moveKey = k.length === 1 ? k.toLowerCase() : k;
+      if (["w","a","s","d","q","e","r","f","ArrowLeft","ArrowRight",
+           "ArrowUp","ArrowDown"].indexOf(moveKey) >= 0 &&
+          !e.ctrlKey && !e.metaKey && !e.altKey) {
+        s.keys[moveKey] = true;
+        e.preventDefault(); e.stopPropagation();
+        s.vel = { az: 0, pol: 0, tx: 0, tz: 0 };
+        s.dirty = true;
+        return;
+      }
+      if (k === " ") applyPreset(s, "reset");
       else if (k === "ArrowLeft")
         e.shiftKey ? applyPan(s.goal, 48, 0, H)
                    : applyOrbit(s.goal, 0.16, 0);
@@ -47588,7 +47687,11 @@ if(typeof document !== "undefined"){
       }
     });
     s.container.addEventListener("keyup", function (e) {
-      if (e.key === " ") s.spaceDown = false;
+      var mk = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (s.keys[mk]) { delete s.keys[mk]; rememberCamera(s); }
+    });
+    s.container.addEventListener("focusout", function () {
+      s.keys = {};
     });
   }
   /* ================= loop di render + polling ================= */
@@ -47596,6 +47699,20 @@ if(typeof document !== "undefined"){
      camera mostrata lo insegue; al rilascio la velocità residua
      continua e si spegne da sola. Ritorna true se si muove ancora. */
   function stepCamera(s, dt) {
+    var keys = s.keys || {};
+    if (Object.keys(keys).length && surfaceActive(s)) {
+      var H = s.container.clientHeight || 600;
+      var px = dt * 560;
+      if (keys.w || keys.ArrowUp) applyPan(s.goal, 0, -px, H);
+      if (keys.s || keys.ArrowDown) applyPan(s.goal, 0, px, H);
+      if (keys.a || keys.ArrowLeft) applyPan(s.goal, px, 0, H);
+      if (keys.d || keys.ArrowRight) applyPan(s.goal, -px, 0, H);
+      if (keys.q) applyOrbit(s.goal, dt * 1.55, 0);
+      if (keys.e) applyOrbit(s.goal, -dt * 1.55, 0);
+      if (keys.r) applyOrbit(s.goal, 0, -dt * 1.05);
+      if (keys.f) applyOrbit(s.goal, 0, dt * 1.05);
+      clampCam(s.goal);
+    }
     var v = s.vel;
     var hasVel = Math.abs(v.az) > 0.001 || Math.abs(v.pol) > 0.001 ||
       Math.abs(v.tx) > 0.01 || Math.abs(v.tz) > 0.01;
@@ -47605,13 +47722,13 @@ if(typeof document !== "undefined"){
       s.goal.tx += v.tx * dt;
       s.goal.tz += v.tz * dt;
       clampCam(s.goal);
-      var decay = Math.exp(-dt * 3.2);
+      var decay = Math.exp(-dt * 4.4);
       v.az *= decay; v.pol *= decay; v.tx *= decay; v.tz *= decay;
     } else if (hasVel && s.reducedMotion) {
       s.vel = { az: 0, pol: 0, tx: 0, tz: 0 };
       hasVel = false;
     }
-    var k = s.reducedMotion ? 1 : 1 - Math.exp(-dt * 14);
+    var k = s.reducedMotion ? 1 : 1 - Math.exp(-dt * 18);
     var moving = hasVel;
     ["az", "pol", "dist", "tx", "tz"].forEach(function (f) {
       var diff = s.goal[f] - s.cam[f];
@@ -47632,6 +47749,7 @@ if(typeof document !== "undefined"){
     var camMoving = stepCamera(s, dt);
     var selNode = s.selectedKey && s.tokenNodes[s.selectedKey];
     var animating = camMoving || !!s.drag || !!s.orbit ||
+      Object.keys(s.keys || {}).length > 0 ||
       !!s.pinch || !!s.dragObj || !!selNode ||
       (s.flames.length > 0 && s.cam.dist < 70) ||
       !!(s.previewGroup && s.previewGroup.visible);
@@ -48364,14 +48482,7 @@ if(typeof document !== "undefined"){
     ".f30-vision-row label{font-weight:700;font-size:13px;" +
       "display:flex;gap:5px;align-items:center}",
     /* 5) campagne / autosave */
-    ".f30-autosave-pill{display:inline-flex;align-items:center;gap:6px;" +
-      "border:1px solid var(--line2);background:var(--panel2);" +
-      "color:var(--ink);border-radius:999px;padding:6px 11px;" +
-      "font-weight:800;font-size:12.5px;white-space:nowrap;cursor:pointer}",
-    ".f30-autosave-pill .dot{width:9px;height:9px;border-radius:50%;" +
-      "background:var(--good);flex:none}",
-    ".f30-autosave-pill.warn .dot{background:var(--bad)}",
-    ".f30-autosave-pill.off .dot{background:var(--muted)}",
+    ".f30-autosave-pill{display:none!important}",
     ".v22-campaign-bar.f30-collapsed{padding:3px 12px;gap:8px;" +
       "border-bottom-width:1px}",
     ".v22-campaign-bar.f30-collapsed .v22-campaign-name," +
@@ -49273,30 +49384,33 @@ if(typeof document !== "undefined"){
         { hour: "2-digit", minute: "2-digit" });
   }
   function syncAutosavePill() {
-    if (!autosavePill) return;
+    /* Niente pillola testuale: aggiorna solo tooltip/stato della
+       fiamma fissa in topbar, senza spostare nulla. */
+    var flame = autosavePill || $("#autosaveLbl");
+    if (!flame) return;
     var a = prefs.autosave;
-    var st = stateRef();
     var dirtyFile = !!G.campaignDirty;
-    autosavePill.classList.toggle("warn", !!backupError || dirtyFile);
-    autosavePill.classList.toggle("off", !a.enabled);
-    var txt = !a.enabled
-      ? "Autosave versioni: spento"
+    flame.classList.toggle("warn", !!backupError || dirtyFile);
+    var detail = !a.enabled
+      ? "versioni di backup spente"
       : backupError
-        ? "Autosave: " + backupError
-        : "Modifiche salvate subito · versione ogni " +
+        ? backupError
+        : "versione di backup ogni " +
           (a.intervalMin === 0 ? "mai (off)" : a.intervalMin < 1 ? "30 s" : a.intervalMin + " min") +
-          " · ultima " +
+          ", ultima " +
           (a.lastBackupAt
             ? new Date(a.lastBackupAt).toLocaleTimeString("it-IT",
                 { hour: "2-digit", minute: "2-digit" })
             : "—") +
-          (dirtyFile ? " · modifiche non su file" : "");
-    var span = $("span:last-child", autosavePill);
-    if (span && span.textContent !== txt) span.textContent = txt;
-    autosavePill.title = "Campagna «" +
-      ((st && st.campaignName) || "—") +
-      "» · apri la sezione Campagne (autosave, backup di versioni, " +
-      "salva/apri file)";
+          (dirtyFile ? ", modifiche non ancora su file" : "");
+    if (flame.dataset.backupDetail !== detail) {
+      flame.dataset.backupDetail = detail;
+      if (typeof G.__braciereAutosaveUi === "function" &&
+          !flame.classList.contains("saving") &&
+          !flame.classList.contains("error"))
+        G.__braciereAutosaveUi(
+          flame.dataset.lastSaved ? "saved" : "ready");
+    }
   }
   function renderBackups() {
     var box = $("#f30BackupList");
@@ -49588,16 +49702,15 @@ if(typeof document !== "undefined"){
       sideTabs.insertBefore(tabBtn, tools || null);
       on(tabBtn, "click", openCampagne);
     }
-    /* indicatore compatto in topbar */
+    /* La fiamma salvataggio in topbar apre Campagne: nessun secondo
+       indicatore/pillola accanto. */
     var topbar = $("header.topbar");
     if (topbar && !autosavePill) {
-      autosavePill = document.createElement("button");
-      autosavePill.type = "button";
-      autosavePill.className = "f30-autosave-pill";
-      autosavePill.innerHTML = "<span class=\"dot\"></span><span></span>";
-      var lbl = $("#autosaveLbl", topbar);
-      topbar.insertBefore(autosavePill, lbl ? lbl.nextSibling : null);
-      on(autosavePill, "click", openCampagne);
+      autosavePill = $("#autosaveLbl", topbar);
+      if (autosavePill && !autosavePill.dataset.campagneBound) {
+        autosavePill.dataset.campagneBound = "1";
+        on(autosavePill, "click", openCampagne);
+      }
     }
     syncAutosavePill();
   }
@@ -55377,21 +55490,29 @@ html.b32-join .b30-tools{left:calc(10px + env(safe-area-inset-left,0px));
 /* 2) Barra 2D/3D e calendario/orologio: niente sovrapposizione.
    Orologio a sinistra sotto il badge mappa, barra 3D a destra;
    su schermi stretti l'orologio si compatta e scende. */
-.f30-clock{left:10px;right:auto;top:64px;max-width:min(300px,72vw)}
+.f30-clock{left:12px;right:auto;top:12px;max-width:min(270px,62vw);
+  border-radius:14px;backdrop-filter:blur(8px)}
+.f30-player-clock{left:12px!important;top:12px!important;right:auto!important;
+  max-width:min(300px,58vw);padding:7px 11px;border-radius:999px;
+  background:rgba(24,17,10,.82);border:1px solid rgba(255,176,66,.35);
+  color:#f6e8cb;font-weight:800;font-size:13px;line-height:1.2;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  pointer-events:none;backdrop-filter:blur(8px)}
 .b3d-bar{max-width:calc(100% - 20px);flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:760px){
-  .f30-clock{top:auto;bottom:10px;left:10px;max-width:min(260px,64vw);
+  .f30-clock{top:8px;bottom:auto;left:8px;max-width:min(230px,58vw);
     padding:6px 9px}
+  .f30-player-clock{left:8px!important;top:calc(8px + env(safe-area-inset-top,0px))!important;
+    max-width:52vw;font-size:12px}
   .f30-clock .when{font-size:13.5px}
   .f30-clock .row .btn{min-height:36px;padding:4px 8px}
   .b3d-bar{top:8px;right:8px}
 }
-/* 3) Pill autosave: mai troncata con ellissi */
-.f30-autosave-pill{max-width:none!important;overflow:visible!important;
-  text-overflow:clip!important;white-space:normal;line-height:1.25;
-  flex:0 1 auto;min-width:0}
-.f30-autosave-pill span:last-child{white-space:normal;overflow:visible}
-@media (max-width:1180px){.f30-autosave-pill{font-size:11.5px}}
+/* 3) Salvataggio: solo fiamma fissa in alto, nessuna pillola */
+.f30-autosave-pill{display:none!important}
+#autosaveLbl{flex:0 0 34px;width:34px;height:34px}
+@media (max-width:1023px){#autosaveLbl{flex-basis:30px;width:30px;
+  height:30px}}
 /* 5) Vassoio dadi: controlli sempre sopra la piega */
 body[data-view="dadi"] #diceStage3d{height:clamp(210px,36dvh,400px)!important}
 body[data-view="dadi"][data-dice-essential="1"] #diceStage3d{
@@ -55417,8 +55538,9 @@ html.b32-join .b3d-bar{top:calc(8px + env(safe-area-inset-top,0px))!important;
   left:calc(8px + env(safe-area-inset-left,0px))!important}
 html.b32-join .b3d-bar button{min-width:48px;min-height:44px}
 html.b32-join .b3d-panel{left:calc(8px + env(safe-area-inset-left,0px))!important;
-  right:calc(8px + env(safe-area-inset-right,0px));
-  bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;flex-wrap:wrap}
+  right:auto!important;width:auto;max-width:min(340px,calc(100vw - 16px));
+  bottom:calc(var(--b32-tabbar,64px) + 8px + env(safe-area-inset-bottom,0px))!important}
+html.b32-join .b3d-panel.open{width:min(340px,calc(100vw - 16px))}
 html.b32-join .f30-player-clock{top:calc(8px + env(safe-area-inset-top,0px));
   left:calc(8px + env(safe-area-inset-left,0px))}
 /* 7) Select: mai schiacciate/troncate senza rimedio */
@@ -55461,19 +55583,9 @@ function syncTitle(){
   var want="Braciere — "+label;
   if(head.textContent!==want) head.textContent=want;
 }
-/* 3) Pill autosave corta e leggibile; testo completo nel title */
-function syncPill(){
-  var pill=$(".f30-autosave-pill"); if(!pill) return;
-  var span=pill.querySelector("span:last-child"); if(!span) return;
-  var full=span.textContent||"";
-  if(full.length>34&&!/^Salvato/.test(full)){
-    pill.title=full;
-    var m=full.match(/versione ogni ([^·]+)· ultima (\S+)/);
-    span.textContent=/spento/.test(full)?"Autosave versioni: spento"
-      :m?("Salvato · versione "+m[1].trim()+" · "+m[2])
-      :"Salvato automaticamente";
-  }
-}
+/* 3) Fiamma salvataggio: stato/tooltip gestiti dal core, qui niente
+   testo da riscrivere (niente flash o cambi di larghezza). */
+function syncPill(){}
 /* 7) Select: title = valore intero, leggibile anche se troncata */
 function syncSelects(){
   $$("select").forEach(function(sel){
