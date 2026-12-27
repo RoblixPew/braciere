@@ -15,6 +15,8 @@
     "panel-sessione",
     "panel-incantesimi",
     "panel-diario",
-    "panel-guida"
+    "panel-guida",
+    "panel-invito",
+    "panel-orologio"
   ]
 }

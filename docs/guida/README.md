@@ -1,0 +1,19 @@
+# Braciere 4.0 — slice C: sicurezza, documentazione, UI
+
+Documenti preparati il 2026-12-27 esaminando `braciere-publish` alla
+versione **3.3.0** (README, `src-tauri/src/update.rs`, `src-tauri/src/lib.rs`,
+`docs/`, frontend `dist/braciere.html` ≡ `docs/index.html`). Nessun file di
+`braciere-publish` è stato modificato.
+
+| Documento | Contenuto |
+|---|---|
+| [guida-rapida-it.md](guida-rapida-it.md) | Guida rapida per DM e giocatori, pronta per README/sito |
+| [architettura-tecnica.md](architettura-tecnica.md) | Architettura, moduli, contratti, confini di sicurezza, limiti noti |
+| [piano-firma-aggiornamenti-ed25519.md](piano-firma-aggiornamenti-ed25519.md) | Piano predisposto per updater firmato: chiave privata solo come secret, verifica prima dell'installazione, passi per RoblixPew |
+| [checklist-screenshot.md](checklist-screenshot.md) | Screenshot da catturare (README, release, store/PWA), con nomi file e criteri |
+| [audit-ui.md](audit-ui.md) | Audit UI elemento per elemento con bug concreti da grep/CSS e priorità 4.0 |
+
+Stato onesto di partenza: gli aggiornamenti desktop **non sono firmati**
+(fallback HTTPS + dimensione attesa); la firma Ed25519 è predisposta in
+`docs/aggiornamenti-firmati.md` ma non attiva. Nessuno screenshot è ancora
+nel repository (lo dichiara il README stesso).

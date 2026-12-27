@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Versione 3.3.0</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA) · 🌐 Web<br>
+  <b>Versione 4.0.0</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA) · 🌐 Web<br>
   Codice sotto licenza <a href="LICENSE">MIT</a> © 2026 RoblixPew
 </p>
 
@@ -121,7 +121,7 @@ Braciere, in Sessione.
 Dettaglio completo (passi, cosa vedono i giocatori, limiti onesti) più
 sotto, in «Sessione giocatori collegati».
 
-## 🆕 Novità della 3.3.0 — ultimo controllo UI/debug
+## 🆕 Novità della 4.0.0 — ultimo controllo UI/debug
 
 - Segnala/Freccia/Disegna/Pulisci segni/Chat in dock statico sotto la mappa: mai sopra pannelli, pedine, dadi o navigazione.
 - Audit UI desktop/mobile/giocatori/finestre, scala z-index corretta, nav mobile ancorata, orologio/badge senza sovrapposizioni.
