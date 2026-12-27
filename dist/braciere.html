@@ -55,7 +55,7 @@
   if(joinCode !== null) document.documentElement.classList.add("join-mode-boot");
   var panel = null;
   try{
-    var pm = (h + " " + q).match(/panel[=\/](mappa|schede|mostri|dadi|iniziativa|sessione|incantesimi|diario|guida)/);
+    var pm = (h + " " + q).match(/panel[=\/](mappa|schede|mostri|dadi|iniziativa|sessione|incantesimi|diario|guida|invito|orologio)/);
     if(pm) panel = pm[1];
   }catch(e){ panel = null; }
   window.__BRACIERE_PANEL_MODE__ = player ? null : panel;
@@ -13777,7 +13777,8 @@ function setTab(tab){
   /* Finestra staccata: il contenuto è fisso sul suo pannello; click su
      overlay/toast dadi o scorciatoie interne non devono sostituirlo. */
   if(window.__BRACIERE_PANEL_MODE__){
-    var panelTab = window.__BRACIERE_PANEL_MODE__ === "iniziativa"
+    var panelTab = ["iniziativa","invito","orologio"].indexOf(
+        window.__BRACIERE_PANEL_MODE__) >= 0
       ? "sessione" : window.__BRACIERE_PANEL_MODE__;
     if(tab !== panelTab) return;
   }
@@ -15104,11 +15105,16 @@ function bindDiceGesture(){
       BraciereDiceGesture.trackerPush(g.tracker,
         e.clientX, e.clientY, point, now);
       suppressOverlayClickUntil = now + 350;
-      rerollLast(BraciereDiceGesture.releaseThrow({
+      var throwOpts = BraciereDiceGesture.releaseThrow({
         mode:"shake", point:point, bounds:DiceEngine.BOUNDS,
         velocity:BraciereDiceGesture.trackerVelocity(g.tracker, now),
         energy:BraciereDiceGesture.trackerEnergyAt(g.tracker, now),
-        reduced:reducedMotion() }));
+        reduced:reducedMotion() });
+      /* Se c'è un dado preparato, la mano nel vassoio lancia quello,
+         non l'ultimo tiro della cronologia. */
+      if(!(window.__braciereLaunchPrepared &&
+           window.__braciereLaunchPrepared(throwOpts)))
+        rerollLast(throwOpts);
       return;
     }
     if(dist < 10 && now - g.t0 < 400){
@@ -15217,6 +15223,7 @@ function bindEvents(){
     e.stopPropagation(); closeDiceOverlay(false);
   });
   $("#diceOverlay").addEventListener("click", function(e){
+    if(e.button != null && e.button !== 0) return;
     if(e.target.id === "diceOverlayClose") return;
     if(performance.now() < suppressOverlayClickUntil) return;
     if(window.innerWidth < 1024) setView("dadi"); else setTab("dadi");
@@ -15932,11 +15939,14 @@ if(!window.__BRACIERE_PLAYER_MODE__){
 /* Finestra staccata: mostra subito il suo pannello (mai le Schede di
    default in una finestra Mostri/Dadi/…), prima di ogni render. */
 if(window.__BRACIERE_PANEL_MODE__){
-  document.body.setAttribute("data-view", window.__BRACIERE_PANEL_MODE__);
+  document.body.setAttribute("data-view",
+    ["invito","orologio"].indexOf(window.__BRACIERE_PANEL_MODE__) >= 0
+      ? "sessione" : window.__BRACIERE_PANEL_MODE__);
   if(window.__BRACIERE_PANEL_MODE__ === "iniziativa")
     document.body.classList.add("initiative-focus");
   if(window.__BRACIERE_PANEL_MODE__ !== "mappa")
-    setTab(window.__BRACIERE_PANEL_MODE__ === "iniziativa"
+    setTab(["iniziativa","invito","orologio"].indexOf(
+        window.__BRACIERE_PANEL_MODE__) >= 0
       ? "sessione" : window.__BRACIERE_PANEL_MODE__);
 }
 bindEvents();
@@ -23131,7 +23141,8 @@ function bindExtensionEvents(){
   var PANELS = { mappa:"Mappa", schede:"Schede personaggio", dadi:"Dadi",
                  iniziativa:"Iniziativa", mostri:"Mostri e incontri",
                  sessione:"Sessione e iniziativa", incantesimi:"Compendio incantesimi",
-                 diario:"Diario e generatori" };
+                 diario:"Diario e generatori", guida:"Guida del DM",
+                 invito:"Invito partita", orologio:"Orologio di mondo" };
   var panelMode = window.__BRACIERE_PANEL_MODE__ || null;
   var originId = "w" + Math.random().toString(36).slice(2) + Date.now().toString(36);
   var UI_KEY = "braciere-ui-v1";
@@ -23247,7 +23258,9 @@ function bindExtensionEvents(){
     var sizes = { mappa:"width=1280,height=820", schede:"width=560,height=860",
                   dadi:"width=520,height=780", iniziativa:"width=560,height=760",
                   mostri:"width=620,height=860", sessione:"width=620,height=860",
-                  incantesimi:"width=620,height=860", diario:"width=620,height=860" };
+                  incantesimi:"width=620,height=860", diario:"width=620,height=860",
+                  guida:"width=620,height=860", invito:"width=760,height=940",
+                  orologio:"width=520,height=420" };
     /* 3.0.0: desktop usa il comando nativo diretto (una finestra per
        pannello, le altre restano aperte); window.open su WebView2
        poteva sostituire/chiudere finestre esistenti. */
@@ -23270,7 +23283,11 @@ function bindExtensionEvents(){
         setArchStatus("La finestra staccata è stata bloccata dal browser: consenti le popup per Braciere.", true);
     }
   }
+  window.__braciereDetach = detach;
   document.addEventListener("click", function(e){
+    /* Tasto destro/centrale: mai staccare finestre (alcune webview
+       emettono click anche per pulsanti non primari). */
+    if(e.button != null && e.button !== 0) return;
     var b = e.target.closest && e.target.closest("[data-detach]");
     if(b){ detach(b.getAttribute("data-detach")); return; }
     if(e.target.closest && e.target.closest("#detachSideBtn"))
@@ -23284,11 +23301,12 @@ function bindExtensionEvents(){
     var head = document.querySelector("#panelHeadTitle");
     if(head) head.textContent = "Braciere — " + PANELS[panelMode];
     if(panelMode !== "mappa"){
-      var tab = panelMode === "iniziativa" ? "sessione" : panelMode;
+      var tab = ["iniziativa","invito","orologio"].indexOf(panelMode) >= 0
+        ? "sessione" : panelMode;
       /* data-view coerente col pannello: con il default "mappa" il
          layout mobile (finestra stretta) nascondeva il pannello
          laterale e la finestra staccata restava vuota. */
-      document.body.setAttribute("data-view", panelMode);
+      document.body.setAttribute("data-view", tab);
       if(panelMode === "iniziativa")
         document.body.classList.add("initiative-focus");
       if(typeof setTab === "function" && currentTab() !== tab) setTab(tab);
@@ -44706,7 +44724,7 @@ if(typeof document !== "undefined"){
         enabled: !raw.autosave || raw.autosave.enabled !== false,
         intervalMin: raw.autosave && isNum(+raw.autosave.intervalMin) &&
           raw.autosave.intervalMin != null
-          ? Math.round(clamp(+raw.autosave.intervalMin, 1, 240)) : 10,
+          ? clamp(+raw.autosave.intervalMin, 0, 240) : 1,
         keep: raw.autosave && isNum(+raw.autosave.keep) &&
           raw.autosave.keep != null
           ? Math.round(clamp(+raw.autosave.keep, 1, 20)) : 5,
@@ -45214,14 +45232,14 @@ if(typeof document !== "undefined"){
     /* fisica esistente intatta: opts.throw dosa solo spawn/velocità */
     G.doRoll(formula, label, throwOpts ? { throw: throwOpts } : undefined);
   }
-  function throwFromShake(energy, vx, vy) {
+  function throwFromShake(energy, vx, vy, point) {
     var gesture = G.BraciereDiceGesture;
     if (gesture && typeof gesture.releaseThrow === "function") {
       /* pixel/s -> unità vassoio/s, dosaggio prudente.
          releaseThrow ritorna {spawn:{...}}: è il formato opts.throw
          atteso da doRoll (modulo G), dosa solo spawn/velocità. */
       return gesture.releaseThrow({
-        mode: "shake", point: { x: 0, z: 0 },
+        mode: "shake", point: point || { x: 0, z: 0 },
         velocity: { x: clamp(vx / 320, -6, 6), z: clamp(vy / 320, -6, 6),
                     speed: clamp(Math.sqrt(vx * vx + vy * vy) / 320, 0, 8) },
         energy: energy, bounds: { x: 3.62, z: 2.07 },
@@ -45246,7 +45264,8 @@ if(typeof document !== "undefined"){
       "disabled>Annulla</button>" +
       "<span class=\"hint\">Tocca un dado per prepararlo senza lanciare " +
       "(di nuovo = un dado in più). Poi <b>Lancia</b>, oppure tieni " +
-      "premuto il dado o Lancia, agita e rilascia.</span>" +
+      "premuto il dado, il vassoio o Lancia: i dadi restano in mano, " +
+      "seguono mouse/dito mentre agiti e partono quando rilasci.</span>" +
       "<label style=\"font-weight:700;font-size:13px\">Comportamento " +
       "<select id=\"f30DiceModeBar\" aria-label=\"Comportamento tasti dado\">" +
       "<option value=\"prepara\">Prepara + agita</option>" +
@@ -45266,6 +45285,7 @@ if(typeof document !== "undefined"){
        cambia solo quando parte doRoll. */
     var suppressClickUntil = 0;
     document.addEventListener("click", function (e) {
+      if (e.button != null && e.button !== 0) return;
       if (prefs.diceMode === "immediato") return;
       var dieBtn = e.target.closest && e.target.closest("#diceGrid [data-die]");
       var presetBtn = e.target.closest &&
@@ -45286,47 +45306,117 @@ if(typeof document !== "undefined"){
       syncDiceBar();
     }, true);
 
-    /* tieni premuto + agita + rilascia (dado preparato o Lancia) */
+    /* Tieni in mano + agita + rilascia.
+       Pressione primaria su tasto dado/Lancia: dopo 180 ms (o appena
+       muovi) i dadi preparati APPAIONO nel vassoio, seguono mouse/dito
+       con inerzia (smoothing in Dice3D.updateHold), tremano in base
+       all'energia del gesto e al rilascio partono con velocità e
+       direzione della mano. Un tocco rapido resta solo preparazione:
+       il tasto dado non lancia mai subito in modalità prepara. */
     var hold = null;
     function holdTarget(e) {
       if (!e.target.closest) return null;
       return e.target.closest("#diceGrid [data-die]") ||
         e.target.closest("#f30LaunchBtn");
     }
+    function handPoint(h, clientX, clientY) {
+      var wrap = $("#diceCanvasWrap");
+      var rect = wrap ? wrap.getBoundingClientRect() : null;
+      var sx = rect && rect.width > 40 ? 7.24 / rect.width : 0.012;
+      var sy = rect && rect.height > 40 ? 4.14 / rect.height : 0.012;
+      return {
+        x: clamp((clientX - h.x0) * sx, -3.0, 3.0),
+        z: clamp((clientY - h.y0) * sy, -1.55, 1.55)
+      };
+    }
+    function enterHand(h) {
+      if (!h || h.inHand || hold !== h) return;
+      if (h.die && (!prepared || prepared.sides !== +h.die ||
+          prepared.formula)) {
+        prepared = prepareDie(null, +h.die);
+        syncDiceBar();
+      }
+      var formula = preparedFormula(prepared);
+      if (!formula) return;
+      h.inHand = true;
+      h.btn.classList.add("f30-shaking");
+      var wrap = $("#diceCanvasWrap");
+      if (wrap) wrap.classList.add("dice-holding");
+      try {
+        if (G.Dice3D && G.planRoll && G.physicalSpecsFor) {
+          if (G.Dice3D.ensure) G.Dice3D.ensure();
+          var plan = G.planRoll(formula, formula);
+          var specs = plan ? G.physicalSpecsFor(plan.logical).slice(0, 18) : [];
+          h.point = handPoint(h, h.lastX, h.lastY);
+          h.shown = !!(specs.length && G.Dice3D.holdStart &&
+            G.Dice3D.holdStart(specs, h.point));
+          if (h.shown && G.Dice3D.holdMove)
+            G.Dice3D.holdMove(h.point, 0.45);
+        }
+      } catch (err) { h.shown = false; }
+      if (navigator.vibrate) navigator.vibrate(8);
+    }
+    function cancelHand(h) {
+      if (!h) return;
+      if (h.timer) clearTimeout(h.timer);
+      h.btn.classList.remove("f30-shaking");
+      var wrap = $("#diceCanvasWrap");
+      if (wrap) wrap.classList.remove("dice-holding");
+      if (h.shown && G.Dice3D && G.Dice3D.holdCancel)
+        G.Dice3D.holdCancel(null);
+    }
     document.addEventListener("pointerdown", function (e) {
       if (prefs.diceMode !== "prepara") return;
+      /* Solo pulsante primario/dito: tasto destro e centrale ignorati. */
+      if (e.isPrimary === false) return;
+      if (e.button != null && e.button !== 0) return;
+      if (hold) return;
       var btn = holdTarget(e);
       if (!btn) return;
       var d = btn.getAttribute("data-die");
       if (d === "formula") return;
-      hold = { btn: btn, die: d, t0: Date.now(),
+      if (!d && !preparedFormula(prepared)) return;
+      hold = { btn: btn, die: d, id: e.pointerId, t0: Date.now(),
+               x0: e.clientX, y0: e.clientY,
+               lastX: e.clientX, lastY: e.clientY,
                samples: [{ x: e.clientX, y: e.clientY, t: Date.now() }],
-               shaking: false };
+               inHand: false, shown: false, point: { x: 0, z: 0 },
+               timer: null };
+      try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+      var h = hold;
+      h.timer = setTimeout(function () { enterHand(h); }, 180);
     }, true);
     document.addEventListener("pointermove", function (e) {
-      if (!hold) return;
-      hold.samples.push({ x: e.clientX, y: e.clientY, t: Date.now() });
-      if (hold.samples.length > 40) hold.samples.shift();
-      if (!hold.shaking && Date.now() - hold.t0 >= 280) {
-        hold.shaking = true;
-        hold.btn.classList.add("f30-shaking");
-        if (hold.die && (!prepared || prepared.sides !== +hold.die ||
-            prepared.formula)) {
-          prepared = prepareDie(null, +hold.die);
-          syncDiceBar();
-        }
+      if (!hold || e.pointerId !== hold.id) return;
+      var now = Date.now();
+      hold.lastX = e.clientX; hold.lastY = e.clientY;
+      hold.samples.push({ x: e.clientX, y: e.clientY, t: now });
+      if (hold.samples.length > 48) hold.samples.shift();
+      var moved = Math.hypot(e.clientX - hold.x0, e.clientY - hold.y0);
+      if (!hold.inHand && (moved > 14 || now - hold.t0 >= 180))
+        enterHand(hold);
+      if (hold.inHand) {
+        hold.point = handPoint(hold, e.clientX, e.clientY);
+        if (hold.shown && G.Dice3D && G.Dice3D.holdMove)
+          G.Dice3D.holdMove(hold.point,
+            Math.max(0.35, shakeEnergy(hold.samples, now)));
+        e.preventDefault();
       }
     }, true);
     function endHold(e, cancelled) {
-      if (!hold) return;
+      if (!hold || (e.pointerId != null && e.pointerId !== hold.id)) return;
       var h = hold; hold = null;
+      if (h.timer) clearTimeout(h.timer);
       h.btn.classList.remove("f30-shaking");
-      if (cancelled || !h.shaking) return;
-      /* rilascio dopo shake = lancio; il click seguente va soppresso */
-      suppressClickUntil = Date.now() + 450;
+      var wrap = $("#diceCanvasWrap");
+      if (wrap) wrap.classList.remove("dice-holding");
+      if (cancelled) { cancelHand(h); return; }
+      if (!h.inHand) return; /* tocco rapido: prepara soltanto */
+      suppressClickUntil = Date.now() + 500;
       e.preventDefault(); e.stopPropagation();
       var now = Date.now();
-      var energy = shakeEnergy(h.samples, now);
+      h.samples.push({ x: e.clientX, y: e.clientY, t: now });
+      var energy = Math.max(0.45, shakeEnergy(h.samples, now));
       var last = h.samples[h.samples.length - 1];
       var ref = h.samples[0];
       for (var i = h.samples.length - 1; i >= 0; i--) {
@@ -45335,7 +45425,8 @@ if(typeof document !== "undefined"){
       }
       var dt = Math.max(16, now - ref.t) / 1000;
       var vx = (last.x - ref.x) / dt, vy = (last.y - ref.y) / dt;
-      launchPrepared(throwFromShake(energy, vx, vy));
+      var point = handPoint(h, e.clientX, e.clientY);
+      launchPrepared(throwFromShake(energy, vx, vy, point));
     }
     document.addEventListener("pointerup", function (e) {
       endHold(e, false);
@@ -45343,6 +45434,26 @@ if(typeof document !== "undefined"){
     document.addEventListener("pointercancel", function (e) {
       endHold(e, true);
     }, true);
+    document.addEventListener("contextmenu", function (e) {
+      if (hold && holdTarget(e)) { var h = hold; hold = null; cancelHand(h); }
+    }, true);
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && hold) {
+        var h = hold; hold = null; cancelHand(h);
+      }
+    }, true);
+    window.addEventListener("blur", function () {
+      if (hold) { var h = hold; hold = null; cancelHand(h); }
+    });
+    /* Hook per il vassoio: afferrare nel vassoio lancia i preparati. */
+    G.__braciereLaunchPrepared = function (throwOpts) {
+      if (!preparedFormula(prepared)) return false;
+      launchPrepared(throwOpts);
+      return true;
+    };
+    G.__bracierePreparedFormula = function () {
+      return preparedFormula(prepared);
+    };
     on($("#f30LaunchBtn", diceBar), "click", function (e) {
       if (Date.now() < suppressClickUntil) {
         e.preventDefault(); e.stopPropagation(); return;
@@ -45686,7 +45797,9 @@ if(typeof document !== "undefined"){
       ? "Autosave versioni: spento"
       : backupError
         ? "Autosave: " + backupError
-        : "Autosave ogni " + a.intervalMin + " min · ultima versione " +
+        : "Modifiche salvate subito · versione ogni " +
+          (a.intervalMin === 0 ? "mai (off)" : a.intervalMin < 1 ? "30 s" : a.intervalMin + " min") +
+          " · ultima " +
           (a.lastBackupAt
             ? new Date(a.lastBackupAt).toLocaleTimeString("it-IT",
                 { hour: "2-digit", minute: "2-digit" })
@@ -45874,16 +45987,25 @@ if(typeof document !== "undefined"){
       "<span style=\"color:var(--muted);font-weight:600\">(stesso " +
       "interruttore di Archivio/Impostazioni)</span></label>" +
       "<div class=\"setting-row\"><label for=\"f30AutosaveInterval\">" +
-      "Crea una versione locale ogni (minuti, se la campagna cambia)" +
-      "</label><input type=\"number\" id=\"f30AutosaveInterval\" min=\"1\" " +
-      "max=\"240\" step=\"1\" style=\"width:96px\"></div>" +
+      "Crea una versione locale ogni (se la campagna cambia)" +
+      "</label><select id=\"f30AutosaveInterval\">" +
+      "<option value=\"0.5\">30 secondi</option>" +
+      "<option value=\"1\">1 minuto (consigliato)</option>" +
+      "<option value=\"2\">2 minuti</option>" +
+      "<option value=\"5\">5 minuti</option>" +
+      "<option value=\"10\">10 minuti</option>" +
+      "<option value=\"0\">Mai (off)</option></select></div>" +
       "<div class=\"setting-row\"><label for=\"f30AutosaveKeep\">" +
       "Versioni locali da conservare</label>" +
       "<input type=\"number\" id=\"f30AutosaveKeep\" min=\"1\" max=\"20\" " +
       "step=\"1\" style=\"width:96px\"></div>" +
-      "<p class=\"dice-hint\">La copia di lavoro sul dispositivo si " +
-      "aggiorna comunque a ogni modifica (come in 2.2.0); " +
-      "l'intervallo qui sopra regola le <b>versioni</b> a rotazione " +
+      "<p class=\"dice-hint\"><b>Perché prima vedevi 10 minuti?</b> " +
+      "Era solo l'intervallo delle <b>versioni di backup</b>, non del " +
+      "salvataggio: le modifiche si salvano sul dispositivo quasi " +
+      "subito (debounce sotto 1 secondo) e su file desktop in automatico. " +
+      "Ora il default versioni è <b>1 minuto</b>: abbastanza frequente " +
+      "da recuperare quasi tutto, senza riempire la memoria. " +
+      "L'intervallo qui sopra regola le <b>versioni</b> a rotazione " +
       "qui sotto, utili per tornare indietro. Tetto di sicurezza " +
       "circa 1,5 MB in totale: con mappe fotografiche enormi una " +
       "versione può essere saltata e l'indicatore lo segnala.</p>" +
@@ -45924,7 +46046,7 @@ if(typeof document !== "undefined"){
       savePrefs(); syncAutosavePill();
     });
     on($("#f30AutosaveInterval", campagnePanel), "change", function () {
-      prefs.autosave.intervalMin = Math.round(clamp(+this.value, 1, 240));
+      prefs.autosave.intervalMin = clamp(+this.value, 0, 240);
       this.value = prefs.autosave.intervalMin;
       savePrefs(); syncAutosavePill();
     });
@@ -46379,6 +46501,9 @@ if(typeof document !== "undefined"){
     syncClockWidgets();
   }
   function detachClock() {
+    if (typeof G.__braciereDetach === "function") {
+      G.__braciereDetach("orologio"); return;
+    }
     var url = G.location.pathname + G.location.search + "#panel=orologio";
     var win = null;
     try {
@@ -47551,6 +47676,9 @@ if(typeof document !== "undefined"){
         }, 500);
       } catch (e) { toast("Download SVG non riuscito.", true); }
     } else if (act === "detach") {
+      if (typeof window.__braciereDetach === "function") {
+        window.__braciereDetach("invito"); return;
+      }
       var url = window.location.href.split("#")[0] + "#panel=invito";
       var win = null;
       try {
@@ -47631,6 +47759,7 @@ if(typeof document !== "undefined"){
     renderInviteSlots(true);
   }
   document.addEventListener("click", function (e) {
+    if (e.button != null && e.button !== 0) return;
     var b = e.target.closest && e.target.closest("[data-g30-act]");
     if (b && !b.disabled) inviteAction(b.getAttribute("data-g30-act"));
   });
@@ -49444,6 +49573,197 @@ window.Braciere30H={
     applyKey: applyKey, receive: receive,
     lastSeen: function(){ return Object.assign({}, lastSeen); }
   };
+})();
+</script>
+<style id="braciere-mobile-permessi-css">
+/* 3.0.1: mobile ridisegnato + permessi giocatori */
+@media (max-width:1023px){
+ html,body{max-width:100%;overflow-x:hidden}
+ body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+ .topbar{position:sticky;top:0;z-index:120;padding:8px 10px;gap:8px}
+ .topbar .t2{display:none}
+ .view-nav{position:fixed!important;left:0;right:0;bottom:0;z-index:400;display:flex!important;gap:4px;overflow-x:auto;overflow-y:hidden;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--panel,#171310);border-top:1px solid var(--border,#4a3826);scrollbar-width:none;-webkit-overflow-scrolling:touch}
+ .view-nav::-webkit-scrollbar{display:none}
+ .view-nav button{flex:0 0 68px;min-height:52px!important;min-width:68px;padding:6px 2px!important;border-radius:14px;font-size:11px!important;line-height:1.1}
+ .view-nav button[aria-pressed="true"]{background:var(--ember,#e07a2f);color:#171310}
+ .view-nav [data-view-btn="mappa"]{order:1}.view-nav [data-view-btn="schede"]{order:2}
+ .view-nav [data-view-btn="dadi"]{order:3}.view-nav [data-view-btn="sessione"]{order:4}
+ .view-nav [data-view-btn="archivio"]{order:5}.view-nav button{order:6}
+ .layout{display:flex!important;flex-direction:column;gap:8px;padding:8px;min-height:0}
+ #mapPanel{flex:1 1 auto;min-height:0}
+ #mapViewport{min-height:calc(100dvh - 190px)!important;max-height:none}
+ body:not([data-view="mappa"]) #mapPanel{display:none!important}
+ body[data-view="mappa"] #sidePanel{display:none!important}
+ #sidePanel{width:100%!important;max-width:none!important;min-height:calc(100dvh - 150px)}
+ .tab-scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:12px}
+ button,.btn,input,select,textarea{min-height:44px}
+ input,select,textarea{font-size:16px!important;max-width:100%}
+ .map-toolbar,.toolbar,.attack-actions,.dice-grid{overflow-x:auto;-webkit-overflow-scrolling:touch}
+ .grid,.form-grid,.char-grid,.monster-grid{grid-template-columns:minmax(0,1fr)!important}
+ .section-card{border-radius:16px;padding:12px;overflow:hidden}
+ #diceOverlay{bottom:calc(76px + env(safe-area-inset-bottom))!important;max-height:calc(100dvh - 170px);overflow:auto}
+ .player-body{display:flex!important;flex-direction:column;min-height:0}
+ .player-map{flex:0 0 54dvh;min-height:320px}
+ .player-side{overflow-y:auto;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+ .player-rollbar{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .player-rollbar .btn{min-height:48px}
+ .f30-dice-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+ .f30-dice-bar .btn{min-height:48px;flex:1 1 120px}
+}
+.b301-perm-card{border:1px solid var(--border,#4a3826);border-radius:16px;padding:12px;margin:12px 0;background:var(--panel,#171310)}
+.b301-perm-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.b301-perm-row label{display:flex;gap:6px;align-items:center;min-height:44px;padding:6px 10px;border:1px solid var(--border,#4a3826);border-radius:999px}
+.b301-note{color:var(--muted,#b9a88f);font-size:13px;line-height:1.45}
+.b301-target{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.b301-target select{flex:1 1 160px}.b301-target button{min-height:44px}
+</style>
+<script>
+/* 3.0.1: permessi giocatori negati di default.
+   Il DM decide: movimento, bersaglio attacco, dadi. Globale +
+   eccezioni per giocatore. Validazione lato DM sui messaggi. */
+(function(){
+"use strict";
+var G=window; if(G.__braciere301Permessi) return; G.__braciere301Permessi=true;
+var KEY="braciere-permessi-giocatori-v1";
+var prefs={global:{move:false,dice:false,target:false},players:{}};
+try{var raw=JSON.parse(localStorage.getItem(KEY)||"null");
+ if(raw&&raw.global) prefs={global:{move:!!raw.global.move,dice:!!raw.global.dice,target:!!raw.global.target},players:raw.players||{}};
+}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(prefs));}catch(e){}}
+function keyOf(p){return p&&(p.clientId||p.connId)||"";}
+function effective(p){
+ var o=prefs.players[keyOf(p)]||{};
+ return {move:typeof o.move==="boolean"?o.move:prefs.global.move,
+         dice:typeof o.dice==="boolean"?o.dice:prefs.global.dice,
+         target:typeof o.target==="boolean"?o.target:prefs.global.target};
+}
+function send(p,msg){try{msg.v=G.SESSION_PROTO||1;G.sessionSend(p,msg);}catch(e){}}
+function deny(p,kind){
+ if(kind==="dice") send(p,{t:"roll-ack",ok:false,msg:"Dadi disattivati dal DM: chiedigli di abilitarli in Partita › Permessi."});
+ else if(kind==="move") send(p,{t:"move-ack",ok:false,msg:"Movimento disattivato dal DM: chiedigli di abilitarlo in Partita › Permessi."});
+ else send(p,{t:"target-ack",ok:false,msg:"Scelta bersaglio disattivata dal DM."});
+}
+var wrapped=null;
+function install(){
+ if(typeof G.sessionHandlePlayerData!=="function") return;
+ if(G.sessionHandlePlayerData===wrapped) return;
+ var orig=G.sessionHandlePlayerData;
+ wrapped=function(player,data){
+  try{
+   if(player&&player.hello&&data){
+    var perm=effective(player);
+    if((data.t==="roll")&&!perm.dice){deny(player,"dice");return;}
+    if((data.t==="move"||data.t==="rt-move")&&!perm.move){deny(player,"move");return;}
+    if(data.t==="target"||data.t==="attack-target"){
+      if(!perm.target){deny(player,"target");return;}
+      var id=String(data.targetId||"").slice(0,80);
+      var all=[].concat((G.state&&G.state.characters)||[],(G.state&&G.state.creatures)||[]);
+      var tok=all.filter(function(x){return String(x.id)===id;})[0];
+      if(!tok){send(player,{t:"target-ack",ok:false,msg:"Bersaglio non valido."});return;}
+      player.__b301TargetId=id;
+      if(typeof G.showGlobalToast==="function")
+        G.showGlobalToast(player.name+" indica come bersaglio: "+(tok.name||"pedina"));
+      send(player,{t:"target-ack",ok:true,msg:"Bersaglio indicato al DM: "+(tok.name||"pedina")});
+      return;
+    }
+   }
+  }catch(e){}
+  return orig(player,data);
+ };
+ wrapped.__b301=true;
+ G.sessionHandlePlayerData=wrapped;
+}
+/* snapshot: permessi personali + canMove coerente */
+var persWrapped=null;
+function installPersonalize(){
+ if(typeof G.sessionPersonalize!=="function"||G.sessionPersonalize===persWrapped) return;
+ var orig=G.sessionPersonalize;
+ persWrapped=function(player,snap){
+  var out=orig(player,snap);
+  try{var perm=effective(player); out.permissions=perm;
+   if(out.you){out.you.permissions=perm; out.you.canMove=!!(out.you.canMove&&perm.move);}
+  }catch(e){}
+  return out;
+ };
+ G.sessionPersonalize=persWrapped;
+}
+function publish(){try{if(G.dmSession)G.dmSession.lastFp=null;
+ if(typeof G.publishPlayerSnapshot==="function")G.publishPlayerSnapshot(true);}catch(e){}}
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function checks(scope,perm,conn){
+ return [["move","Muoversi"],["dice","Lanciare dadi"],["target","Scegliere bersaglio"]].map(function(x){
+  return '<label><input type="checkbox" data-b301-perm="'+x[0]+'" data-b301-scope="'+scope+'"'+
+   (conn?' data-b301-conn="'+esc(conn)+'"':'')+(perm[x[0]]?" checked":"")+'> '+x[1]+'</label>';
+ }).join("");
+}
+function renderDm(){
+ if(G.__BRACIERE_PLAYER_MODE__) return;
+ var host=document.querySelector("[data-g30-partita]")||document.querySelector("#tab-sessione");
+ if(!host) return;
+ var card=document.querySelector("#b301PermCard");
+ if(!card){card=document.createElement("div");card.id="b301PermCard";card.className="b301-perm-card";host.appendChild(card);}
+ var players=[];
+ try{players=Object.values((G.dmSession&&G.dmSession.players)||{}).filter(function(p){return p.hello;});}catch(e){}
+ var sig=JSON.stringify([prefs,players.map(function(p){return [p.connId,p.name,p.clientId];})]);
+ if(card.dataset.sig===sig) return; card.dataset.sig=sig;
+ card.innerHTML="<h3>Permessi giocatori — decide il DM</h3>"+
+  '<p class="b301-note"><b>Di default i giocatori non decidono nulla:</b> niente movimento, niente bersaglio, niente dadi. Attiva solo ciò che vuoi concedere. Le eccezioni per giocatore vincono sul globale.</p>'+
+  '<div class="b301-perm-row"><b>Tutti:</b>'+checks("global",prefs.global,"")+"</div>"+
+  players.map(function(p){
+   return '<div class="b301-perm-row"><b>'+esc(p.name||"Giocatore")+'</b>'+checks("player",effective(p),p.connId)+"</div>";
+  }).join("");
+ card.querySelectorAll("[data-b301-perm]").forEach(function(cb){
+  cb.addEventListener("change",function(){
+   var kind=cb.getAttribute("data-b301-perm");
+   if(cb.getAttribute("data-b301-scope")==="global") prefs.global[kind]=cb.checked;
+   else{
+    var conn=cb.getAttribute("data-b301-conn");
+    var p=players.filter(function(x){return x.connId===conn;})[0];
+    if(!p)return; var k=keyOf(p);
+    prefs.players[k]=Object.assign({},effective(p)); prefs.players[k][kind]=cb.checked;
+   }
+   save(); card.dataset.sig=""; renderDm(); publish();
+  });
+ });
+}
+/* UI giocatore: disabilita dadi/bersaglio finché DM non concede */
+function renderPlayer(){
+ var snap=G.joinState&&G.joinState.lastSnap;
+ var perm=(snap&&((snap.you&&snap.you.permissions)||snap.permissions))||{move:false,dice:false,target:false};
+ document.querySelectorAll("[data-join-roll],[data-join-roll-custom],[data-join-formula],[data-join-roll-name],[data-join-roll-chip]").forEach(function(el){
+  el.disabled=!perm.dice;
+  el.title=perm.dice?"":"Dadi disattivati dal DM";
+ });
+ var side=document.querySelector(".player-side");
+ if(side&&snap){
+  var note=side.querySelector("#b301PlayerPermNote");
+  if(!note){note=document.createElement("p");note.id="b301PlayerPermNote";note.className="b301-note";side.insertBefore(note,side.firstChild);}
+  var txt="Permessi dal DM: movimento "+(perm.move?"sì":"no")+" · dadi "+(perm.dice?"sì":"no")+" · bersaglio "+(perm.target?"sì":"no")+". Se qualcosa è disattivato, chiedi al DM di abilitarlo.";
+  if(note.textContent!==txt)note.textContent=txt;
+  var box=side.querySelector("#b301TargetBox");
+  if(!box){
+   box=document.createElement("div");box.id="b301TargetBox";box.className="b301-target";
+   box.innerHTML='<select id="b301TargetSel" aria-label="Bersaglio attacco"></select><button type="button" class="btn" id="b301TargetBtn">Indica bersaglio</button>';
+   side.appendChild(box);
+   box.querySelector("#b301TargetBtn").addEventListener("click",function(){
+    var sel=box.querySelector("#b301TargetSel");
+    if(!sel.value||!G.joinState||!G.joinState.conn)return;
+    G.joinState.conn.send({v:G.SESSION_PROTO||1,t:"target",targetId:sel.value});
+   });
+  }
+  var sel=box.querySelector("#b301TargetSel"), btn=box.querySelector("#b301TargetBtn");
+  var toks=(snap.tokens||[]).filter(function(t){return t.id;});
+  var sig=toks.map(function(t){return t.id+":"+t.name;}).join("|");
+  if(sel.dataset.sig!==sig){sel.dataset.sig=sig;
+   sel.innerHTML='<option value="">Scegli bersaglio…</option>'+toks.map(function(t){
+    return '<option value="'+esc(t.id)+'">'+esc(t.name||"Pedina")+"</option>";}).join("");}
+  sel.disabled=!perm.target; btn.disabled=!perm.target;
+  btn.title=perm.target?"":"Scelta bersaglio disattivata dal DM";
+ }
+}
+function tick(){install();installPersonalize();renderDm();renderPlayer();}
+tick(); setInterval(tick,1000);
+G.__bracierePlayerPermissions={effective:effective,prefs:function(){return prefs;}};
 })();
 </script>
 </body>

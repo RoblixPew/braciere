@@ -887,10 +887,10 @@ const INIT_SCRIPT: &str = r##"
       }
       const panelMatch = internal
         ? hash.match(
-            /^#panel=(mappa|schede|mostri|dadi|iniziativa|sessione|incantesimi|diario|guida)$/
+            /^#panel=(mappa|schede|mostri|dadi|iniziativa|sessione|incantesimi|diario|guida|invito|orologio)$/
           ) ||
           String(name || "").match(
-            /^braciere-panel-(mappa|schede|mostri|dadi|iniziativa|sessione|incantesimi|diario|guida)$/
+            /^braciere-panel-(mappa|schede|mostri|dadi|iniziativa|sessione|incantesimi|diario|guida|invito|orologio)$/
           )
         : null;
       if (panelMatch) {
@@ -2238,7 +2238,7 @@ fn create_or_focus_player(app: &AppHandle) -> Result<(), String> {
 /// Pannelli staccabili in finestre native separate (1.2.0, incantesimi
 /// dalla 1.3.1, diario dalla 1.5.0: prima il frontend li staccava e il
 /// guscio li rifiutava in silenzio).
-const PANELS: [&str; 9] = [
+const PANELS: [&str; 11] = [
     "mappa",
     "schede",
     "mostri",
@@ -2248,6 +2248,8 @@ const PANELS: [&str; 9] = [
     "incantesimi",
     "diario",
     "guida",
+    "invito",
+    "orologio",
 ];
 
 fn panel_title(panel: &str) -> &'static str {
@@ -2260,6 +2262,8 @@ fn panel_title(panel: &str) -> &'static str {
         "incantesimi" => "Braciere — Compendio incantesimi",
         "diario" => "Braciere — Diario e generatori",
         "guida" => "Braciere — Guida del DM",
+        "invito" => "Braciere — Invito partita",
+        "orologio" => "Braciere — Orologio di mondo",
         _ => "Braciere — Sessione",
     }
 }
@@ -2268,6 +2272,8 @@ fn panel_size(panel: &str) -> (f64, f64) {
     match panel {
         "mappa" => (1280.0, 820.0),
         "mostri" | "sessione" | "incantesimi" | "diario" | "guida" => (620.0, 860.0),
+        "invito" => (760.0, 940.0),
+        "orologio" => (520.0, 420.0),
         "iniziativa" => (560.0, 760.0),
         // 1.5.1: finestra Dadi compatta di default (solo l'essenziale
         // per tirare, editor colori chiuso), liberamente
@@ -3493,7 +3499,7 @@ mod tests {
         for panel in PANELS {
             assert!(panel_title(panel).starts_with("Braciere"));
             let (w, h) = panel_size(panel);
-            assert!(w >= 460.0 && h >= 700.0);
+            assert!(w >= 460.0 && (h >= 700.0 || panel == "orologio"));
             let (min_w, min_h) = panel_min_size(panel);
             assert!(min_w < w && min_h < h);
         }
@@ -3503,7 +3509,7 @@ mod tests {
 
     #[test]
     fn pannello_incantesimi_noto_e_mutabile() {
-        assert_eq!(PANELS.len(), 9);
+        assert_eq!(PANELS.len(), 11);
         assert!(PANELS.contains(&"incantesimi"));
         assert_eq!(
             panel_title("incantesimi"),
