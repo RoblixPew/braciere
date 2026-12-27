@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Versione 3.1.0</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA) · 🌐 Web<br>
+  <b>Versione 3.2.0</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA) · 🌐 Web<br>
   Codice sotto licenza <a href="LICENSE">MIT</a> © 2026 RoblixPew
 </p>
 
@@ -121,9 +121,12 @@ Braciere, in Sessione.
 Dettaglio completo (passi, cosa vedono i giocatori, limiti onesti) più
 sotto, in «Sessione giocatori collegati».
 
-## 🆕 Novità della 3.1.0 — rifinitura UI completa e APK ottimizzato
+## 🆕 Novità della 3.2.0 — UI rifatta, 3D serio, giocatori semplici
 
-Interfacce desktop, mobile, finestre staccate e vista giocatori rifinite: niente sovrapposizioni/overflow, controlli coerenti anche OLED, touch comodo. APK Android arm64 release ottimizzato (non più universale debug enorme).
+- **UI ogni elemento**: desktop, mobile, finestre staccate e temi/OLED con sistema coerente; corretti pannello a sinistra, nav mobile, safe-area notch, select e contrasti.
+- **Mappa 3D**: orbit/pan/zoom verso cursore, preset Alto/Iso/Bassa/Reset, inerzia, tastiera, drag pedine con aggancio griglia, qualità Auto/Bassa/Media/Alta con tetto pixel per GPU modeste e monitor 5K.
+- **Modelli ed editor**: 14 pedine (eroi, mostri, drago) e palette costruzione con porte, muri, tetti, alberi, rocce, bauli, tavoli, torce e altro; snap, livelli, materiali, anteprima.
+- **Giocatori rifatti**: entra con codice/link/QR, attesa approvazione chiara, scelta personaggio, schede Mappa/Scheda/Dadi/Chat, permessi del DM sempre visibili (negati di default), dadi in mano, notch rispettato. APK Android solo giocatori, arm64 leggero.
 
 ## Novità della 3.0.0
 
