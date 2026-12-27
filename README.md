@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Versione 3.0.0</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA) · 🌐 Web<br>
+  <b>Versione 3.1.0</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA) · 🌐 Web<br>
   Codice sotto licenza <a href="LICENSE">MIT</a> © 2026 RoblixPew
 </p>
 
@@ -121,7 +121,11 @@ Braciere, in Sessione.
 Dettaglio completo (passi, cosa vedono i giocatori, limiti onesti) più
 sotto, in «Sessione giocatori collegati».
 
-## 🆕 Novità della 3.0.0
+## 🆕 Novità della 3.1.0 — rifinitura UI completa e APK ottimizzato
+
+Interfacce desktop, mobile, finestre staccate e vista giocatori rifinite: niente sovrapposizioni/overflow, controlli coerenti anche OLED, touch comodo. APK Android arm64 release ottimizzato (non più universale debug enorme).
+
+## Novità della 3.0.0
 
 - **Tempo reale**: pedine, nebbia e dadi del DM si muovono in diretta
   sui telefoni dei giocatori; chat di gruppo, **sussurri** DM↔giocatore,

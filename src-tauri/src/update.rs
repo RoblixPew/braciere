@@ -1145,7 +1145,6 @@ pub async fn open_downloaded_update(
     })
 }
 
-
 /// `install_update_and_restart` (2.2.0): installa l'aggiornamento già
 /// scaricato e riavvia Braciere, con il minimo intervento possibile.
 /// Percorso onesto senza updater firmato (chiave privata solo secret
@@ -1184,7 +1183,12 @@ pub async fn install_update_and_restart(
         "Installazione avviata in silenzio: Braciere si chiude e si aggiorna. Se Windows chiede conferma (build non firmata), accettala.".to_string()
     } else if lower.ends_with(".msi") {
         std::process::Command::new("msiexec")
-            .args(["/i", &canonical.display().to_string(), "/passive", "/norestart"])
+            .args([
+                "/i",
+                &canonical.display().to_string(),
+                "/passive",
+                "/norestart",
+            ])
             .spawn()
             .map_err(|e| format!("Avvio installer MSI non riuscito: {e}"))?;
         "Installazione avviata: Braciere si chiude e si aggiorna.".to_string()
@@ -1196,9 +1200,8 @@ pub async fn install_update_and_restart(
             if let Ok(current) = std::env::var("APPIMAGE") {
                 let cur = Path::new(&current);
                 if cur != canonical {
-                    std::fs::copy(&canonical, cur).map_err(|e| {
-                        format!("Sostituzione AppImage non riuscita: {e}")
-                    })?;
+                    std::fs::copy(&canonical, cur)
+                        .map_err(|e| format!("Sostituzione AppImage non riuscita: {e}"))?;
                     let _ = std::fs::set_permissions(cur, std::fs::Permissions::from_mode(0o755));
                 }
                 std::process::Command::new(cur)
@@ -1212,14 +1215,21 @@ pub async fn install_update_and_restart(
         }
         "Nuova versione installata e riavviata.".to_string()
     } else if lower.ends_with(".deb") || lower.ends_with(".rpm") {
-        let tool = if lower.ends_with(".deb") { "dpkg" } else { "rpm" };
+        let tool = if lower.ends_with(".deb") {
+            "dpkg"
+        } else {
+            "rpm"
+        };
         let flag = if lower.ends_with(".deb") { "-i" } else { "-U" };
         let status = std::process::Command::new("pkexec")
             .args([tool, flag, &canonical.display().to_string()])
             .status()
             .map_err(|e| format!("Installazione non riuscita: {e}"))?;
         if !status.success() {
-            return Err("Installazione annullata o non riuscita: la versione attuale resta attiva.".to_string());
+            return Err(
+                "Installazione annullata o non riuscita: la versione attuale resta attiva."
+                    .to_string(),
+            );
         }
         app.restart();
     } else {
@@ -1229,7 +1239,10 @@ pub async fn install_update_and_restart(
             message: open_installer(&app, &canonical)?,
         });
     };
-    let out = OpenedUpdate { path: canonical.display().to_string(), message: msg };
+    let out = OpenedUpdate {
+        path: canonical.display().to_string(),
+        message: msg,
+    };
     // Lascia partire l'installer, poi chiudi: i file in uso si liberano.
     let handle = app.clone();
     std::thread::spawn(move || {
