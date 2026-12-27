@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Versione 3.2.1</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA) · 🌐 Web<br>
+  <b>Versione 3.3.0</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA) · 🌐 Web<br>
   Codice sotto licenza <a href="LICENSE">MIT</a> © 2026 RoblixPew
 </p>
 
@@ -121,7 +121,13 @@ Braciere, in Sessione.
 Dettaglio completo (passi, cosa vedono i giocatori, limiti onesti) più
 sotto, in «Sessione giocatori collegati».
 
-## 🆕 Novità della 3.2.1 — UI rifatta, 3D serio, giocatori semplici
+## 🆕 Novità della 3.3.0 — ultimo controllo UI/debug
+
+- Segnala/Freccia/Disegna/Pulisci segni/Chat in dock statico sotto la mappa: mai sopra pannelli, pedine, dadi o navigazione.
+- Audit UI desktop/mobile/giocatori/finestre, scala z-index corretta, nav mobile ancorata, orologio/badge senza sovrapposizioni.
+- Oggetti in mano, tap porta 3D, wrapper sessione una volta sola, dadi non standard e batch logici corretti.
+
+## Novità della 3.2.0 — UI rifatta, 3D serio, giocatori semplici
 
 - **UI ogni elemento**: desktop, mobile, finestre staccate e temi/OLED con sistema coerente; corretti pannello a sinistra, nav mobile, safe-area notch, select e contrasti.
 - **Mappa 3D**: tasto sinistro seleziona/muove pedine e oggetti, destro trascina ruota la camera, centrale sposta la vista, rotella zoom verso il cursore, WASD muove e Spazio resetta; touch un dito ruota, due dita spostano/pizzicano. Preset Alto/Iso/Bassa/Reset, inerzia, aggancio griglia, qualità Auto/Bassa/Media/Alta con tetto pixel per GPU modeste e monitor 5K.
