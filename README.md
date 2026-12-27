@@ -1,3 +1,18 @@
+# Braciere 🔥 — il tavolo D&D online e desktop
+
+## ▶️ [Gioca online](https://roblixpew.github.io/braciere/) · 📱 [Entra come giocatore](https://roblixpew.github.io/braciere/#giocatori) · ⬇️ [Scarica l'app](https://github.com/RoblixPew/braciere/releases/latest)
+
+**DM in 3 passi:** 1) apri Braciere online o scarica l'app · 2) avvia **Sessione giocatori** e copia il codice · 3) rivela la mappa e gioca.
+**Giocatori in 3 passi:** 1) apri il link **Entra come giocatore** dal telefono · 2) inserisci nome e codice del DM · 3) scegli il personaggio e gioca, senza account e senza installare nulla.
+
+**Versione attuale: 2.2.0** — mappa con nebbia di guerra e stanze rivelabili, pedine, schede personaggio con classe/stirpe SRD 5.2.1 e magie, bestiario e compendio completi, Guida del DM, dadi 3D con fisica vera (clic e shake), iniziativa e condizioni, NPC e handout, diario e generatori, finestre staccabili, temi/OLED e UI personalizzabile, aggiornamenti automatici desktop, sessione giocatori da telefono con diagnostica di collegamento.
+
+**Installazione:** dalla pagina [Scarica l'app](https://github.com/RoblixPew/braciere/releases/latest) scegli l'installer per macOS universal (`.dmg`), Windows (`-setup.exe` o `.msi`) o Linux (`.AppImage`, `.deb`, `.rpm`). Le build non sono firmate: al primo avvio macOS/Windows possono chiedere una conferma (dettagli sotto). Oppure usa **Gioca online** dal browser, senza installare.
+
+**Licenza:** codice MIT © 2026 RoblixPew (file `LICENSE`). Contenuti derivati da SRD 5.1/5.2 di Wizards of the Coast LLC sotto Creative Commons Attribution 4.0 International, con attribuzione separata riportata sotto e nell'app.
+
+---
+
 # Braciere — app desktop (Rust + Tauri 2)
 
 Braciere è il tavolo della sessione D&D: mappa caricabile e generabile con
