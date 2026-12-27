@@ -2,8 +2,8 @@ name: Braciere Android APK
 
 # APK Android ottimizzato solo arm64 (aarch64) per la release v3.1.0:
 # build sempre release (niente APK universale/debug), niente simboli di
-# debug nelle librerie native, compressione legacy delle .so.
-# Asset: Braciere_3.1.0_android-arm64.apk (< 80 MB).
+# debug nelle librerie native, compressione legacy delle .so, firma con
+# apksigner. Asset: Braciere_3.1.0_android-arm64.apk (< 80 MB).
 on:
   workflow_dispatch:
   push:
@@ -72,7 +72,7 @@ jobs:
       - name: Inizializza progetto Android
         run: cargo tauri android init --ci
 
-      - name: Firma release (secret o keystore effimero)
+      - name: Keystore release (secret o effimero)
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -82,7 +82,7 @@ jobs:
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
             printf '%s' "$KEYSTORE_B64" | base64 -d > src-tauri/gen/android/keystore.jks
             printf 'storeFile=../keystore.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > src-tauri/gen/android/keystore.properties
-            echo "Firma release dai secret configurata."
+            echo "Keystore dai secret configurato."
           else
             # Senza secret NON usare la build debug (APK enorme, simboli inclusi):
             # build release ottimizzata firmata con keystore effimero del runner.
@@ -90,7 +90,7 @@ jobs:
             # disinstallare la versione precedente. Con i secret la firma e' stabile.
             keytool -genkeypair -v -keystore src-tauri/gen/android/keystore.jks -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
             printf 'storeFile=../keystore.jks\nstorePassword=android\nkeyAlias=androiddebugkey\nkeyPassword=android\n' > src-tauri/gen/android/keystore.properties
-            echo "Nessun secret di firma: keystore effimero, build release installabile."
+            echo "Nessun secret: keystore effimero per firmare la release."
           fi
 
       - name: Permessi rete e microfono
@@ -124,16 +124,24 @@ jobs:
       - name: Build APK arm64 release
         run: cargo tauri android build --apk --target aarch64
 
-      - name: Rinomina APK e verifica dimensione sotto 80 MB
+      - name: Firma APK con apksigner e verifica dimensione sotto 80 MB
         run: |
           find src-tauri/gen/android -name "*.apk" -exec ls -lh {} \;
           APK=$(find src-tauri/gen/android -path "*release*" -name "*.apk" | head -1)
           if [ -z "$APK" ]; then APK=$(find src-tauri/gen/android -name "*.apk" | head -1); fi
-          echo "APK sorgente: $APK"
-          cp "$APK" Braciere_3.1.0_android-arm64.apk
+          echo "APK sorgente (non firmato): $APK"
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "Build-tools: $BUILD_TOOLS"
+          PROPS=src-tauri/gen/android/keystore.properties
+          STORE_PASS=$(sed -n 's/^storePassword=//p' "$PROPS")
+          KEY_ALIAS=$(sed -n 's/^keyAlias=//p' "$PROPS")
+          KEY_PASS=$(sed -n 's/^keyPassword=//p' "$PROPS")
+          "$BUILD_TOOLS/zipalign" -p -f 4 "$APK" aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks src-tauri/gen/android/keystore.jks --ks-pass "pass:$STORE_PASS" --ks-key-alias "$KEY_ALIAS" --key-pass "pass:$KEY_PASS" --out Braciere_3.1.0_android-arm64.apk aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs Braciere_3.1.0_android-arm64.apk
           ls -lh Braciere_3.1.0_android-arm64.apk
           SIZE=$(stat -c%s Braciere_3.1.0_android-arm64.apk)
-          echo "Dimensione APK: $SIZE byte"
+          echo "Dimensione APK firmato: $SIZE byte"
           if [ "$SIZE" -ge 80000000 ]; then
             echo "::error::APK troppo grande: $SIZE byte (limite 80 MB)"
             exit 1
