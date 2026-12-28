@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-/* Braciere 4.0 — estrattore automatico dei moduli puri.
+/* Braciere 4.1 — estrattore automatico dei moduli puri.
  *
- * Sorgente di verità: ~/workspace/ts-spaces/braciere/index.html (NON modificato).
+ * Sorgente di verità: dist/braciere.html (NON modificato).
  * Ogni modulo in ../modules/ è generato copiando VERBATIM le dichiarazioni
  * elencate nel MANIFEST qui sotto (funzioni e `var` di primo livello),
  * precedute da un header scritto a mano (dipendenze iniettabili) e seguite
@@ -26,8 +26,18 @@ const path = require("path");
 const crypto = require("crypto");
 
 const ROOT = path.join(__dirname, "..");
-const SRC = process.env.BRACIERE_SRC ||
-  path.join(ROOT, "..", "ts-spaces", "braciere", "index.html");
+const candidates = [
+  process.env.BRACIERE_SRC,
+  path.join(ROOT, "dist", "braciere.html"),
+  path.join(ROOT, "dist", "index.html"),
+  path.join(ROOT, "docs", "index.html"),
+  path.join(ROOT, "index.html")
+].filter(Boolean);
+const SRC = candidates.find((candidate) => fs.existsSync(candidate));
+if (!SRC) {
+  throw new Error("sorgente Braciere non trovata. Cercate: " +
+    candidates.join(", "));
+}
 const src = fs.readFileSync(SRC, "utf8");
 const srcLines = src.split("\n");
 
@@ -103,7 +113,7 @@ function extract(item) {
 /* ---------- manifest dei moduli ---------- */
 const GEN = "/* GENERATO da tools/extract.js — non modificare a mano.\n" +
   "   I blocchi marcati [verbatim] sono copiati carattere per carattere da\n" +
-  "   ts-spaces/braciere/index.html; header/footer sono il confine del modulo. */\n";
+  "   dist/braciere.html; header/footer sono il confine del modulo. */\n";
 
 const MANIFEST = {
   "core.js": {

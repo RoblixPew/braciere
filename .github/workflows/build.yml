@@ -2,10 +2,11 @@ name: Build Braciere
 
 # Compila gli installer per macOS (universal), Windows e Linux, li carica
 # come artifact della run e li pubblica in una Release GitHub v<versione>.
+# La versione viene letta da src-tauri/tauri.conf.json.
 # Le build NON sono firmate: vedi README.md per gli avvisi di
 # "sviluppatore non verificato" e per come firmare/notarizzare.
 # Avvio: push su main, manuale (Actions -> Build Braciere -> Run workflow)
-# oppure push di un tag di versione, es. v1.1.2.
+# oppure push di un tag di versione, es. v4.1.0.
 on:
   workflow_dispatch:
   push:
@@ -18,8 +19,39 @@ permissions:
   contents: write
 
 jobs:
+  verify:
+    name: Verifica moduli e test JavaScript
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Coerenza tag di versione (solo tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "${GITHUB_REF_NAME}" != "v$VERSION" ]; then
+            echo "::error::Il tag ${GITHUB_REF_NAME} non corrisponde a v$VERSION di tauri.conf.json"
+            exit 1
+          fi
+
+      - name: Frontend desktop e GitHub Pages identici
+        run: cmp dist/braciere.html docs/index.html
+
+      - name: Equivalenza moduli <-> sorgente
+        run: node tools/extract.js --check
+
+      - name: Test JavaScript
+        run: node --test tests/*.test.js
+
   build:
     name: Build (${{ matrix.name }})
+    needs: verify
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

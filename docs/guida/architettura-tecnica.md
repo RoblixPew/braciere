@@ -1,7 +1,7 @@
-# Braciere — documentazione tecnica (stato 3.3.0, base per la 4.0)
+# Braciere — documentazione tecnica (stato 4.1.0)
 
-Fonte: esame statico di `braciere-publish` il 2026-12-27. I numeri di riga
-citati si riferiscono a quella copia; riverificarli dopo ogni slice 4.0.
+Fonte: esame statico del 2026-12-27 sulla 3.3.0, aggiornato il 2026-12-28
+alla 4.1.0. I numeri di riga sono indicativi: verificare sul file corrente.
 
 ## 1. Forma del prodotto
 
@@ -13,16 +13,22 @@ da telefono. Niente account, niente server Braciere: la sessione giocatori
 TURN configurabile.
 
 ```
-braciere-publish/
+braciere/
 ├── dist/
-│   ├── index.html        guscio iframe desktop (27 righe)
-│   └── braciere.html     frontend unico autocontenuto (3,6 MB, ~56.400 righe)
+│   ├── index.html        guscio iframe desktop (viewport-fit/100dvh)
+│   └── braciere.html     frontend unico autocontenuto (3,7 MB, ~57.400 righe)
+├── modules/              moduli puri generati (core, dice, state, combat,
+│                         snapshot, sync) + migrations.js scritto a mano
+├── tools/extract.js      estrattore/verificatore (sorgente: dist/braciere.html)
+├── tests/                test node:test (dadi, combattimento, migrazioni,
+│                         snapshot, sync, realtime 4.0.1/4.1.0, release)
 ├── docs/                 GitHub Pages + PWA
-│   ├── index.html        identico byte-per-byte a dist/braciere.html (verificato cmp)
+│   ├── index.html        identico byte-per-byte a dist/braciere.html
 │   ├── manifest.webmanifest, sw.js, icon-192/512.png, icon.svg
 │   ├── setup-cloudflare-it.md, worker-cloudflare.js   relay TURN + sync KV
 │   ├── aggiornamenti-firmati.md   patch updater Ed25519 predisposta
-│   └── apk-android-it.md
+│   ├── apk-android-it.md
+│   └── guida/            architettura, audit UI, guida rapida, firma
 ├── src-tauri/
 │   ├── tauri.conf.json   identifier local.mauro.braciere, CSP, bundle, file assoc. .braciere
 │   ├── capabilities/default.json   permessi finestre DM (core:default)
@@ -31,7 +37,9 @@ braciere-publish/
 │       ├── lib.rs        ~4.400 righe: finestre, campagne/backup/recenti,
 │       │                 relay tra finestre, export, link esterni, test (35)
 │       └── update.rs     ~1.620 righe: aggiornamenti GitHub Releases, test (15)
-└── .github/workflows/build.yml   installer macOS/Windows/Linux + Release
+└── .github/workflows/
+    ├── build.yml         verify JS + installer macOS/Windows/Linux + Release
+    └── android.yml       APK Android arm64, versione dinamica
 ```
 
 ## 2. Perché il guscio iframe
@@ -41,20 +49,30 @@ frontend dichiara una funzione globale `isTauri()` e lo script di
 sincronizzazione abortiva (bug 1.1.2). Soluzione stabile: `dist/index.html`
 crea un iframe con `braciere.html` + query/hash; il ponte Rust
 (`INIT_SCRIPT` in `lib.rs`) si inietta nell'iframe e inoltra stato,
-messaggi e comandi nativi. Conseguenza da ricordare in 4.0: ogni API
+messaggi e comandi nativi. Conseguenza da ricordare: ogni API
 nativa passa dal ponte, non da import npm (il frontend non ha dipendenze
 npm; PeerJS e Three.js sono incorporati nel file unico).
 
 ## 3. Moduli frontend (file unico, strati per versione)
 
 Il monolite è cresciuto per slice numerate (moduli A–L 3.0, slice a/b,
-strati 3.1 giocatori, 3.2 UI, 3.3 dock mappa): ~9 blocchi `<style>` reali
-(≈215 KB CSS) e ~40 blocchi `<script>` (≈3,2 MB JS+dati SRD). Aree
-funzionali: mappa 2D/3D ed editor, pedine, nebbia, schede, mostri/magie
-SRD (325/335), dadi 3D con fisica (Three.js), iniziativa, sessione
-giocatori (snapshot sanificato, chat/sussurri, ping), diario/generatori,
-guida DM (100 voci), archivio/campagne, impostazioni/temi/skin,
-ricerca globale Ctrl/Cmd+K, finestra aggiornamento, vista giocatori/join.
+strati 3.1 giocatori, 3.2 UI, 3.3 dock mappa, 4.0 dock statico, 4.1 UI e
+collegamento): ~10 blocchi `<style>` reali e ~41 blocchi `<script>`.
+La 4.1.0 aggiunge `braciere-410-player-viewport` (modulo di ingresso
+giocatore su schermi piccoli) e `ui410` (nav desktop, toolbar, orologio).
+Aree funzionali: mappa 2D/3D ed editor, pedine (rotazione e dimensione
+sincronizzate), nebbia, schede, mostri/magie SRD (325/335), dadi 3D con
+fisica (Three.js), iniziativa, sessione giocatori (snapshot sanificato,
+chat/sussurri, ping, riconnessione sospesa offline e ripresa online),
+diario/generatori, guida DM (100 voci), archivio/campagne,
+impostazioni/temi/skin, ricerca globale Ctrl/Cmd+K, finestra aggiornamento,
+vista giocatori/join (navigazione a tab accessibile da tastiera).
+
+I moduli puri (`modules/*.js`) sono generati **verbatim** da
+`dist/braciere.html` con manifest in `tools/extract.js` (non si modificano
+a mano; `--check` verifica il drift, `--bundle` riscrive il bundle in
+`dist/braciere-modules.bundle.js`). `modules/migrations.js` è l'unico
+modulo scritto a mano.
 
 Persistenza locale: ~31 chiavi `braciere-*-vN` in localStorage (stato
 tavolo, vista giocatori, UI, tema, impostazioni, percorso campagna,
@@ -142,43 +160,46 @@ installer Windows senza attenderne l'esito.
 
 `docs/sw.js`: shell cache-first + stale-while-revalidate, navigazioni
 network-first con fallback offline, mai intercettato traffico di sessione.
-**Bug noto**: `VERSION = "3.0.0"` non bumpata alla 3.3.0 nonostante il
-commento «BUMP a ogni release» — la cache vecchia non viene invalidata dal
-nome (mitigato dal network-first sulle navigazioni). `manifest.webmanifest`
-dichiara solo icone SVG `any`/`maskable` (i PNG 192/512 esistono ma non
-sono elencati) e nessuno screenshot: installabilità da verificare.
+`VERSION` è allineata alla versione dell'app (4.1.0) e la shell elenca
+solo file presenti in `docs/` (`index.html`, manifest, `icon-192.png`,
+`icon-512.png`). `manifest.webmanifest` dichiara le icone PNG 192/512
+(`any`) più l'SVG `maskable`; nessuno screenshot (installabilità come PWA
+da verificare sul campo).
 Worker Cloudflare: credenziali TURN temporanee da chiave segreta lato
 Worker, origini consentite configurabili, KV opzionale per sync.
 
 ## 8. Build, release, versioni
 
-- Versioni da tenere allineate a mano in più posti: `Cargo.toml`,
-  `tauri.conf.json`, titolo/topbar frontend, `APP_VERSION`/`V22_VERSION`,
-  README, `sw.js` (già disallineata), doc APK (ferma a 3.0.0). Un test Rust
-  presidia Cargo↔tauri.conf; gli altri allineamenti sono manuali → in 4.0
-  serve uno script/check unico di bump.
-- CI: `.github/workflows/build.yml` compila i tre OS e pubblica la Release
-  `v<versione>`; workflow Android separato per l'APK giocatori (minSdk 24).
-  Nessun `createUpdaterArtifacts`, nessun secret di firma updater presente
-  in config/Cargo/workflow locale: conferma che l'updater firmato è solo
-  predisposto su carta.
+- La versione di riferimento è `src-tauri/tauri.conf.json` (4.1.0);
+  `Cargo.toml` e `Cargo.lock` (pacchetto `braciere`), titolo/topbar
+  frontend, `APP_VERSION`/`V22_VERSION`, README, `sw.js` e doc APK sono
+  allineati. Un test Rust presidia Cargo↔tauri.conf e `tests/release.test.js`
+  presidia il resto (incluso `docs/index.html` identico a
+  `dist/braciere.html` e la coerenza di workflow Android e asset PWA).
+- CI: `.github/workflows/build.yml` ha un job `verify` (test JS, drift
+  moduli, frontend≡docs, controllo tag) prima di compilare i tre OS e
+  pubblicare la Release `v<versione>`; workflow Android separato per
+  l'APK arm64 (minSdk 24), con versione letta da `tauri.conf.json` e
+  pubblicazione su `v<versione>`. Nessun `createUpdaterArtifacts`, nessun
+  secret di firma updater presente in config/Cargo/workflow locale:
+  conferma che l'updater firmato è solo predisposto su carta.
 - Test: 35 in `lib.rs` + 15 in `update.rs` (logica pura; 2 di rete reali
-  ignorati di default). Frontend senza test automatici: verifiche headless
-  e dal vivo restano il presidio — da dichiarare sempre cosa è stato
-  provato davvero (Windows/macOS/rete mobile non verificabili da qui).
+  ignorati di default) e suite JavaScript in `tests/` (`node --test
+  tests/*.test.js`, nessuna dipendenza npm). Le verifiche live su
+  Windows/macOS/rete mobile restano da fare dei dispositivi reali.
 
-## 9. Debiti tecnici prioritari per la 4.0
+## 9. Debiti tecnici prioritari
 
 1. Firma aggiornamenti Ed25519 (documento dedicato) o, in attesa, almeno
    hash SHA-256 pubblicato e verificato prima di installare.
-2. Capability finestre: `capabilities/default.json` elenca `panel-archivio`
-   (inesistente in `PANELS`, non mutabile) e **manca** `panel-invito` e
-   `panel-orologio`: le finestre invito/orologio nascono senza
-   `core:default` (ascolto eventi Tauri a rischio). Allineare le tre liste
-   (PANELS, capability, frontend) con un test.
-3. Strati CSS/JS per versione nel monolite: selettori ridefiniti fino a
-   17 volte (`.view-nav button`), 184 `!important`, z-index senza scala
-   (valori 1–400 più 1200 iniettato da JS): serve consolidamento, non un
-   nuovo strato «4.0-final». Dettagli in `audit-ui.md`.
-4. Bump versione unico e automatico (inclusi sw.js, manifest, doc APK).
-5. Screenshot reali nel repo (checklist dedicata) e manifest PWA completo.
+2. ~~Capability finestre disallineate~~: risolto (4.0.1/4.1.0),
+   `capabilities/default.json` elenca 11 pannelli allineati a `PANELS`.
+3. Strati CSS/JS per versione nel monolite: selettori ridefiniti più
+   volte, molti `!important`, z-index senza scala; la 4.1.0 aggiunge
+   `ui410` e `braciere-410-player-viewport`. Serve consolidamento, non un
+   nuovo strato «final». Dettagli in `audit-ui.md`.
+4. Bump versione: resta manuale ma ora è coperto da test (Rust +
+   `tests/release.test.js`) e il workflow Android deriva la versione da
+   `tauri.conf.json`.
+5. Screenshot reali nel repo (checklist dedicata) e manifest PWA
+   completo di `screenshots`.

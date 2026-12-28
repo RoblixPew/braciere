@@ -2,6 +2,12 @@
 src-tauri/target/
 src-tauri/gen/
 
+# Icone PNG generate da build.rs / CI a partire da app-icon.png.b64
+src-tauri/icons/*.png
+
+# Materiale di analisi locale (zip/transcript): non va pubblicato
+/claude/
+
 # Sistema operativo
 .DS_Store
 Thumbs.db

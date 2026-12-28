@@ -62,6 +62,47 @@ test("sorgente: canali rapidi e controlli presenti",()=>{
       "b3d-resize-handle","Alt+rotella","writeTokenTransform","scalePct",
       "interpolazione ~90ms","}, 50);"])
     assert.ok(html.includes(needle), "manca: "+needle);
-  assert.ok(html.includes("4.0.1"));
+  assert.ok(html.includes("4.1.0"));
   assert.ok(!html.includes("Date.now() - lastPublishedAt < 2500"), "strozzatura drag rimossa");
+});
+test("diagnostica non registra il codice di invito",()=>{
+  const dmLog = html.slice(
+    html.indexOf('sessionDiagLog("DM", "Avvio sessione'),
+    html.indexOf('sessionDiagLog("DM", "Avvio sessione') + 260);
+  const playerLog = html.slice(
+    html.indexOf('sessionDiagLog("giocatore", "Tentativo'),
+    html.indexOf('sessionDiagLog("giocatore", "Tentativo') + 260);
+  assert.ok(dmLog.includes("sessionDiagLog("));
+  assert.ok(playerLog.includes("sessionDiagLog("));
+  assert.ok(!dmLog.includes("sessionFormatCode"));
+  assert.ok(!playerLog.includes("sessionFormatCode"));
+  assert.ok(html.includes("if(sessionDiagCopyFallback(text)) done(); else failed();"));
+});
+test("riconnessione giocatore sospesa offline e riavviata online",()=>{
+  const init = html.slice(
+    html.indexOf("function initJoinMode()"),
+    html.indexOf("/* ---------- collegamenti UI delle nuove funzioni ---------- */"));
+  const reconnect = html.slice(
+    html.indexOf("function joinScheduleReconnect(reason)"),
+    html.indexOf("function joinConnect()"));
+  assert.ok(reconnect.includes("navigator.onLine === false"));
+  assert.ok(init.includes('window.addEventListener("offline"'));
+  assert.ok(init.includes('window.addEventListener("online"'));
+  assert.ok(init.includes("joinState.gen++"));
+  assert.ok(init.includes("if(!joinState.code){"));
+  assert.ok(init.includes("joinConnect();"));
+});
+test("raccolta mostri accessibile come pannello autonomo",()=>{
+  assert.ok(html.includes('data-monster-pane="raccolta"'));
+  assert.ok(html.includes('id="myCollectionPane" hidden'));
+  assert.ok(html.includes('if(cp) cp.hidden = which !== "raccolta";'));
+  assert.ok(html.includes('tabbar.setAttribute("role", "tablist")'));
+  assert.ok(html.includes('b.setAttribute("role", "tab")'));
+  assert.ok(html.includes('e.key === "ArrowRight"'));
+});
+test("layout desktop dei pannelli laterali ha una sola griglia attiva",()=>{
+  assert.ok(html.includes(
+    ".side-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;"));
+  assert.ok(!html.includes(
+    ".side-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto}"));
 });

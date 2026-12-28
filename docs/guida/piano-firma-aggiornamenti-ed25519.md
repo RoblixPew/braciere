@@ -1,10 +1,10 @@
 # Piano firma aggiornamenti Ed25519 — predisposto, da attivare
 
-Stato al 2026-12-27 (3.3.0): aggiornamenti desktop **non firmati**
+Stato al 2026-12-28 (4.1.0): aggiornamenti desktop **non firmati**
 (fallback in `src-tauri/src/update.rs`: HTTPS verso GitHub + dimensione
 attesa, installazione silenziosa dal 2.2.0). La patch esatta è già scritta
-in `braciere-publish/docs/aggiornamenti-firmati.md`; questo piano la rende
-eseguibile in 4.0 con regole di custodia, verifica **prima**
+in `docs/aggiornamenti-firmati.md`; questo piano la rende
+eseguibile in 4.0+ con regole di custodia, verifica **prima**
 dell'installazione e passi assegnati a RoblixPew. Finché chiave e workflow
 non esistono, **non** attivare `createUpdaterArtifacts`/plugin: artefatti
 non firmati verrebbero rifiutati e le release si romperebbero.

@@ -7,6 +7,15 @@ sessione su rete vera e finestre Windows/Mac restano da giudicare dal vivo.
 I numeri di riga sono della copia esaminata. Severità: P1 = rompe o espone,
 P2 = degrada uso/accessibilità, P3 = debito/coerenza.
 
+> **Esito 4.1.0 (2026-12-28)**: P1-1 risolto (`capabilities/default.json`
+> allineata a `PANELS`: 11 pannelli, niente `panel-archivio`); `sw.js`
+> VERSION allineata (4.1.0) e icone PNG/SVG presenti e dichiarate nel
+> manifest; pannelli Mostri / «Le mie schede» / NPC separati e
+> navigazione giocatore accessibile da tastiera; modulo di ingresso
+> giocatori adattato ai piccoli schermi; retry e riconnessione offline
+> sistemati. Restano aperti il contrasto dell'accento (P1-2) e i target
+> touch/testi piccoli nel DM desktop (P2-4, P2-5).
+
 ## Inventario misurato
 
 - ~550 `<button>` (tutti con `type`, 10 solo-icona), 198 `<input>`,

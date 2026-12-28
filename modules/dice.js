@@ -1,6 +1,6 @@
 /* GENERATO da tools/extract.js — non modificare a mano.
    I blocchi marcati [verbatim] sono copiati carattere per carattere da
-   ts-spaces/braciere/index.html; header/footer sono il confine del modulo. */
+   dist/braciere.html; header/footer sono il confine del modulo. */
 "use strict";
 /* dice: formule, piano di tiro, lettura fisica -> valori logici, totale.
    Dipendenze iniettabili via configure(): state (solo state.adv), uid,
@@ -25,10 +25,10 @@ function configure(deps) {
   if (deps.DiceEngine) DiceEngine = deps.DiceEngine;
 }
 
-/* [verbatim] rollDie — index.html:5003 */
+/* [verbatim] rollDie — index.html:10614 */
 function rollDie(sides){ return 1 + Math.floor(Math.random()*sides); }
 
-/* [verbatim] parseFormula — index.html:5004 */
+/* [verbatim] parseFormula — index.html:10615 */
 function parseFormula(str){
   var s = String(str||"").toLowerCase().replace(/\s+/g,"").replace(/d%/g,"d100");
   if(!s) return null;
@@ -63,14 +63,14 @@ function parseFormula(str){
   return out;
 }
 
-/* [verbatim] isSingleD20 — index.html:5037 */
+/* [verbatim] isSingleD20 — index.html:10648 */
 function isSingleD20(terms){
   var dice = terms.filter(function(t){ return t.sides; });
   return dice.length === 1 && dice[0].n === 1 && dice[0].sides === 20 &&
          dice[0].sign === 1 && !dice[0].keepMode;
 }
 
-/* [verbatim] planRoll — index.html:5047 */
+/* [verbatim] planRoll — index.html:10658 */
 function planRoll(formula, label){
   var terms = parseFormula(formula);
   if(!terms) return null;
@@ -89,7 +89,7 @@ function planRoll(formula, label){
            formula:String(formula).replace(/\s+/g,""), label:label || formula };
 }
 
-/* [verbatim] physicalSpecsFor — index.html:5067 */
+/* [verbatim] physicalSpecsFor — index.html:10678 */
 function physicalSpecsFor(logical){
   var specs = [];
   logical.forEach(function(d, li){
@@ -129,7 +129,7 @@ function physicalSpecsFor(logical){
   return specs;
 }
 
-/* [verbatim] combineReadings — index.html:5108 */
+/* [verbatim] combineReadings — index.html:10719 */
 function combineReadings(plan, specs, readings){
   var values = plan.logical.map(function(){ return null; });
   var reject = [];
@@ -162,7 +162,7 @@ function combineReadings(plan, specs, readings){
   return { values:values, reject:reject };
 }
 
-/* [verbatim] entryFromValues — index.html:5139 */
+/* [verbatim] entryFromValues — index.html:10750 */
 function entryFromValues(plan, values){
   var total = 0, parts = [], nat = null, visual = [];
   var logicalState = plan.logical.map(function(){ return ""; });
@@ -219,7 +219,7 @@ function entryFromValues(plan, values){
   return { entry:entry, logicalState:logicalState };
 }
 
-/* [verbatim] specStatesFor — index.html:5194 */
+/* [verbatim] specStatesFor — index.html:10805 */
 function specStatesFor(plan, specs, values, logicalState){
   return specs.map(function(sp){
     var d = plan.logical[sp.logical];
@@ -232,7 +232,7 @@ function specStatesFor(plan, specs, values, logicalState){
   });
 }
 
-/* [verbatim] cleanRollName — index.html:5210 */
+/* [verbatim] cleanRollName — index.html:10821 */
 function cleanRollName(v){
   return String(v == null ? "" : v)
     .replace(/<[^>]*>/g, " ")
@@ -240,7 +240,7 @@ function cleanRollName(v){
     .replace(/\s+/g, " ").trim().slice(0, 80);
 }
 
-/* [verbatim] rollTitle — index.html:5216 */
+/* [verbatim] rollTitle — index.html:10827 */
 function rollTitle(entry){
   return (entry && entry.name) ? entry.name : (entry ? entry.label : "");
 }

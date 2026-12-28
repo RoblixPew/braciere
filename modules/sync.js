@@ -1,6 +1,6 @@
 /* GENERATO da tools/extract.js — non modificare a mano.
    I blocchi marcati [verbatim] sono copiati carattere per carattere da
-   ts-spaces/braciere/index.html; header/footer sono il confine del modulo. */
+   dist/braciere.html; header/footer sono il confine del modulo. */
 "use strict";
 /* sync: protocollo sessione giocatori (SESSION_PROTO=1): codici,
    personalizzazione/riduzione snapshot per la rete, handler DM dei
@@ -51,27 +51,27 @@ function configure(deps) {
   if (deps.hooks) _hooks = deps.hooks;
 }
 
-/* [verbatim] SESSION_PROTO — index.html:13780 */
+/* [verbatim] SESSION_PROTO — index.html:19389 */
 var SESSION_PROTO = 1;
 
-/* [verbatim] SESSION_CODE_ALPHABET — index.html:13781 */
+/* [verbatim] SESSION_CODE_ALPHABET — index.html:19390 */
 var SESSION_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
-/* [verbatim] SESSION_MAX_PLAYERS — index.html:13782 */
+/* [verbatim] SESSION_MAX_PLAYERS — index.html:19391 */
 var SESSION_MAX_PLAYERS = 12;
 
-/* [verbatim] sessionFormatCode — index.html:13795 */
+/* [verbatim] sessionFormatCode — index.html:19404 */
 function sessionFormatCode(code){
   code = String(code || "");
   return code.length === 10 ? code.slice(0, 5) + "-" + code.slice(5) : code;
 }
 
-/* [verbatim] sessionNormalizeCode — index.html:13799 */
+/* [verbatim] sessionNormalizeCode — index.html:19408 */
 function sessionNormalizeCode(text){
   return String(text || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
-/* [verbatim] sessionCodeValid — index.html:13802 */
+/* [verbatim] sessionCodeValid — index.html:19411 */
 function sessionCodeValid(code){
   if(!code || code.length !== 10) return false;
   for(var i = 0; i < code.length; i++)
@@ -79,7 +79,7 @@ function sessionCodeValid(code){
   return true;
 }
 
-/* [verbatim] sessionPeerId — index.html:13816 */
+/* [verbatim] sessionPeerId — index.html:19425 */
 function sessionPeerId(code){
   var input = "braciere-session-v2:" + code;
   var parts = [];
@@ -100,7 +100,7 @@ function sessionPeerId(code){
   return Promise.resolve("braciere2-" + parts.join("").slice(0, 40));
 }
 
-/* [verbatim] sessionNetSnapshot — index.html:16225 */
+/* [verbatim] sessionNetSnapshot — index.html:21839 */
 function sessionNetSnapshot(player, snap){
   var net = snap;
   var image = snap.map && snap.map.image ? snap.map.image : "";
@@ -128,7 +128,7 @@ function sessionNetSnapshot(player, snap){
   return net;
 }
 
-/* [verbatim] sessionPersonalize — index.html:16254 */
+/* [verbatim] sessionPersonalize — index.html:21868 */
 function sessionPersonalize(player, snap){
   var out = snap;
   var c = player.charId ? (state.characters || []).filter(function(x){
@@ -162,7 +162,7 @@ function sessionPersonalize(player, snap){
   return out;
 }
 
-/* [verbatim] sessionSendSnapshotTo — index.html:16304 */
+/* [verbatim] sessionSendSnapshotTo — index.html:21918 */
 function sessionSendSnapshotTo(player){
   var snap = dmSession.lastSnap;
   if(!snap){
@@ -175,7 +175,7 @@ function sessionSendSnapshotTo(player){
     seq: dmSession.seq, snap: sessionNetSnapshot(player, sessionPersonalize(player, snap)) });
 }
 
-/* [verbatim] sessionHandleRoll — index.html:16316 */
+/* [verbatim] sessionHandleRoll — index.html:21930 */
 function sessionHandleRoll(player, msg){
   var now = Date.now();
   var reject = function(text){
@@ -245,7 +245,7 @@ function sessionHandleRoll(player, msg){
   publishPlayerSnapshot(true);
 }
 
-/* [verbatim] sessionHandleMove — index.html:16387 */
+/* [verbatim] sessionHandleMove — index.html:22001 */
 function sessionHandleMove(player, data){
   var now = Date.now();
   /* il rilascio finale non si perde mai per il rate limit */
@@ -311,7 +311,7 @@ function sessionHandleMove(player, data){
   publishPlayerSnapshot(!!data.final);
 }
 
-/* [verbatim] sessionHandlePlayerData — index.html:16451 */
+/* [verbatim] sessionHandlePlayerData — index.html:22065 */
 function sessionHandlePlayerData(player, data){
   var now = Date.now();
   /* limiti dimensione/frequenza: un giocatore ostile o guasto non deve
@@ -396,37 +396,37 @@ function sessionHandlePlayerData(player, data){
   /* qualsiasi altro messaggio viene ignorato: sola lettura */
 }
 
-/* [verbatim] V22_ICE_MODE_NAMES — index.html:14220 */
+/* [verbatim] V22_ICE_MODE_NAMES — index.html:19834 */
 var V22_ICE_MODE_NAMES = ["normale", "relay forzato", "predefinita PeerJS"];
 
-/* [verbatim] V22_MODE_SEQUENCE — index.html:14225 */
+/* [verbatim] V22_MODE_SEQUENCE — index.html:19839 */
 var V22_MODE_SEQUENCE = [0, 1, 2, 1, 2, 1, 2, 1, 2];
 
-/* [verbatim] V22_MAX_ATTEMPTS — index.html:14226 */
+/* [verbatim] V22_MAX_ATTEMPTS — index.html:19840 */
 var V22_MAX_ATTEMPTS = { DM: 6, giocatore: 9 };
 
-/* [verbatim] V22_PING_RATE_MS — index.html:14227 */
+/* [verbatim] V22_PING_RATE_MS — index.html:19841 */
 var V22_PING_RATE_MS = 2000;
 
-/* [verbatim] V22_PING_TTL_MS — index.html:14229 */
+/* [verbatim] V22_PING_TTL_MS — index.html:19843 */
 var V22_PING_TTL_MS = 3000;
 
-/* [verbatim] V22_PING_MAX_ACTIVE — index.html:14230 */
+/* [verbatim] V22_PING_MAX_ACTIVE — index.html:19844 */
 var V22_PING_MAX_ACTIVE = 12;
 
-/* [verbatim] V22_PING_MAX_MAP — index.html:14231 */
+/* [verbatim] V22_PING_MAX_MAP — index.html:19845 */
 var V22_PING_MAX_MAP = 30000;
 
-/* [verbatim] V22_FATAL_ERRORS — index.html:14575 */
+/* [verbatim] V22_FATAL_ERRORS — index.html:20189 */
 var V22_FATAL_ERRORS = { codice: 1, pieno: 1, kicked: 1,
                          "browser-incompatible": 1, "codice-non-valido": 1 };
 
-/* [verbatim] v22Now — index.html:14256 */
+/* [verbatim] v22Now — index.html:19870 */
 function v22Now(opts) {
   return (opts && typeof opts.now === "number") ? opts.now : Date.now();
 }
 
-/* [verbatim] v22BackoffMs — index.html:14564 */
+/* [verbatim] v22BackoffMs — index.html:20178 */
 function v22BackoffMs(retryNumber, rand) {
   var n = Math.max(1, Math.floor(retryNumber) || 1);
   var base = Math.min(30000, 1500 * Math.pow(2, n - 1));
@@ -435,13 +435,13 @@ function v22BackoffMs(retryNumber, rand) {
   return Math.round(base + r * Math.min(1000, base * 0.25));
 }
 
-/* [verbatim] v22ModeForAttempt — index.html:14571 */
+/* [verbatim] v22ModeForAttempt — index.html:20185 */
 function v22ModeForAttempt(attempt) {
   var i = Math.max(1, Math.floor(attempt) || 1) - 1;
   return V22_MODE_SEQUENCE[Math.min(i, V22_MODE_SEQUENCE.length - 1)];
 }
 
-/* [verbatim] v22RetryPlan — index.html:14587 */
+/* [verbatim] v22RetryPlan — index.html:20201 */
 function v22RetryPlan(opts) {
   opts = opts || {};
   var side = (opts.side === "DM") ? "DM" : "giocatore";
@@ -494,20 +494,20 @@ function v22RetryPlan(opts) {
         : " (tentativo " + nextAttempt + " di " + max + ").") };
 }
 
-/* [verbatim] v22PingCleanName — index.html:14647 */
+/* [verbatim] v22PingCleanName — index.html:20261 */
 function v22PingCleanName(name) {
   return String(name == null ? "" : name)
     .replace(/[\u0000-\u001f\u007f<>]/g, " ")
     .replace(/\s+/g, " ").trim().slice(0, 40) || "Giocatore";
 }
 
-/* [verbatim] v22PingCleanColor — index.html:14652 */
+/* [verbatim] v22PingCleanColor — index.html:20266 */
 function v22PingCleanColor(color, fallback) {
   return /^#[0-9a-f]{6}$/i.test(String(color || ""))
     ? String(color).toLowerCase() : (fallback || "#b44d18");
 }
 
-/* [verbatim] v22PingValidate — index.html:14662 */
+/* [verbatim] v22PingValidate — index.html:20276 */
 function v22PingValidate(msg, ctx) {
   ctx = ctx || {};
   var now = v22Now(ctx);
@@ -539,7 +539,7 @@ function v22PingValidate(msg, ctx) {
              : "Segnale mostrato a tutti sulla mappa." };
 }
 
-/* [verbatim] v22PingValidateIncoming — index.html:14694 */
+/* [verbatim] v22PingValidateIncoming — index.html:20308 */
 function v22PingValidateIncoming(msg, ctx) {
   ctx = ctx || {};
   if (!msg || typeof msg !== "object" || msg.t !== "map-ping")
@@ -562,10 +562,10 @@ function v22PingValidateIncoming(msg, ctx) {
             at: v22Now(ctx) } };
 }
 
-/* [verbatim] v22PingStoreNew — index.html:14717 */
+/* [verbatim] v22PingStoreNew — index.html:20331 */
 function v22PingStoreNew() { return { items: [] }; }
 
-/* [verbatim] v22PingStoreAdd — index.html:14718 */
+/* [verbatim] v22PingStoreAdd — index.html:20332 */
 function v22PingStoreAdd(store, ping, now) {
   if (!store || !ping) return null;
   now = (typeof now === "number" ? now : Date.now());
@@ -586,7 +586,7 @@ function v22PingStoreAdd(store, ping, now) {
   return item;
 }
 
-/* [verbatim] v22PingStorePrune — index.html:14737 */
+/* [verbatim] v22PingStorePrune — index.html:20351 */
 function v22PingStorePrune(store, now) {
   if (!store) return [];
   now = (typeof now === "number" ? now : Date.now());
@@ -594,12 +594,12 @@ function v22PingStorePrune(store, now) {
   return store.items.slice();
 }
 
-/* [verbatim] v22PingThrottleNew — index.html:14745 */
+/* [verbatim] v22PingThrottleNew — index.html:20359 */
 function v22PingThrottleNew(rateMs) {
   return { rateMs: rateMs || V22_PING_RATE_MS, lastAt: 0 };
 }
 
-/* [verbatim] v22PingThrottleTry — index.html:14748 */
+/* [verbatim] v22PingThrottleTry — index.html:20362 */
 function v22PingThrottleTry(throttle, now) {
   now = (typeof now === "number" ? now : Date.now());
   if (throttle.lastAt && now - throttle.lastAt < throttle.rateMs)

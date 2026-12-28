@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/icon-512.png" alt="Icona di Braciere" width="160">
+  <img src="docs/icon.svg" alt="Icona di Braciere" width="160">
 </p>
 
 <h1 align="center">🔥 Braciere</h1>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Versione 4.0.1</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA) · 🌐 Web<br>
+  <b>Versione 4.1.0</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA) · 🌐 Web<br>
   Codice sotto licenza <a href="LICENSE">MIT</a> © 2026 RoblixPew
 </p>
 
@@ -19,9 +19,8 @@
 **DM in 3 passi:** 1) apri Braciere online o l'app desktop · 2) **Sessione** → avvia e mostra QR/codice · 3) rivela la mappa e gioca.
 **Giocatori in 3 passi:** 1) inquadra il QR o apri il link giocatori · 2) nome + codice · 3) scegli il personaggio e gioca dal telefono.
 
-> ℹ️ Nessuno screenshot è ancora nel repository: l'immagine qui sopra è
-> l'icona ufficiale (`docs/icon-512.png`). Appena ci sarà una schermata
-> della 3.0.0 andrà in questa sezione.
+> ℹ️ Nessuno screenshot dell'app è ancora nel repository: l'immagine qui
+> sopra è l'icona ufficiale (`docs/icon.svg`).
 
 ## ✨ Funzioni
 
@@ -121,7 +120,16 @@ Braciere, in Sessione.
 Dettaglio completo (passi, cosa vedono i giocatori, limiti onesti) più
 sotto, in «Sessione giocatori collegati».
 
-## 🆕 Novità della 4.0.1 — mappa in tempo reale, pedine ruotabili
+## 🆕 Novità della 4.1.0 — UI e collegamento più coerenti
+- Schede del bestiario allineate visivamente al compendio Magie, mantenendo le azioni specifiche dei mostri.
+- Il retry manuale in partita conserva la vista giocatore e l'ultimo snapshot mentre riavvia la connessione.
+- In caso di perdita della rete, la riconnessione si sospende e riparte automaticamente quando torna online; la schermata giocatore e l'ultimo stato restano disponibili.
+- Bestiario, raccolta personale e NPC sono separati in pannelli dedicati; la navigazione giocatore supporta tastiera e tecnologie assistive.
+- Modulo di ingresso giocatori adattato ai piccoli schermi e ai target touch, senza scorrimento orizzontale.
+- Diagnostica di collegamento senza codici invito e con esito corretto quando la copia fallisce.
+- Shell PWA, cache e icone PNG/SVG allineate agli asset realmente presenti.
+
+## Novità della 4.0.1 — mappa in tempo reale, pedine ruotabili
 - Mappa DM→giocatori in tempo reale: pedine, nebbia, porte, oggetti e disegni con delta leggeri (~30 fps, interpolazione).
 - Pedine ruotabili 2D/3D: maniglia ↻, R / Maiusc+R, Alt+trascina in 3D, slider; orientamento salvato e sincronizzato.
 - Pedine e oggetti 3D ridimensionabili: maniglia ⤢, slider, Alt+rotella, limiti 40–300% / 16–300; salvato e sincronizzato.
@@ -171,6 +179,21 @@ L'interfaccia è incorporata nel binario (`dist/braciere.html`, caricata
 da un guscio iframe `dist/index.html`): sul desktop funziona **offline**
 (la sessione giocatori collegati richiede internet) e i salvataggi
 locali restano sul dispositivo, nella cartella dati dell'app.
+
+## Sviluppo e moduli
+
+`dist/braciere.html` è la sorgente UI autonoma condivisa da desktop e
+GitHub Pages; `docs/index.html` deve restarne una copia identica.
+Le funzioni di dominio pure sono estratte nei moduli `modules/*.js`
+tramite il manifest in `tools/extract.js`: non modificarle a mano.
+Per rigenerare e verificare i moduli e il bundle:
+
+```sh
+node tools/extract.js
+node tools/extract.js --bundle
+node tools/extract.js --check
+node --test tests/*.test.js
+```
 
 ## 📜 Changelog
 
@@ -709,22 +732,31 @@ campagna oltre i 50 MB vengono rifiutati con un errore esplicito.
 ## Struttura del progetto
 
 ```
-braciere-desktop/
+braciere/
 ├── LICENSE                 # licenza MIT del codice Braciere
 ├── README.md
 ├── dist/
 │   ├── index.html          # guscio iframe (evita la collisione isTauri)
-│   └── braciere.html       # frontend Braciere (file unico autocontenuto)
+│   ├── braciere.html       # frontend Braciere (file unico autocontenuto)
+│   └── braciere-modules.bundle.js  # bundle generato dai moduli
+├── modules/                # moduli puri estratti (generati, non a mano)
+│   └── core.js, dice.js, state.js, combat.js, snapshot.js, sync.js,
+│       migrations.js
+├── tools/
+│   └── extract.js          # estrattore/verificatore moduli (--check, --bundle)
+├── tests/                  # test JavaScript (node --test tests/*.test.js)
 ├── docs/                   # GitHub Pages + PWA
-│   ├── index.html          # Braciere web (stesso file unico)
-│   ├── manifest.webmanifest, sw.js, icon-192.png, icon-512.png
+│   ├── index.html          # Braciere web (copia identica di dist/braciere.html)
+│   ├── manifest.webmanifest, sw.js, icon.svg, icon-192.png, icon-512.png
 │   ├── setup-cloudflare-it.md  # guida relay TURN gratuito
 │   ├── worker-cloudflare.js    # Worker credenziali TURN + sync
-│   └── aggiornamenti-firmati.md
+│   ├── aggiornamenti-firmati.md
+│   ├── apk-android-it.md       # guida APK Android
+│   └── guida/                  # architettura, audit UI, guida rapida, firma
 ├── src-tauri/
 │   ├── Cargo.toml          # crate Rust dell'app
 │   ├── build.rs
-│   ├── tauri.conf.json     # nome, identifier, associazione .braciere, bundle
+│   ├── tauri.conf.json     # nome, identifier, versione, associazione .braciere
 │   ├── capabilities/       # permessi Tauri 2 (ACL)
 │   ├── icons/              # icona sorgente 1024px + set completo
 │   └── src/
@@ -733,7 +765,8 @@ braciere-desktop/
 │       └── lib.rs          # finestre, comandi campagne/backup/recenti,
 │                           # vista giocatori, export, link esterni, test
 └── .github/workflows/
-    └── build.yml           # pipeline installer Mac/Windows/Linux
+    ├── build.yml           # verifica JS + installer Mac/Windows/Linux
+    └── android.yml         # APK Android arm64 (versione da tauri.conf.json)
 ```
 
 ## Compilare in locale
@@ -749,6 +782,14 @@ Test della logica Rust (nomi file, rotazione backup, recenti, argomenti):
 
 ```bash
 cargo test --manifest-path src-tauri/Cargo.toml
+```
+
+Test JavaScript (moduli, dadi, combattimento, snapshot, sync, versione e
+release; serve solo Node.js, nessuna dipendenza npm):
+
+```bash
+node tools/extract.js --check
+node --test tests/*.test.js
 ```
 
 ### Linux (Debian/Ubuntu)
@@ -794,18 +835,29 @@ tauri dev     # oppure: cargo run --manifest-path src-tauri/Cargo.toml
 ## Ottenere gli installer senza compilare: pipeline GitHub Actions
 
 Il workflow `.github/workflows/build.yml` compila Braciere su tutti e tre i
-sistemi e carica gli installer come **artifact** della run:
+sistemi e carica gli installer come **artifact** della run. Prima della
+build un job di verifica controlla che `dist/braciere.html` e
+`docs/index.html` siano identici, che i moduli non siano in drift e che
+tutti i test JavaScript passino:
 
 1. Crea un repository GitHub e carica il contenuto di questa cartella
    (la cartella `.github/` deve stare alla radice del repository).
 2. Vai su **Actions → Build Braciere → Run workflow**
-   (oppure crea un tag `v1.5.0` e fai push: parte da sola).
+   (oppure crea un tag `v4.1.0` e fai push: parte da sola; il tag deve
+   corrispondere alla versione in `src-tauri/tauri.conf.json`).
 3. A fine run, scarica gli artifact `Braciere-macOS universal`,
    `Braciere-Windows` e `Braciere-Linux`: dentro trovi `.dmg`, `.msi` /
    `-setup.exe`, `.deb` / `.AppImage`.
 
 È la strada consigliata per Mac e Windows se non hai quelle macchine a
 disposizione: ogni installer va compilato sul suo sistema operativo.
+
+Il workflow separato `.github/workflows/android.yml` produce l'APK
+Android **solo arm64** (release, firmato con `apksigner`, sotto 80 MB) e
+lo allega alla release della versione corrente. La versione e il nome
+dell'asset sono letti dinamicamente da `src-tauri/tauri.conf.json`
+(`Braciere_<versione>_android-arm64.apk`); i dettagli sono in
+[`docs/apk-android-it.md`](docs/apk-android-it.md).
 
 ## Avvisi "sviluppatore non verificato" e firma
 
@@ -925,10 +977,11 @@ AppImage).
 
 ## Note
 
-- **Aggiornare il frontend**: sostituisci `dist/braciere.html` con una
-  nuova esportazione di Braciere e ricompila (`dist/index.html` è solo
-  il guscio iframe, non va sostituito). Il guscio Rust non va toccato,
-  salvo nuovi comandi nativi richiesti dal frontend.
+- **Aggiornare il frontend**: modifica `dist/braciere.html`, copialo
+  identico in `docs/index.html`, rigenera i moduli con
+  `node tools/extract.js && node tools/extract.js --bundle` e ricompila
+  (`dist/index.html` è solo il guscio iframe, non va sostituito). Il guscio
+  Rust non va toccato, salvo nuovi comandi nativi richiesti dal frontend.
 - **Icona**: sorgente in `src-tauri/icons/app-icon.png` (1024×1024); il set
   completo (PNG, `.ico`, `.icns`) è già generato nella stessa cartella.
 

@@ -26,7 +26,7 @@
   }catch(e){}
 })();
 </script>
-<title>Braciere 4.0.1 — tavolo D&amp;D</title>
+<title>Braciere 4.1.0 — tavolo D&amp;D</title>
 <script>
 /* Modalità giocatori: decisa subito, prima di costruire l'interfaccia DM.
    #player (anche #/player) o ?player=1 bastano da soli: nessun opener,
@@ -1117,12 +1117,6 @@ html.panel-mode-boot .panel-head{display:flex}
   #tokenChips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:1 1 100%;flex-wrap:wrap}
   .tchip{flex:none;min-width:0;overflow:visible;justify-content:flex-start}
 }
-/* schede laterali su due righe: nessuna sovrapposizione con 6 pannelli */
-@media (min-width:1024px){
-  .side-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto}
-  .side-tabs button{padding:9px 4px;font-size:13px;gap:5px;min-height:42px;white-space:nowrap}
-  .side-tabs .side-tools{grid-row:span 2;flex-direction:column;justify-content:center}
-}
 .segmented{flex-wrap:wrap}
 .bars{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .bar-card{min-width:0;overflow:hidden}
@@ -1135,12 +1129,10 @@ html.panel-mode-boot .panel-head{display:flex}
 .tab-scroll{overflow-x:hidden}
 .map-toolbar .btn{padding:7px 8px;font-size:12.5px}
 .grid-ctl input[type=range]{width:64px}
-@media (min-width:1024px){.side-tabs button{font-size:12.5px}}
 #tab-mostri .char-head{flex-direction:column;align-items:stretch}
 #tab-mostri #newMonsterBtn{align-self:flex-end}
 @media (max-width:1500px){
   .map-toolbar{flex-wrap:wrap;overflow:visible}
-  .side-tabs button svg{display:none}
 }
 .segmented button{padding:7px 10px}
 .adv-row{gap:7px}
@@ -2781,7 +2773,7 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
     <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg></span>
     <span>
       <span class="t1">Braciere</span>
-      <span class="t2">Tavolo della sessione · versione 4.0.1</span>
+      <span class="t2">Tavolo della sessione · versione 4.1.0</span>
     </span>
   </div>
   <nav class="view-nav" aria-label="Sezioni">
@@ -3195,7 +3187,7 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
 
       <!-- ===== MOSTRI ===== -->
       <section class="tab-panel" id="tab-mostri" role="tabpanel" aria-labelledby="tabbtn-mostri" aria-label="Mostri e incontri" hidden>
-        <div id="myCollectionPane">
+        <div id="myCollectionPane" hidden>
           <div class="section-card" aria-label="I miei mostri e NPC">
             <h3 class="section-title" style="margin-top:0">I miei mostri e NPC <span class="hint">la tua raccolta, distinta dal bestiario SRD</span></h3>
             <div class="diary-tools">
@@ -3208,6 +3200,7 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
         <div class="arch-status" id="monsterStatus" role="status"></div>
         <div class="npc-toggle" role="group" aria-label="Mostri o personaggi non giocanti">
           <button type="button" class="btn" data-monster-pane="mostri" aria-pressed="true">Mostri e incontri</button>
+          <button type="button" class="btn" data-monster-pane="raccolta" aria-pressed="false">Le mie schede</button>
           <button type="button" class="btn" data-monster-pane="npc" aria-pressed="false">NPC</button>
         </div>
         <div id="monsterPane">
@@ -3970,7 +3963,7 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
 
         <div class="section-card" data-setting="aggiornamenti versione update">
           <h3 class="section-title" style="margin-top:0">Aggiornamenti</h3>
-          <p class="dice-hint" style="margin-top:0">Versione installata: <b>4.0.1</b></p>
+          <p class="dice-hint" style="margin-top:0">Versione installata: <b>4.1.0</b></p>
           <div class="attack-actions">
             <button type="button" class="btn small" id="setCheckUpdate">Controlla aggiornamenti</button>
           </div>
@@ -3983,7 +3976,7 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
 
         <div class="section-card" data-setting="licenze attribuzioni srd mit peerjs three versione">
           <h3 class="section-title" style="margin-top:0">Licenze e versione</h3>
-          <p class="dice-hint" style="margin-top:0">Braciere <b>4.0.1</b>, software libero con licenza <b>MIT</b> (© RoblixPew). Materiale SRD con attribuzione <b>CC-BY 4.0</b>; librerie PeerJS e Three.js (MIT). Testi completi in Archivio.</p>
+          <p class="dice-hint" style="margin-top:0">Braciere <b>4.1.0</b>, software libero con licenza <b>MIT</b> (© RoblixPew). Materiale SRD con attribuzione <b>CC-BY 4.0</b>; librerie PeerJS e Three.js (MIT). Testi completi in Archivio.</p>
           <div class="attack-actions">
             <button type="button" class="btn small" id="setOpenLicenses">Apri licenze in Archivio</button>
           </div>
@@ -4042,7 +4035,7 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
     <h2>Braciere — giocatori</h2>
     <p>Entra nella sessione del tuo DM: vedrai la mappa rivelata, le pedine visibili, l'iniziativa e gli ultimi tiri, in tempo reale.</p>
     <label for="joinNameInput">Il tuo nome</label>
-    <input id="joinNameInput" type="text" maxlength="40" autocomplete="name" placeholder="Es. Sara, o il nome del personaggio">
+    <input id="joinNameInput" type="text" maxlength="40" autocomplete="name" placeholder="Es. Sara">
     <label for="joinCodeInput">Codice sessione</label>
     <input id="joinCodeInput" type="text" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX">
     <button type="button" class="btn" id="joinBtn">Entra nella sessione</button>
@@ -12936,12 +12929,10 @@ function positionTokens(){
       discEl.style.transform = "rotate(" + tRot + "deg)";
     }
     if(!sizeChanged && !smallChanged) return;
-    if(!el._disc){
-      el._disc = $(".disc", el);
-      el._tname = $(".tname", el);
-      el._hpbar = $(".hpbar", el);
-      el._badges = $$(".tcond, .tconds, .tbadge", el);
-    }
+    if(!el._disc) el._disc = $(".disc", el);
+    if(!el._tname) el._tname = $(".tname", el);
+    if(!el._hpbar) el._hpbar = $(".hpbar", el);
+    if(!el._badges) el._badges = $$(".tcond, .tconds, .tbadge", el);
     if(el._disc && sizeChanged){
       el._disc.style.width = size + "px"; el._disc.style.height = size + "px";
       el._disc.style.fontSize = Math.round(size*.42) + "px";
@@ -19627,7 +19618,7 @@ function sessionDiagLog(side, msg){
   sessionDiagRender();
 }
 function sessionDiagText(){
-  var head = "Braciere 4.0.1 · diagnostica sessione " +
+  var head = "Braciere 4.1.0 · diagnostica sessione " +
     (sessionDiag.side || "") + " · " +
     new Date().toLocaleString("it-IT") + "\n" +
     "Browser: " + String(navigator.userAgent || "").slice(0, 160) + "\n";
@@ -19647,13 +19638,17 @@ function sessionDiagCopy(){
   var text = sessionDiagText();
   var done = function(){
     if(typeof showGlobalToast === "function")
-      showGlobalToast("Log diagnostica copiato: incollalo dove vuoi.");
+      showGlobalToast("Diagnostica copiata: incollala dove vuoi (senza IP o codice sessione).");
+  };
+  var failed = function(){
+    if(typeof showGlobalToast === "function")
+      showGlobalToast("Copia non riuscita: seleziona il log e copialo manualmente.", true);
   };
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(text).then(done, function(){
-      sessionDiagCopyFallback(text); done();
+      if(sessionDiagCopyFallback(text)) done(); else failed();
     });
-  }else{ sessionDiagCopyFallback(text); done(); }
+  }else if(sessionDiagCopyFallback(text)) done(); else failed();
 }
 function sessionDiagCopyFallback(text){
   try{
@@ -19662,9 +19657,10 @@ function sessionDiagCopyFallback(text){
     ta.style.position = "fixed"; ta.style.opacity = "0";
     document.body.appendChild(ta);
     ta.select();
-    document.execCommand("copy");
+    var copied = !!(document.execCommand && document.execCommand("copy"));
     ta.remove();
-  }catch(e){}
+    return copied;
+  }catch(e){ return false; }
 }
 /* Osserva la RTCPeerConnection di una connessione PeerJS: stati,
    conteggio candidati per tipo, errori ICE (codice + host del
@@ -19834,7 +19830,7 @@ function sessionBindTurnUI(inputSel, saveSel, noteSel){
 "use strict";
 
 /* ---------- costanti ---------- */
-var V22_VERSION = "4.0.1";
+var V22_VERSION = "4.1.0";
 var V22_ICE_MODE_NAMES = ["normale", "relay forzato", "predefinita PeerJS"];
 /* Sequenza strategie per tentativo (indice 0 = primo tentativo).
    Il secondo tentativo è SEMPRE relay forzato: è la strada che
@@ -22187,8 +22183,7 @@ function startDmSession(code, mode){
   sessionStatus("Avvio sessione (strategia " + SESSION_ICE_MODES[mode] +
     "): contatto il servizio di collegamento…");
   sessionDiagLog("DM", "Avvio sessione, strategia ICE «" +
-    SESSION_ICE_MODES[mode] + "», codice " +
-    sessionFormatCode(dmSession.code) + ".");
+    SESSION_ICE_MODES[mode] + "».");
   Promise.all([sessionPeerId(dmSession.code),
                sessionPeerOptions(mode, "DM")])
   .then(function(res){
@@ -22584,6 +22579,7 @@ var joinState = {
   clientId: "", screen: null, welcomed: false, stopped: false,
   attempts: 0, reconnectTimer: null, pingTimer: null,
   lastMsgAt: 0, lastSnap: null, lastSeq: 0, connecting: false,
+  offline: false,
   gen: 0 /* generazione: gli eventi di tentativi vecchi si ignorano */
 };
 function joinStatus(msg, kind){
@@ -22691,6 +22687,14 @@ function joinScheduleReconnect(reason){
   joinState.welcomed = false;
   joinState.connecting = false;
   clearInterval(joinState.pingTimer);
+  if(joinState.offline || navigator.onLine === false){
+    joinState.offline = true;
+    if(joinState.screen && !$("#playerWindow").hidden)
+      joinPill("Offline: in attesa della rete", "off");
+    else joinStatus("Sei offline. Riprovo appena torna la connessione " +
+      "internet.", "err");
+    return;
+  }
   joinState.attempts++;
   var delay = Math.min(30000,
     1000 * Math.pow(2, Math.min(joinState.attempts - 1, 5))) +
@@ -22709,6 +22713,15 @@ function joinScheduleReconnect(reason){
 }
 function joinConnect(){
   if(joinState.stopped || joinState.connecting) return;
+  if(joinState.offline || navigator.onLine === false){
+    joinState.offline = true;
+    joinState.connecting = false;
+    if(joinState.screen && !$("#playerWindow").hidden)
+      joinPill("Offline: in attesa della rete", "off");
+    else joinStatus("Connessione internet assente. Riprovo appena torna " +
+      "la rete.", "err");
+    return;
+  }
   if(!sessionPeerAvailable()){
     joinStop(sessionNoWebRtcMessage(), true);
     return;
@@ -22727,8 +22740,7 @@ function joinConnect(){
   joinState.peer = null;
   if(joinState.attempts === 0) sessionDiagReset("giocatore");
   sessionDiagLog("giocatore", "Tentativo " + (joinState.attempts + 1) +
-    ", strategia ICE «" + SESSION_ICE_MODES[mode] + "», codice " +
-    sessionFormatCode(joinState.code) + ".");
+    ", strategia ICE «" + SESSION_ICE_MODES[mode] + "».");
   if(!joinState.welcomed)
     joinStatus("Fase 1/4: contatto il servizio di incontro…");
   else joinPill("Riconnessione…", "");
@@ -22997,6 +23009,38 @@ function initJoinMode(){
   document.body.classList.add("player-mode");
   document.title = "Braciere — giocatori collegati";
   joinState.clientId = joinClientId();
+  window.addEventListener("offline", function(){
+    if(joinState.stopped) return;
+    joinState.offline = true;
+    joinState.gen++;
+    joinState.connecting = false;
+    joinState.welcomed = false;
+    clearTimeout(joinState.reconnectTimer);
+    clearInterval(joinState.pingTimer);
+    if(joinState.conn){ try{ joinState.conn.close(); }catch(e){} }
+    if(joinState.peer){ try{ joinState.peer.destroy(); }catch(e){} }
+    joinState.conn = null;
+    joinState.peer = null;
+    sessionDiagLog("giocatore", "Dispositivo offline: tentativi sospesi " +
+      "finché la connessione internet non torna.");
+    if(joinState.screen && !$("#playerWindow").hidden)
+      joinPill("Offline: in attesa della rete", "off");
+    else joinStatus("Sei offline. Riprovo appena torna la connessione " +
+      "internet.", "err");
+  });
+  window.addEventListener("online", function(){
+    if(joinState.stopped) return;
+    joinState.offline = false;
+    if(!joinState.code){
+      joinStatus("");
+      return;
+    }
+    joinState.attempts = 0;
+    clearTimeout(joinState.reconnectTimer);
+    sessionDiagLog("giocatore", "Connessione internet ripristinata: " +
+      "avvio subito un nuovo tentativo.");
+    joinConnect();
+  });
   var nameInp = $("#joinNameInput");
   var codeInp = $("#joinCodeInput");
   try{
@@ -23026,6 +23070,12 @@ function initJoinMode(){
       codeInp.focus();
       return;
     }
+    if(navigator.onLine === false){
+      joinState.offline = true;
+      joinStatus("Sei offline. Collegati a internet e poi riprova.", "err");
+      return;
+    }
+    joinState.offline = false;
     try{ window.localStorage.setItem(SESSION_NAME_KEY, name); }catch(e){}
     joinState.name = name;
     joinState.code = code;
@@ -25012,7 +25062,7 @@ function bindExtensionEvents(){
    costruito per elenco esplicito di campi. */
 (function(){
   if(window.__BRACIERE_PLAYER_MODE__) return;
-  var APP_VERSION = "4.0.1";
+  var APP_VERSION = "4.1.0";
 
   /* ---------- utilità ---------- */
   function pad2(n){ return (n < 10 ? "0" : "") + n; }
@@ -28706,20 +28756,20 @@ if(typeof module !== "undefined" && module.exports) module.exports = api;
       found.length + " mostrati";
     list.innerHTML = found.length ? found.slice(0, 120).map(function(m, i){
       var idx = BESTIARY.indexOf(m);
-      return '<div class="bestiary-row"><div><h4>' + esc2(m.name) +
-        ' <small style="color:var(--muted)">GS ' + esc2(m.cr) + "</small></h4>" +
-        '<div class="meta">' + esc2(m.type) + " · CA " + esc2(m.ac) +
+      return '<article class="spell-card bestiary-card"><h4>' + esc2(m.name) +
+        ' <small>GS ' + esc2(m.cr) + "</small></h4>" +
+        '<div class="spell-meta">' + esc2(m.type) + " · CA " + esc2(m.ac) +
         " · PV " + esc2(m.hpMax) + " · velocità " + esc2(m.speed) + " m" +
         (m.attacks && m.attacks.length
           ? "<br>" + m.attacks.map(function(a){
               return esc2(a.name) + " " + (a.bonus >= 0 ? "+" : "") + a.bonus +
                 " · " + esc2(a.damage);
             }).join(" · ") : "") +
-        "</div></div>" +
-        '<div class="acts">' +
+        "</div>" +
+        '<div class="row">' +
         '<button type="button" class="btn small" data-best-use="' + idx + '">Usa</button>' +
         '<button type="button" class="btn small primary" data-best-map="' + idx + '">In mappa</button>' +
-        "</div></div>";
+        "</div></article>";
     }).join("") + (found.length > 120
       ? '<p class="dice-hint">Mostro i primi 120: affina la ricerca per vedere gli altri.</p>' : "")
       : '<p class="dice-hint">Nessun mostro trovato con questi filtri.</p>';
@@ -29115,12 +29165,18 @@ if(typeof module !== "undefined" && module.exports) module.exports = api;
       b.setAttribute("aria-pressed",
         b.getAttribute("data-monster-pane") === which ? "true" : "false");
     });
-    var mp = $("#monsterPane"), np = $("#npcPane");
+    var mp = $("#monsterPane"), np = $("#npcPane"),
+        cp = $("#myCollectionPane");
     if(mp) mp.hidden = which !== "mostri";
     if(np) np.hidden = which !== "npc";
+    if(cp) cp.hidden = which !== "raccolta";
     if(which === "npc") renderNpcs();
+    if(which === "raccolta" &&
+       typeof window.__braciereRenderMyCollection === "function")
+      window.__braciereRenderMyCollection();
   }
   window.__braciereShowNpcPane = function(){ showPane("npc"); };
+  window.__braciereShowMonsterPane = showPane;
   function renderNpcList(){
     var list = $("#npcList");
     if(!list) return;
@@ -30027,7 +30083,11 @@ if(typeof module !== "undefined" && module.exports) module.exports = api;
     });
     /* 3.0.0: raccolta in sezione Mostri, fuori da Schede */
     if(which === "raccolta" && typeof setTab === "function") setTab("mostri");
-    if(which === "raccolta") renderMyCollection();
+    if(which === "raccolta"){
+      renderMyCollection();
+      if(typeof window.__braciereShowMonsterPane === "function")
+        window.__braciereShowMonsterPane("raccolta");
+    }
     else if(typeof renderSheet === "function") renderSheet();
   }
   function bindMyCollection(){
@@ -36193,22 +36253,22 @@ function v22SpellCardHTML(x, favs){
 }
 function v22MonsterRowHTML(it){
   var esc = v22GroupEsc, m = it.m;
-  return '<div class="bestiary-row"><div><h4>' + esc(m.name) +
-    ' <small style="color:var(--muted)">GS ' + esc(m.cr) + "</small></h4>" +
-    '<div class="meta">' + esc(m.type) + " · CA " + esc(m.ac) +
+  return '<article class="spell-card bestiary-card"><h4>' + esc(m.name) +
+    ' <small>GS ' + esc(m.cr) + "</small></h4>" +
+    '<div class="spell-meta">' + esc(m.type) + " · CA " + esc(m.ac) +
     " · PV " + esc(m.hpMax) + " · velocità " + esc(m.speed) + " m" +
     (m.attacks && m.attacks.length
       ? "<br>" + m.attacks.map(function(a){
           return esc(a.name) + " " + (a.bonus >= 0 ? "+" : "") + a.bonus +
             " · " + esc(a.damage);
         }).join(" · ") : "") +
-    "</div></div>" +
-    '<div class="acts">' +
+    "</div>" +
+    '<div class="row">' +
     '<button type="button" class="btn small" data-best-use="' + it.idx +
     '">Usa</button>' +
     '<button type="button" class="btn small primary" data-best-map="' +
     it.idx + '">In mappa</button>' +
-    "</div></div>";
+    "</div></article>";
 }
 /* HTML dei gruppi: corpo popolato SOLO per i gruppi aperti (fino a
    renderCount), vuoto per i chiusi (riempito all'apertura). */
@@ -39452,8 +39512,8 @@ if(typeof document !== "undefined"){
   function buildPanel() {
     panelBtn = document.createElement("button");
     panelBtn.type = "button"; panelBtn.className = "btn"; panelBtn.id = "b30OpenBtn";
-    panelBtn.textContent = "✦ 3.1";
-    panelBtn.title = "Braciere 3.0: mappe, livelli, luci, effetti, temi, accessibilità (Alt+3)";
+    panelBtn.textContent = "Effetti e luci";
+    panelBtn.title = "Effetti e luci: mappe, livelli, luci, effetti, temi, accessibilità (Alt+3)";
     panelBtn.setAttribute("aria-haspopup", "dialog");
     panelBtn.setAttribute("aria-expanded", "false");
     panelBtn.setAttribute("aria-controls", "b30Panel");
@@ -39467,7 +39527,7 @@ if(typeof document !== "undefined"){
     panel.setAttribute("aria-labelledby", "b30Title");
     panel.innerHTML =
       '<div class="b30-row" style="justify-content:space-between;margin-top:0">' +
-        '<h2 id="b30Title">Braciere 3.0</h2>' +
+        '<h2 id="b30Title">Effetti e luci</h2>' +
         '<button type="button" class="btn small" id="b30Close">Chiudi (Esc)</button></div>' +
       '<p class="b30-hint">Mappe generate, livelli delle pedine, luci e visione, ' +
         'animazioni, effetti magia, temi e accessibilità. Le preferenze restano ' +
@@ -49827,7 +49887,7 @@ if(typeof document !== "undefined"){
         "campagne autosave backup orologio calendario ricerca");
       card.innerHTML =
         "<h3 class=\"section-title\" style=\"margin-top:0\">" +
-        "Novità 3.0: pedine, dadi, campagne, orologio</h3>" +
+        "Pedine, dadi e orologio</h3>" +
         "<div class=\"setting-row\"><label for=\"f30GlobalTokenRange\">" +
         "<b>Dimensione di tutte le pedine</b></label>" +
         "<b class=\"f30-global-token-val\">100%</b></div>" +
@@ -55910,6 +55970,16 @@ function startQr(){
 function retryNow(){
   var js = G.joinState;
   if(!js || js.welcomed) return;
+  if(js.screen && !$("#playerWindow").hidden){
+    clearTimeout(js.reconnectTimer);
+    clearInterval(js.pingTimer);
+    js.stopped = false;
+    js.connecting = false;
+    js.welcomed = false;
+    joinPill("Nuovo tentativo di collegamento…", "");
+    joinConnect();
+    return;
+  }
   if(typeof G.joinStop === "function")
     G.joinStop("Nuovo tentativo in corso…", false);
   setTimeout(function(){
@@ -56197,9 +56267,11 @@ function setTab(tab){
   activeTab = tab;
   TABS.forEach(function(t){
     if(panes[t[0]]) panes[t[0]].classList.toggle("on", t[0] === tab);
-    if(tabBtns[t[0]])
+    if(tabBtns[t[0]]){
       tabBtns[t[0]].setAttribute("aria-selected",
         t[0] === tab ? "true" : "false");
+      tabBtns[t[0]].tabIndex = t[0] === tab ? 0 : -1;
+    }
   });
   var fab = $(".b30-fab");
   if(fab){
@@ -56224,6 +56296,11 @@ function transformShell(){
   var side = $(".player-side", root);
   if(!body || !mapEl || !side) return;
   root.dataset.b32 = "1";
+  var fitBtn = $("[data-player-fit]", root);
+  if(fitBtn){
+    fitBtn.setAttribute("aria-label", "Adatta mappa allo schermo");
+    fitBtn.textContent = "Centra";
+  }
 
   banner = el("div", "b32-banner");
   bannerMsg = el("span", "msg", "");
@@ -56236,7 +56313,9 @@ function transformShell(){
 
   TABS.forEach(function(t){
     var pane = el("section", "b32-pane");
+    pane.id = "b32Pane-" + t[0];
     pane.setAttribute("aria-label", t[1]);
+    pane.setAttribute("role", "tabpanel");
     panes[t[0]] = pane;
     body.appendChild(pane);
   });
@@ -56296,10 +56375,19 @@ function transformShell(){
 
   var tabbar = el("nav", "b32-tabbar");
   tabbar.setAttribute("aria-label", "Sezioni giocatore");
+  tabbar.setAttribute("role", "tablist");
+  var tabIcons = { mappa:"⌖", scheda:"♙", dadi:"⚄", chat:"☰" };
   TABS.forEach(function(t){
-    var b = el("button", "", t[1]);
+    var b = el("button", "");
     b.type = "button";
+    b.id = "b32Tab-" + t[0];
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-controls", "b32Pane-" + t[0]);
+    b.setAttribute("aria-label", t[1]);
+    b.appendChild(el("span", "b32-tab-icon", tabIcons[t[0]]));
+    b.appendChild(el("span", "b32-tab-label", t[1]));
     b.setAttribute("aria-selected", t[0] === activeTab ? "true" : "false");
+    b.tabIndex = t[0] === activeTab ? 0 : -1;
     b.addEventListener("click", function(){ setTab(t[0]); });
     if(t[0] === "chat"){
       chatBadge = el("span", "bdg", "");
@@ -56308,6 +56396,17 @@ function transformShell(){
     }
     tabBtns[t[0]] = b;
     tabbar.appendChild(b);
+  });
+  tabbar.addEventListener("keydown", function(e){
+    var index = TABS.map(function(t){ return t[0]; }).indexOf(activeTab);
+    if(e.key === "ArrowRight") index = (index + 1) % TABS.length;
+    else if(e.key === "ArrowLeft") index = (index - 1 + TABS.length) % TABS.length;
+    else if(e.key === "Home") index = 0;
+    else if(e.key === "End") index = TABS.length - 1;
+    else return;
+    e.preventDefault();
+    setTab(TABS[index][0]);
+    tabBtns[TABS[index][0]].focus();
   });
   root.appendChild(tabbar);
   setTab(activeTab);
@@ -57232,6 +57331,55 @@ document.addEventListener("click", function(e){
     if(card) card.scrollIntoView({ block:"start" });
   }, 120);
 }, true);
+})();
+</script>
+<style id="braciere-410-player-viewport">
+html.player-mode-boot #v22CampaignBar{display:none!important}
+@media(max-width:767px){
+  html.player-mode-boot #joinScreen{
+    position:fixed;inset:0;height:100dvh;min-height:0;z-index:400;
+    overflow-y:auto;overscroll-behavior:contain;
+    padding:calc(env(safe-area-inset-top,0px) + 12px)
+      calc(env(safe-area-inset-right,0px) + 12px)
+      calc(env(safe-area-inset-bottom,0px) + 12px)
+      calc(env(safe-area-inset-left,0px) + 12px);
+    align-items:center;justify-content:center
+  }
+  html.player-mode-boot #joinScreen .join-card{
+    width:min(100%,480px);max-height:calc(100dvh - env(safe-area-inset-top,0px)
+      - env(safe-area-inset-bottom,0px) - 24px);
+    margin:auto;overflow-y:auto;overscroll-behavior:contain
+  }
+  html.player-mode-boot #joinScreen button,
+  html.player-mode-boot #joinScreen input,
+  html.player-mode-boot #joinScreen select{min-height:48px}
+  html.player-mode-boot #joinScreen input,
+  html.player-mode-boot #joinScreen select{font-size:16px}
+}
+</style>
+<style id="ui410">
+@media (min-width:900px){
+ .topbar .view-nav{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:2px}
+ .view-nav>*{flex:0 0 auto}
+ .view-nav>button{padding-inline:9px;min-width:0}
+ .view-nav>:not(button){display:none}
+ .map-toolbar{flex-wrap:wrap}
+ .map-toolbar .grid-ctl{flex:0 0 auto}
+}
+#f30Clock:not(.open)>.row{display:none}
+#f30Clock .clock-toggle{margin-top:6px}
+</style>
+<script>
+(function(){
+  function add(){
+    var c=document.getElementById("f30Clock");
+    if(!c || c.querySelector(".clock-toggle")) return;
+    var b=document.createElement("button"); b.type="button"; b.className="btn clock-toggle";
+    function sync(){ var o=c.classList.contains("open"); b.textContent=o?"Chiudi orologio":"Gestisci tempo"; b.setAttribute("aria-expanded",String(o)); }
+    b.addEventListener("click",function(){ c.classList.toggle("open"); sync(); });
+    sync(); c.appendChild(b);
+  }
+  new MutationObserver(add).observe(document.body,{childList:true,subtree:true}); add();
 })();
 </script>
 </body>

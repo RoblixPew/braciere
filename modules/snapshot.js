@@ -1,6 +1,6 @@
 /* GENERATO da tools/extract.js — non modificare a mano.
    I blocchi marcati [verbatim] sono copiati carattere per carattere da
-   ts-spaces/braciere/index.html; header/footer sono il confine del modulo. */
+   dist/braciere.html; header/footer sono il confine del modulo. */
 "use strict";
 /* snapshot: costruzione dello snapshot giocatori lato DM (buildPlayer-
    Snapshot: cosa NON deve trapelare) e sanitize lato giocatore
@@ -16,14 +16,14 @@ var sortedInitiative = _combat.sortedInitiative;
 var state = null;
 function configure(deps) { if (deps && deps.state) state = deps.state; }
 
-/* [verbatim] findEntity — index.html:10945 */
+/* [verbatim] findEntity — index.html:16554 */
 function findEntity(kind, id){
   var list = kind === "creature" ? state.creatures : state.characters;
   if(!Array.isArray(list)) return null;
   return list.filter(function(x){ return x && x.id === id; })[0] || null;
 }
 
-/* [verbatim] allEntities — index.html:10950 */
+/* [verbatim] allEntities — index.html:16559 */
 function allEntities(){
   var chars = Array.isArray(state.characters) ? state.characters : [];
   var creatures = Array.isArray(state.creatures) ? state.creatures : [];
@@ -31,7 +31,7 @@ function allEntities(){
     .concat(creatures.map(function(c){ return { kind:"creature", obj:c }; }));
 }
 
-/* [verbatim] pointInShape — index.html:11505 */
+/* [verbatim] pointInShape — index.html:17114 */
 function pointInShape(p, shape){
   if(shape.type === "cells"){
     var cell = shape.cell || 25;
@@ -46,7 +46,7 @@ function pointInShape(p, shape){
   return Math.hypot(p.x - shape.x, p.y - shape.y) <= shape.r;
 }
 
-/* [verbatim] pointFogged — index.html:11518 */
+/* [verbatim] pointFogged — index.html:17127 */
 function pointFogged(p, fog){
   fog = fog || state.fog;
   if(!fog || fog.mode !== "fog") return false;
@@ -57,7 +57,7 @@ function pointFogged(p, fog){
   return fogged;
 }
 
-/* [verbatim] buildPlayerSnapshot — index.html:12756 */
+/* [verbatim] buildPlayerSnapshot — index.html:18365 */
 function buildPlayerSnapshot(){
   var map = state.map || {};
   var grid = state.grid || {};
@@ -231,7 +231,7 @@ function buildPlayerSnapshot(){
   };
 }
 
-/* [verbatim] snapshotFingerprint — index.html:12934 */
+/* [verbatim] snapshotFingerprint — index.html:18543 */
 function snapshotFingerprint(snap){
   try{
     var light = {
@@ -259,10 +259,10 @@ function snapshotFingerprint(snap){
   }catch(e){ return null; }
 }
 
-/* [verbatim] CODE_RE — index.html:49983 */
+/* [verbatim] CODE_RE — index.html:55661 */
 var CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$/;
 
-/* [verbatim] parseInvite — index.html:49984 */
+/* [verbatim] parseInvite — index.html:55662 */
 function parseInvite(text){
   var raw = String(text == null ? "" : text).trim();
   if(!raw) return "";
@@ -282,13 +282,13 @@ function parseInvite(text){
   return "";
 }
 
-/* [verbatim] formatCode — index.html:50002 */
+/* [verbatim] formatCode — index.html:55680 */
 function formatCode(code){
   code = String(code || "");
   return code.length > 5 ? code.slice(0,5) + "-" + code.slice(5) : code;
 }
 
-/* [verbatim] permissionsOf — index.html:50006 */
+/* [verbatim] permissionsOf — index.html:55684 */
 function permissionsOf(snap){
   var p = (snap && ((snap.you && snap.you.permissions) ||
                     snap.permissions)) || {};
@@ -296,7 +296,7 @@ function permissionsOf(snap){
            target: p.target === true };
 }
 
-/* [verbatim] formulaFromPrep — index.html:50012 */
+/* [verbatim] formulaFromPrep — index.html:55690 */
 function formulaFromPrep(prep, mod){
   var parts = [], total = 0;
   [100,20,12,10,8,6,4].forEach(function(s){
@@ -310,7 +310,7 @@ function formulaFromPrep(prep, mod){
   return f;
 }
 
-/* [verbatim] phaseOf — index.html:50024 */
+/* [verbatim] phaseOf — index.html:55702 */
 function phaseOf(statusText, welcomed, connecting){
   if(welcomed) return 4;
   var m = /Fase\s*(\d)\s*\/\s*4/i.exec(String(statusText || ""));
@@ -318,19 +318,19 @@ function phaseOf(statusText, welcomed, connecting){
   return connecting ? 1 : 0;
 }
 
-/* [verbatim] num — index.html:50030 */
+/* [verbatim] num — index.html:55708 */
 function num(v, d){ v = +v; return isFinite(v) ? v : (d || 0); }
 
-/* [verbatim] str — index.html:50031 */
+/* [verbatim] str — index.html:55709 */
 function str(v, n){ return String(v == null ? "" : v).slice(0, n || 200); }
 
-/* [verbatim] dataImg — index.html:50032 */
+/* [verbatim] dataImg — index.html:55710 */
 function dataImg(v){
   return (typeof v === "string" &&
     /^data:image\/(png|jpe?g|gif|webp);base64,/i.test(v)) ? v : "";
 }
 
-/* [verbatim] cleanPoints — index.html:50036 */
+/* [verbatim] cleanPoints — index.html:55714 */
 function cleanPoints(points){
   if(!Array.isArray(points)) return [];
   return points.slice(0, 400).map(function(p){
@@ -338,7 +338,7 @@ function cleanPoints(points){
   });
 }
 
-/* [verbatim] cleanDrawingObject — index.html:50042 */
+/* [verbatim] cleanDrawingObject — index.html:55720 */
 function cleanDrawingObject(o){
   if(!o || typeof o !== "object") return null;
   if(o.secret) return null;
@@ -354,7 +354,7 @@ function cleanDrawingObject(o){
     width:num(o.width), seed:num(o.seed) };
 }
 
-/* [verbatim] cleanFog — index.html:50056 */
+/* [verbatim] cleanFog — index.html:55734 */
 function cleanFog(fog){
   if(!fog || fog.mode !== "fog" || !Array.isArray(fog.ops))
     return { mode:"none", ops:[] };
@@ -370,7 +370,7 @@ function cleanFog(fog){
   }) };
 }
 
-/* [verbatim] cleanLook3d — index.html:50070 */
+/* [verbatim] cleanLook3d — index.html:55748 */
 function cleanLook3d(raw){
   if(!raw || typeof raw !== "object") return undefined;
   var id=function(v){ return typeof v==="string" && /^[a-z0-9-]{1,40}$/.test(v) ? v : ""; };
@@ -388,7 +388,7 @@ function cleanLook3d(raw){
   return Object.keys(out).length ? out : undefined;
 }
 
-/* [verbatim] sanitizeSnapshot — index.html:50086 */
+/* [verbatim] sanitizeSnapshot — index.html:55764 */
 function sanitizeSnapshot(snap){
   if(!snap || typeof snap !== "object" || !snap.map ||
      typeof snap.map !== "object") return null;
