@@ -1,6 +1,6 @@
 # Updater firmato Tauri — patch predisposta (da applicare con chiave e workflow)
 
-Stato attuale (4.1.0): gli aggiornamenti funzionano con il fallback
+Stato attuale (4.1.1): gli aggiornamenti funzionano con il fallback
 in `src-tauri/src/update.rs` (controllo GitHub Releases, download
 installer in Download, apertura su clic esplicito). Questo documento
 è la patch esatta per passare all'updater ufficiale

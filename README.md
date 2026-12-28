@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Versione 4.1.0</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA) · 🌐 Web<br>
+  <b>Versione 4.1.1</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA) · 🌐 Web<br>
   Codice sotto licenza <a href="LICENSE">MIT</a> © 2026 RoblixPew
 </p>
 
@@ -119,6 +119,14 @@ Braciere, in Sessione.
 
 Dettaglio completo (passi, cosa vedono i giocatori, limiti onesti) più
 sotto, in «Sessione giocatori collegati».
+
+## 🆕 Novità della 4.1.1 — correzioni sessione, mappa e 3D
+- Sincronizzazione tra finestre staccate corretta: canale invito (`braciere-slice-g-invito`) e stato sessione autorizzati dal guscio; niente più avvisi «canale non consentito» né «Sessione forse chiusa» quando la finestra DM è in background.
+- Tasto Campagna e Libreria mappe portano sempre all'Archivio (anche da desktop); barra campagna nascosta sulla vista Mappa.
+- Scorciatoie D/Spazio dei dadi attive solo nella sezione Dadi (niente più tiro d20 improvviso premendo tasti nella mappa o nel 3D).
+- Finestra giocatori con gli stessi controlli zoom della mappa DM: pulsanti −/+/Adatta e rotella per lo zoom.
+- Mappa 3D: clic sinistro per selezionare e spostare le pedine (anche cliccando la destinazione), Ping funzionante anche in 3D.
+- Dimensioni mappa personalizzabili in quadretti (larghezza × altezza) e cambio mappa rapido dalla barra della mappa.
 
 ## 🆕 Novità della 4.1.0 — UI e collegamento più coerenti
 - Schede del bestiario allineate visivamente al compendio Magie, mantenendo le azioni specifiche dei mostri.
@@ -843,7 +851,7 @@ tutti i test JavaScript passino:
 1. Crea un repository GitHub e carica il contenuto di questa cartella
    (la cartella `.github/` deve stare alla radice del repository).
 2. Vai su **Actions → Build Braciere → Run workflow**
-   (oppure crea un tag `v4.1.0` e fai push: parte da sola; il tag deve
+   (oppure crea un tag `v4.1.1` e fai push: parte da sola; il tag deve
    corrispondere alla versione in `src-tauri/tauri.conf.json`).
 3. A fine run, scarica gli artifact `Braciere-macOS universal`,
    `Braciere-Windows` e `Braciere-Linux`: dentro trovi `.dmg`, `.msi` /

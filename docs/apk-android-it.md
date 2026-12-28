@@ -1,14 +1,14 @@
 # Braciere Android — APK
 
-L'APK Android di Braciere (versione corrente **4.1.0**) sta nella
-**Release v4.1.0** di GitHub, accanto agli installer desktop:
-https://github.com/RoblixPew/braciere/releases/tag/v4.1.0
-(asset `Braciere_4.1.0_android-arm64.apk`, solo dispositivi arm64/aarch64).
+L'APK Android di Braciere (versione corrente **4.1.1**) sta nella
+**Release v4.1.1** di GitHub, accanto agli installer desktop:
+https://github.com/RoblixPew/braciere/releases/tag/v4.1.1
+(asset `Braciere_4.1.1_android-arm64.apk`, solo dispositivi arm64/aarch64).
 
 ## Installazione sul telefono
 
 1. Dal telefono apri la Release e scarica
-   `Braciere_4.1.0_android-arm64.apk`.
+   `Braciere_4.1.1_android-arm64.apk`.
 2. Tocca il file scaricato: Android chiede di consentire
    l'installazione da questa origine (browser/file manager) — accetta
    solo per questa installazione.

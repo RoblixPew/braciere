@@ -1,9 +1,9 @@
 # Checklist screenshot da catturare
 
-Stato: **nessuno screenshot dell'app nel repository** (README 4.1.0 lo
+Stato: **nessuno screenshot dell'app nel repository** (README 4.1.1 lo
 dichiara; ci sono le icone `docs/icon-192.png`, `docs/icon-512.png`,
 `docs/icon.svg`). Servono per README, pagina release, manifest PWA
-(`screenshots`) e condivisione. Catturarli sulla build 4.1.0 definitiva,
+(`screenshots`) e condivisione. Catturarli sulla build 4.1.1 definitiva,
 non su una intermedia.
 
 ## Regole di cattura
@@ -61,6 +61,6 @@ non su una intermedia.
 - [ ] Inserire hero + galleria nel README sostituendo la nota «nessuno
       screenshot è ancora nel repository».
 - [ ] Aggiungere `screenshots` al manifest e bump `VERSION` in `sw.js`
-      (oggi 4.1.0) se cambia la shell messa in cache.
+      (oggi 4.1.1) se cambia la shell messa in cache.
 - [ ] Controllare peso totale (comprimere PNG, target < 500 KB a scatto)
       e che le immagini non finiscano nel bundle desktop se non servono.

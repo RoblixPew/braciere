@@ -52,7 +52,7 @@ const MAX_RELAY_STORAGE_BYTES: usize = 60 * 1024 * 1024;
 const MAX_RELAY_MESSAGE_BYTES: usize = 1024 * 1024;
 /// Chiavi localStorage che il ponte può inoltrare tra finestre. Tutto il
 /// resto resta locale alla finestra che lo ha scritto.
-const RELAY_STORAGE_KEYS: [&str; 9] = [
+const RELAY_STORAGE_KEYS: [&str; 10] = [
     "braciere-tavolo-v1",
     "braciere-vista-giocatori-v1",
     "braciere-vista-giocatori-richiesta-v1",
@@ -65,6 +65,10 @@ const RELAY_STORAGE_KEYS: [&str; 9] = [
     "braciere-tema-v1",
     "braciere-impostazioni-v1",
     "braciere-30-slice-b-v1",
+    // Battito/stato della sessione giocatori (finestra DM): serve alle
+    // finestre staccate (mappa/sessione/invito) per leggere codice e
+    // collegati senza avviarne una seconda. Mai alla vista giocatori.
+    "braciere-sessione-stato-v1",
 ];
 /// Uniche chiavi che possono raggiungere la finestra giocatori: snapshot
 /// pubblicato dal DM, richiesta di sincronizzazione e aspetto
@@ -89,10 +93,12 @@ const OPEN_CAMPAIGN_EVENT: &str = "braciere://open-campaign";
 /// giocatori e può raggiungerla.
 /// `braciere-aspetto` trasporta solo tema/accento/sfondo/skin (per
 /// slice-B solo il sottoinsieme skin/a11y): può raggiungere il player.
-const BROADCAST_CHANNELS: [&str; 3] = [
+const BROADCAST_CHANNELS: [&str; 4] = [
     "braciere-pannelli",
     "braciere-giocatori",
     "braciere-aspetto",
+    // Invito/QR tra finestra principale e pannello invito (solo DM).
+    "braciere-slice-g-invito",
 ];
 /// Capability separata e minima della vista giocatori (sola lettura):
 /// può solo ascoltare gli eventi Tauri che il guscio le invia. Niente
@@ -431,6 +437,8 @@ const INIT_SCRIPT: &str = r##"
     "braciere-tema-v1",
     "braciere-impostazioni-v1",
     "braciere-30-slice-b-v1",
+    // Stato/battito sessione per le finestre staccate (mai al player).
+    "braciere-sessione-stato-v1",
   ]);
   // Errori di sincronizzazione mai silenziosi, ma una volta sola per
   // finestra: il canale di riserva (storage condiviso/polling) resta
@@ -1259,8 +1267,10 @@ fn broadcast_channel_allowed(channel: &str) -> bool {
 /// Un messaggio BroadcastChannel può raggiungere `target_label`?
 /// `braciere-pannelli` (stato DM completo) mai alla vista giocatori.
 fn broadcast_visible_to(channel: &str, target_label: &str) -> bool {
-    broadcast_channel_allowed(channel)
-        && (channel != "braciere-pannelli" || target_label != "player")
+    // Canali con stato DM completo: mai alla vista giocatori.
+    let dm_only =
+        channel == "braciere-pannelli" || channel == "braciere-slice-g-invito";
+    broadcast_channel_allowed(channel) && (!dm_only || target_label != "player")
 }
 
 /// Destinatari validi per `relay_window_message` mirato.
@@ -3652,6 +3662,11 @@ mod tests {
         // Aspetto (solo colori/skin): raggiunge pannelli e player.
         assert!(broadcast_visible_to("braciere-aspetto", "panel-dadi"));
         assert!(broadcast_visible_to("braciere-aspetto", "player"));
+        // Invito/QR: ammesso tra finestre DM, mai alla vista giocatori.
+        assert!(broadcast_channel_allowed("braciere-slice-g-invito"));
+        assert!(broadcast_visible_to("braciere-slice-g-invito", "main"));
+        assert!(broadcast_visible_to("braciere-slice-g-invito", "panel-invito"));
+        assert!(!broadcast_visible_to("braciere-slice-g-invito", "player"));
         // Canali fuori allowlist: rifiutati ovunque.
         assert!(!broadcast_channel_allowed("altro-canale"));
         assert!(!broadcast_visible_to("altro-canale", "main"));
@@ -4037,6 +4052,16 @@ mod tests {
         assert!(relay_key_visible_to(
             "braciere-30-slice-b-v1",
             "panel-schede"
+        ));
+        // Battito sessione: visibile a main e pannelli, mai al player.
+        assert!(relay_key_visible_to("braciere-sessione-stato-v1", "main"));
+        assert!(relay_key_visible_to(
+            "braciere-sessione-stato-v1",
+            "panel-sessione"
+        ));
+        assert!(!relay_key_visible_to(
+            "braciere-sessione-stato-v1",
+            "player"
         ));
         // Main e pannelli ricevono tutte le chiavi in allowlist.
         assert!(relay_key_visible_to("braciere-tavolo-v1", "main"));

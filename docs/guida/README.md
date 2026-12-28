@@ -5,12 +5,12 @@ versione **3.3.0** (README, `src-tauri/src/update.rs`, `src-tauri/src/lib.rs`,
 `docs/`, frontend `dist/braciere.html` ≡ `docs/index.html`). Nessun file di
 `braciere-publish` è stato modificato.
 
-**Aggiornamento 4.1.0 (2026-12-28)**: i documenti sono stati riletti e
-riallineati allo stato della 4.1.0 — `architettura-tecnica.md` aggiornato
+**Aggiornamento 4.1.1 (2026-12-28)**: i documenti sono stati riletti e
+riallineati allo stato della 4.1.1 — `architettura-tecnica.md` aggiornato
 (estrattore su `dist/braciere.html`, moduli, PWA/icone, versioni dinamiche
 nei workflow); `audit-ui.md` conserva l'audit 3.3.0 con una nota sugli
 esiti; `checklist-screenshot.md` e il piano Ed25519 aggiornati al contesto
-4.1.0.
+4.1.1.
 
 | Documento | Contenuto |
 |---|---|

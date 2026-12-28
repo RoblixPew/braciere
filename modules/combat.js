@@ -37,7 +37,7 @@ function configure(deps) {
   if ("selectedTokenRef" in deps) selectedTokenRef = deps.selectedTokenRef;
 }
 
-/* [verbatim] sortedInitiative — index.html:14894 */
+/* [verbatim] sortedInitiative — index.html:14910 */
 function sortedInitiative(){
   var entries = (state.initiative && Array.isArray(state.initiative.entries))
     ? state.initiative.entries : [];
@@ -47,7 +47,7 @@ function sortedInitiative(){
   });
 }
 
-/* [verbatim] removeInitiativeEntries — index.html:14905 */
+/* [verbatim] removeInitiativeEntries — index.html:14921 */
 function removeInitiativeEntries(pred){
   var order = sortedInitiative();
   var activeIdx = order.map(function(e){ return e.id; })
@@ -75,7 +75,7 @@ function removeInitiativeEntries(pred){
   }
 }
 
-/* [verbatim] upsertInitiative — index.html:14931 */
+/* [verbatim] upsertInitiative — index.html:14947 */
 function upsertInitiative(c, total){
   var e = state.initiative.entries.filter(function(x){ return x.charId === c.id; })[0];
   if(e){ e.init = total; e.name = c.name; }
@@ -90,7 +90,7 @@ function upsertInitiative(c, total){
   return e;
 }
 
-/* [verbatim] nextTurn — index.html:15090 */
+/* [verbatim] nextTurn — index.html:15106 */
 function nextTurn(){
   var order = sortedInitiative();
   if(!order.length){
@@ -158,7 +158,7 @@ function nextTurn(){
   }
 }
 
-/* [verbatim] applyHp — index.html:16573 */
+/* [verbatim] applyHp — index.html:16595 */
 function applyHp(kind, obj, delta){
   if(!isFinite(delta)) return;
   var hpBefore = numField(obj.hp, 0);
@@ -191,7 +191,7 @@ function applyHp(kind, obj, delta){
   renderTokenQuick();
 }
 
-/* [verbatim] lastDamageRoll — index.html:16604 */
+/* [verbatim] lastDamageRoll — index.html:16626 */
 function lastDamageRoll(){
   var found = (state.history || []).filter(function(h){
     return h && h.kind !== "iniziativa" &&
@@ -200,19 +200,19 @@ function lastDamageRoll(){
   return found || null;
 }
 
-/* [verbatim] lastRollTotal — index.html:16611 */
+/* [verbatim] lastRollTotal — index.html:16633 */
 function lastRollTotal(){
   var h = lastDamageRoll();
   return h ? h.total : null;
 }
 
-/* [verbatim] skillTotal — index.html:13762 */
+/* [verbatim] skillTotal — index.html:13778 */
 function skillTotal(c, name){
   var sk = SKILLS.filter(function(s){ return s[0] === name; })[0];
   return statMod(c.stats[sk[1]]) + (c.skillProf[name] ? profBonus(c.level) : 0);
 }
 
-/* [verbatim] saveTotal — index.html:13766 */
+/* [verbatim] saveTotal — index.html:13782 */
 function saveTotal(c, k){
   return statMod(c.stats[k]) + (c.saveProf[k] ? profBonus(c.level) : 0);
 }

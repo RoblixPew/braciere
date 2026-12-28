@@ -26,7 +26,7 @@
   }catch(e){}
 })();
 </script>
-<title>Braciere 4.1.0 — tavolo D&amp;D</title>
+<title>Braciere 4.1.1 — tavolo D&amp;D</title>
 <script>
 /* Modalità giocatori: decisa subito, prima di costruire l'interfaccia DM.
    #player (anche #/player) o ?player=1 bastano da soli: nessun opener,
@@ -2773,7 +2773,7 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
     <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg></span>
     <span>
       <span class="t1">Braciere</span>
-      <span class="t2">Tavolo della sessione · versione 4.1.0</span>
+      <span class="t2">Tavolo della sessione · versione 4.1.1</span>
     </span>
   </div>
   <nav class="view-nav" aria-label="Sezioni">
@@ -2807,6 +2807,10 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
       <button type="button" class="btn" id="genMapBtn"><svg class="ic"><use href="#i-shuffle"/></svg>Nuovo schizzo</button>
       <button type="button" class="btn" id="editMapBtn" aria-pressed="false"><svg class="ic"><use href="#i-pencil"/></svg>Disegna mappa</button>
       <button type="button" class="btn" id="sessionJumpBtn" title="Sessione giocatori collegati: codice per far entrare il gruppo da telefono o browser">Sessione giocatori<span id="sessionJumpCount" hidden></span></button>
+      <button type="button" class="btn" id="mapSizeBtn" title="Cambia larghezza e altezza della mappa in quadretti">Dimensioni</button>
+      <label class="quick-map-ctl" title="Cambia mappa rapidamente"><span class="glbl">Mappa</span>
+        <select id="quickMapSelect" aria-label="Cambia mappa rapidamente"></select>
+      </label>
       <span class="toolbar-sep" aria-hidden="true"></span>
       <button type="button" class="btn" id="gridToggle" aria-pressed="true"><svg class="ic"><use href="#i-grid"/></svg>Griglia</button>
       <label class="grid-ctl">Quadretto
@@ -2821,6 +2825,13 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
       </span>
       <button type="button" class="btn detach-btn" data-detach="mappa" aria-label="Stacca la mappa del DM in una finestra separata" title="Stacca la mappa del DM in una finestra separata (altro monitor). Contiene i segreti: per Discord usa la Finestra giocatori"><svg class="ic"><use href="#i-detach"/></svg>Stacca mappa</button>
       <input type="file" id="mapFile" accept="image/*" hidden aria-label="Scegli un'immagine per la mappa">
+    </div>
+    <div id="mapSizeRow" class="map-size-row" hidden>
+      <label>Quadretti: larghezza <input type="number" id="mapSizeW" min="2" max="320" step="1" inputmode="numeric"></label>
+      <label>altezza <input type="number" id="mapSizeH" min="2" max="320" step="1" inputmode="numeric"></label>
+      <button type="button" class="btn small primary" id="mapSizeApplyBtn">Applica</button>
+      <button type="button" class="btn small" id="mapSizeCancelBtn">Annulla</button>
+      <span class="hint" id="mapSizeHint"></span>
     </div>
 
         <details class="map-tools-wrap" id="mapToolsWrap">
@@ -3454,8 +3465,8 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
           dalla faccia in alto quando si fermano. <b>Tocca il vassoio</b> e i dadi appaiono lì,
           <b>tieni premuto e trascina per agitarli</b>, poi rilascia per lanciarli con la velocità della mano
           (disattivabile con «Click e shake»). <b>Trascina e rilascia</b> per il lancio a flick,
-          premi <b>Spazio</b> (fuori dai pulsanti) per ripetere l'ultimo tiro,
-          <b>D</b> per un d20. Un dado appoggiato o fuori dal vassoio è viziato e viene rilanciato.
+          premi <b>Spazio</b> (fuori dai pulsanti, nella sezione Dadi) per ripetere l'ultimo tiro,
+          <b>D</b> per un d20 (sempre nella sezione Dadi). Un dado appoggiato o fuori dal vassoio è viziato e viene rilanciato.
           Formule con tenuta: <b>4d6kh3</b> tiene i tre dadi più alti, <b>2d20kl1</b> il più basso.</p>
         </details>
         </div>
@@ -3790,7 +3801,7 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
           <h3>Scorciatoie da tastiera</h3>
           <p class="kbd-hint">
             <b>Ctrl/Cmd+S</b> salva la campagna · <b>Ctrl/Cmd+O</b> apri campagna ·
-            <b>Spazio</b> ripete l'ultimo tiro (su un pulsante, Spazio lo attiva) · <b>D</b> tira 1d20 ·
+            <b>Spazio</b> ripete l'ultimo tiro (su un pulsante, Spazio lo attiva; solo nella sezione Dadi) · <b>D</b> tira 1d20 nella sezione Dadi ·
             <b>1–9</b> cambia sezione (Mappa, Schede, Mostri, Dadi, Iniziativa, Sessione, Magie, Archivio, Diario) ·
             <b>V</b> muovi · <b>R</b> righello · <b>N</b> nebbia rivela · <b>G</b> sagome ·
             <b>P</b> vista giocatori · <b>,</b> e <b>.</b> ruotano la sagoma selezionata ·
@@ -3963,7 +3974,7 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
 
         <div class="section-card" data-setting="aggiornamenti versione update">
           <h3 class="section-title" style="margin-top:0">Aggiornamenti</h3>
-          <p class="dice-hint" style="margin-top:0">Versione installata: <b>4.1.0</b></p>
+          <p class="dice-hint" style="margin-top:0">Versione installata: <b>4.1.1</b></p>
           <div class="attack-actions">
             <button type="button" class="btn small" id="setCheckUpdate">Controlla aggiornamenti</button>
           </div>
@@ -3976,7 +3987,7 @@ body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
 
         <div class="section-card" data-setting="licenze attribuzioni srd mit peerjs three versione">
           <h3 class="section-title" style="margin-top:0">Licenze e versione</h3>
-          <p class="dice-hint" style="margin-top:0">Braciere <b>4.1.0</b>, software libero con licenza <b>MIT</b> (© RoblixPew). Materiale SRD con attribuzione <b>CC-BY 4.0</b>; librerie PeerJS e Three.js (MIT). Testi completi in Archivio.</p>
+          <p class="dice-hint" style="margin-top:0">Braciere <b>4.1.1</b>, software libero con licenza <b>MIT</b> (© RoblixPew). Materiale SRD con attribuzione <b>CC-BY 4.0</b>; librerie PeerJS e Three.js (MIT). Testi completi in Archivio.</p>
           <div class="attack-actions">
             <button type="button" class="btn small" id="setOpenLicenses">Apri licenze in Archivio</button>
           </div>
@@ -10036,7 +10047,7 @@ function sanitizeMap(raw, fallback){
     w: clamp(+raw.w || WORLD.w, 100, 8000),
     h: clamp(+raw.h || WORLD.h, 100, 8000)
   };
-  if(m.type !== "image"){ m.w = WORLD.w; m.h = WORLD.h; m.image = ""; }
+  if(m.type !== "image"){ m.image = ""; }
   return m;
 }
 function sanitizeInitiative(raw, characters, creatures){
@@ -12783,7 +12794,12 @@ function drawCachedMapBase(ctx, type, seed, ws){
     var bctx = c.getContext("2d");
     bctx.scale(scale, scale);
     if(type === "blank") drawBlank(bctx, ws);
-    else drawSketch(bctx, seed);
+    else {
+      bctx.save();
+      bctx.scale(ws.w / WORLD.w, ws.h / WORLD.h);
+      drawSketch(bctx, seed);
+      bctx.restore();
+    }
     mapBaseCache = { key:key, canvas:c };
   }
   ctx.drawImage(mapBaseCache.canvas, 0, 0, ws.w, ws.h);
@@ -15770,16 +15786,20 @@ function bindEvents(){
   $("#genMapBtn").addEventListener("click", function(){
     var applySketch = function(){
     var seed = Math.floor(Math.random()*1e9);
-    state.map = { type:"sketch", seed:seed, name:"Cripta del braciere", image:"", w:WORLD.w, h:WORLD.h };
+    var prevWs = worldSize();
+    var newW = clamp(prevWs.w || WORLD.w, 100, 8000);
+    var newH = clamp(prevWs.h || WORLD.h, 100, 8000);
+    state.map = { type:"sketch", seed:seed, name:"Cripta del braciere", image:"", w:newW, h:newH };
     state.fog = { mode:"none", ops: [] };
     var ent = layoutFor(seed).entrance;
+    var ex = ent.cx * (newW / WORLD.w), ey = ent.cy * (newH / WORLD.h);
     state.characters.forEach(function(c,i){
-      c.token.x = ent.cx + (i-(state.characters.length-1)/2)*76;
-      c.token.y = ent.cy + 26;
+      c.token.x = clamp(ex + (i-(state.characters.length-1)/2)*76, 30, Math.max(30, newW-30));
+      c.token.y = clamp(ey + 26, 30, Math.max(30, newH-30));
     });
     state.creatures.forEach(function(c,i){
-      c.token.x = clamp(ent.cx + (i%5-2)*state.grid.size*1.15, 30, WORLD.w-30);
-      c.token.y = clamp(ent.cy - 70 - Math.floor(i/5)*state.grid.size*1.15, 30, WORLD.h-30);
+      c.token.x = clamp(ex + (i%5-2)*state.grid.size*1.15, 30, Math.max(30, newW-30));
+      c.token.y = clamp(ey - 70 - Math.floor(i/5)*state.grid.size*1.15, 30, Math.max(30, newH-30));
     });
     mapImg = null; save(); refreshAll(); fitView();
     };
@@ -16359,11 +16379,13 @@ function bindEvents(){
     if(e.target && e.target.isContentEditable) return;
     if(!$("#modalBack").hidden) return;
     if(!$("#playerPreview").hidden) return;
-    if(e.key === " "){
+    var diceHere = (typeof diceStageVisible === "function") &&
+      diceStageVisible();
+    if(e.key === " " && diceHere){
       if(tag === "BUTTON" || tag === "A" || tag === "SUMMARY") return;
       e.preventDefault(); rerollLast();
-    }else if(e.key === "d" || e.key === "D"){
-      doRoll("1d20", "d20");
+    }else if((e.key === "d" || e.key === "D") && diceHere){
+      e.preventDefault(); doRoll("1d20", "d20");
     }else if(["0","1","2","3","4","5","6","7","8","9"].indexOf(e.key) >= 0){
       /* 1 Mappa · 2 Schede · 3 Mostri · 4 Dadi · 5 Iniziativa ·
          6 Sessione · 7 Magie · 8 Archivio · 9 Diario (come la barra
@@ -18703,6 +18725,12 @@ function buildPlayerScreen(root, opts){
       ? '<span class="conn-pill" data-conn-pill><span class="dot"></span><span data-conn-txt>Connessione…</span></span>'
       : "") +
     '<span class="sp"></span>' +
+    (opts.join ? "" :
+      '<span class="player-zoom" role="group" aria-label="Zoom mappa">' +
+      '<button type="button" class="btn small" data-player-zoom-out aria-label="Riduci zoom">−</button>' +
+      '<span class="player-zoom-label" data-player-zoom-label>100%</span>' +
+      '<button type="button" class="btn small" data-player-zoom-in aria-label="Aumenta zoom">+</button>' +
+      '</span>') +
     '<button type="button" class="btn small" data-player-fit>Adatta mappa</button>' +
     (opts.join
       ? '<button type="button" class="btn small" data-join-leave>Esci</button>'
@@ -18755,6 +18783,26 @@ function buildPlayerScreen(root, opts){
     screen.view.fitted = false;
     screen.view.userMoved = false;
     drawPlayerMap(screen);
+  });
+  function playerZoomBy(factor){
+    var rect = screen.mapEl.getBoundingClientRect();
+    var cx = rect.width / 2, cy = rect.height / 2;
+    var ns = clamp(screen.view.scale * factor, .06, 4);
+    var k = ns / screen.view.scale;
+    screen.view.ox = cx - (cx - screen.view.ox) * k;
+    screen.view.oy = cy - (cy - screen.view.oy) * k;
+    screen.view.scale = ns;
+    screen.view.userMoved = true;
+    positionPlayerTokens(screen);
+    drawPlayerMap(screen);
+  }
+  var playerZoomOut = $("[data-player-zoom-out]", root);
+  if(playerZoomOut) playerZoomOut.addEventListener("click", function(){
+    playerZoomBy(0.8);
+  });
+  var playerZoomIn = $("[data-player-zoom-in]", root);
+  if(playerZoomIn) playerZoomIn.addEventListener("click", function(){
+    playerZoomBy(1.25);
   });
   var closeBtn = $("[data-player-close]", root);
   if(closeBtn) closeBtn.addEventListener("click", closePlayerPreview);
@@ -18934,15 +18982,16 @@ function buildPlayerScreen(root, opts){
     });
   }
   screen.mapEl.addEventListener("wheel", function(e){
-    if(!e.ctrlKey && !e.metaKey){
-      var side = $(".player-side", screen.root);
-      if(side){ e.preventDefault(); side.scrollTop += e.deltaY; }
-      return;
-    }
     e.preventDefault();
     var rect = screen.mapEl.getBoundingClientRect();
     var cx = e.clientX - rect.left, cy = e.clientY - rect.top;
-    var ns = clamp(screen.view.scale * Math.exp(-e.deltaY * .0016), .06, 4);
+    var delta = e.deltaY;
+    if(e.deltaMode === 1) delta *= 16;
+    else if(e.deltaMode === 2) delta *= 400;
+    var factor = e.ctrlKey
+      ? Math.exp(clamp(delta, -60, 60) * .01)
+      : Math.exp(clamp(delta, -240, 240) * .0012);
+    var ns = clamp(screen.view.scale * factor, .06, 4);
     var k = ns / screen.view.scale;
     screen.view.ox = cx - (cx - screen.view.ox) * k;
     screen.view.oy = cy - (cy - screen.view.oy) * k;
@@ -19013,6 +19062,8 @@ function drawPlayerMap(screen){
   if(!cw || !ch) return;
   var ws = { w: snap.map.w || WORLD.w, h: snap.map.h || WORLD.h };
   if(!screen.view.fitted) fitPlayerView(screen, cw, ch, ws);
+  var zl = screen.root.querySelector("[data-player-zoom-label]");
+  if(zl) zl.textContent = Math.round(screen.view.scale * 100) + "%";
   positionPlayerTokens(screen);
   var dpr = Math.min(window.devicePixelRatio || 1, 2);
   var canvas = screen.canvas;
@@ -19618,7 +19669,7 @@ function sessionDiagLog(side, msg){
   sessionDiagRender();
 }
 function sessionDiagText(){
-  var head = "Braciere 4.1.0 · diagnostica sessione " +
+  var head = "Braciere 4.1.1 · diagnostica sessione " +
     (sessionDiag.side || "") + " · " +
     new Date().toLocaleString("it-IT") + "\n" +
     "Browser: " + String(navigator.userAgent || "").slice(0, 160) + "\n";
@@ -19830,7 +19881,7 @@ function sessionBindTurnUI(inputSel, saveSel, noteSel){
 "use strict";
 
 /* ---------- costanti ---------- */
-var V22_VERSION = "4.1.0";
+var V22_VERSION = "4.1.1";
 var V22_ICE_MODE_NAMES = ["normale", "relay forzato", "predefinita PeerJS"];
 /* Sequenza strategie per tentativo (indice 0 = primo tentativo).
    Il secondo tentativo è SEMPRE relay forzato: è la strada che
@@ -20440,13 +20491,30 @@ function v22PingReposition() {
     var surface = v22PingSurfaces[id];
     var view = null;
     try { view = surface.getView && surface.getView(); } catch (e) {}
-    if (!view || !isFinite(view.scale)) return;
+    var is3d = (id === "dm" && typeof window.BraciereMap3D === "object" &&
+      window.BraciereMap3D &&
+      typeof window.BraciereMap3D.projectWorld === "function");
     Array.prototype.slice.call(surface.layer.children).forEach(function (el) {
       var p = byId[el.dataset.pingId];
       if (!p) { el.remove(); return; }
-      el.style.transform = "translate(" +
-        (p.x * view.scale + view.ox) + "px," +
-        (p.y * view.scale + view.oy) + "px)";
+      var sx = null, sy = null;
+      if (is3d) {
+        var q = null;
+        try { q = window.BraciereMap3D.projectWorld("dm", p.x, p.y); }
+        catch (e) { q = null; }
+        if (q && isFinite(q.x) && isFinite(q.y)) { sx = q.x; sy = q.y; }
+      }
+      if (sx === null) {
+        if (!view || !isFinite(view.scale)) {
+          el.style.display = "none"; return;
+        }
+        el.style.display = "";
+        sx = p.x * view.scale + view.ox;
+        sy = p.y * view.scale + view.oy;
+      } else {
+        el.style.display = "";
+      }
+      el.style.transform = "translate(" + sx + "px," + sy + "px)";
     });
   });
 }
@@ -21702,7 +21770,7 @@ function remoteSessionStatus(){
   try{
     var st = JSON.parse(window.localStorage.getItem(SESSION_STATUS_KEY) || "null");
     if(!st || st.owner === sessionWindowId || !st.active) return null;
-    if(Date.now() - (st.ts || 0) > 12000) return null; /* finestra chiusa */
+    if(Date.now() - (st.ts || 0) > 60000) return null; /* finestra chiusa o in background */
     return st;
   }catch(e){ return null; }
 }
@@ -22567,6 +22635,13 @@ function initDmSessionUI(){
     var sig = remote ? remote.owner + ":" + remote.count + ":" + remote.code : "";
     if(sig !== sessionRemoteSig){ sessionRemoteSig = sig; renderDmSession(); }
   }, 4000);
+  function refreshSessionHeartbeat(){
+    if(dmSession.active || dmSession.starting) publishSessionStatus();
+  }
+  window.addEventListener("focus", refreshSessionHeartbeat);
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "visible") refreshSessionHeartbeat();
+  });
   window.addEventListener("beforeunload", function(){
     if(dmSession.active) stopDmSession("dm-chiuso");
   });
@@ -23113,7 +23188,13 @@ function initJoinMode(){
 function bindExtensionEvents(){
   /* campagna */
   $("#campaignChip").addEventListener("click", function(){
-    if(window.innerWidth < 1024) setView("archivio"); else setTab("archivio");
+    setView("archivio");
+    setTimeout(function(){
+      var el = $("#campaignNameInput");
+      var card = el && el.closest ? el.closest(".arch-card") : null;
+      if(!card) card = $("#tab-archivio");
+      if(card && card.scrollIntoView) card.scrollIntoView({ block:"start" });
+    }, 80);
   });
   $("#campaignNameInput").addEventListener("input", function(){
     state.campaignName = this.value.slice(0, 80);
@@ -23207,8 +23288,12 @@ function bindExtensionEvents(){
   $("#playerPreviewBtn2").addEventListener("click", openPlayerPreview);
   $("#playerWindowBtn2").addEventListener("click", openPlayerWindow);
   $("#libraryBtn").addEventListener("click", function(){
-    if(window.innerWidth < 1024) setView("archivio"); else setTab("archivio");
+    setView("archivio");
     renderLibrary();
+    setTimeout(function(){
+      var lib = $("#libraryGrid");
+      if(lib && lib.scrollIntoView) lib.scrollIntoView({ block:"start" });
+    }, 80);
   });
   $("#mapViewport").addEventListener("dblclick", function(){
     if(toolMode === "righello" && ruler.points.length){
@@ -25062,7 +25147,7 @@ function bindExtensionEvents(){
    costruito per elenco esplicito di campi. */
 (function(){
   if(window.__BRACIERE_PLAYER_MODE__) return;
-  var APP_VERSION = "4.1.0";
+  var APP_VERSION = "4.1.1";
 
   /* ---------- utilità ---------- */
   function pad2(n){ return (n < 10 ? "0" : "") + n; }
@@ -29028,7 +29113,7 @@ if(typeof module !== "undefined" && module.exports) module.exports = api;
     if(typeof confirmDialog !== "function") return;
     confirmDialog("Scorciatoie di Braciere",
       "1–9 e 0: sezioni (0 = Guida DM) · Ctrl/Cmd+K: ricerca globale · " +
-      "?: questo aiuto · Spazio sul vassoio: ripeti tiro · D: d20 · " +
+      "?: questo aiuto · Spazio sul vassoio: ripeti tiro · D: d20 (solo sezione Dadi) · " +
       "V muovi · R righello · N nebbia · G sagome · Ctrl+rotella: zoom mappa · " +
       "Esc: chiudi anteprime e dialoghi. Trascina un file .braciere o " +
       "un'immagine mappa nella finestra per aprirli.",
@@ -39631,7 +39716,7 @@ if(typeof document !== "undefined"){
         '<li><kbd>Alt</kbd>+<kbd>V</kbd> cambia overlay visione · <kbd>Alt</kbd>+<kbd>E</kbd> effetto fuoco sulla pedina</li>' +
         '<li><kbd>Alt</kbd>+<kbd>T</kbd> cambia tema a rotazione</li>' +
         '<li><kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd> sezioni · <kbd>Ctrl/Cmd</kbd>+<kbd>K</kbd> ricerca globale · <kbd>?</kbd> aiuto scorciatoie</li>' +
-        '<li><kbd>D</kbd> tira 1d20 · <kbd>Spazio</kbd> ripeti tiro · <kbd>V</kbd> muovi · <kbd>R</kbd> righello · <kbd>N</kbd> nebbia · <kbd>G</kbd> sagome</li>' +
+        '<li><kbd>D</kbd> tira 1d20 e <kbd>Spazio</kbd> ripeti tiro (solo nella sezione Dadi) · <kbd>V</kbd> muovi · <kbd>R</kbd> righello · <kbd>N</kbd> nebbia · <kbd>G</kbd> sagome</li>' +
         '</ul></fieldset>';
     document.body.appendChild(panel);
     wirePanel();
@@ -46824,7 +46909,7 @@ if(typeof document !== "undefined"){
     container.appendChild(s.buildPanel);
     s.hint = el("div", "b3d-hint",
       audience === "dm"
-        ? "Sinistro: pedine · destro: ruota · centrale: sposta · rotella: zoom · WASD: muovi · Spazio: reset"
+        ? "Sinistro: seleziona/trascina o clicca destinazione · destro: ruota · centrale: sposta · rotella: zoom · WASD: muovi · Spazio: reset"
         : "Sinistro: pedina · destro/un dito: ruota · centrale/due dita: sposta · rotella/pizzico: zoom");
     container.appendChild(s.hint);
     s.resizeHandle = el("button", "b3d-resize-handle", "⤢");
@@ -46858,6 +46943,7 @@ if(typeof document !== "undefined"){
       "<h3>Controlli mappa 3D</h3><ul>" +
       "<li><b>Tasto sinistro</b>: seleziona e trascina pedine" +
       (audience === "dm" ? " e oggetti in costruzione" : "") +
+      "; con una pedina selezionata, un clic sinistro sulla mappa la sposta lì" +
       " (sul vuoto non muove la camera; Maiusc inverte l'aggancio)</li>" +
       "<li><b>Tasto destro trascina</b> o <b>un dito</b>: ruota la vista</li>" +
       "<li><b>Tasto centrale trascina</b> o <b>due dita</b>: sposta la vista</li>" +
@@ -48388,6 +48474,16 @@ if(typeof document !== "undefined"){
     canvas.addEventListener("pointerdown", function (e) {
       canvas.focus();
       if (e.button === 1) e.preventDefault(); /* niente autoscroll */
+      /* DM: strumento Ping (o Alt+clic sul vuoto) anche in 3D */
+      if (s.audience === "dm" && e.button === 0 && !s.build.on &&
+          typeof G.v22DmPingAt === "function" &&
+          ((typeof toolMode !== "undefined" && toolMode === "ping") ||
+           (e.altKey && !pickToken(e)))) {
+        var pingWorld = floorWorld(e);
+        if (pingWorld) G.v22DmPingAt({ x: pingWorld.x, y: pingWorld.y });
+        e.preventDefault();
+        return;
+      }
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       s.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
       var pts = Object.keys(s.pointers);
@@ -48486,6 +48582,24 @@ if(typeof document !== "undefined"){
         /* Pedina selezionata ma non muovibile: col mouse il sinistro
            resta selezione e non ruota; col dito si può ruotare. */
         if (!isTouch) { e.preventDefault(); return; }
+      }
+      /* Pedina già selezionata: un clic sinistro sulla mappa (non su
+         un'altra pedina) la sposta lì, senza dover trascinare. */
+      if (e.button === 0 && !isTouch && !s.build.on && s.selectedKey) {
+        var selNode = s.tokenNodes[s.selectedKey];
+        var selTok = selNode && selNode.token;
+        if (selTok && draggable(s, selTok) && s.data && s.data.map) {
+          var wClick = floorWorld(e);
+          if (wClick) {
+            wClick = snapWorld(wClick.x, wClick.y, s.data.grid, prefs.snap,
+                               e.shiftKey);
+            writeTokenPos(s, selTok, wClick.x, wClick.y, true);
+            s.sigTokens = "";
+            s.dirty = true;
+            e.preventDefault();
+            return;
+          }
+        }
       }
       if (e.button === 2) startOrbit(e, false);       /* destro: ruota */
       else if (e.button === 1) startOrbit(e, true);   /* centrale: sposta */
@@ -48908,6 +49022,11 @@ if(typeof document !== "undefined"){
     var pos = orbitPosition(s.cam);
     s.camera.position.set(pos.x, pos.y, pos.z);
     s.camera.lookAt(s.cam.tx, 0, s.cam.tz);
+    s.camera.updateMatrixWorld();
+    if (G.v22PingStore && G.v22PingStore.items &&
+        G.v22PingStore.items.length &&
+        typeof G.v22PingReposition === "function")
+      G.v22PingReposition();
     if (selNode) {
       s.ring.visible = true;
       s.ring.position.x = selNode.group.position.x;
@@ -48994,6 +49113,23 @@ if(typeof document !== "undefined"){
 
   discoverSurfaces();
 
+  /* Proiezione mondo->schermo della superficie 3D attiva (per overlay
+     ping e futuri marker DOM): null se il 3D non è attivo. */
+  function projectWorld(surfaceId, wx, wy) {
+    if (prefs.mode !== "3d") return null;
+    var s = null;
+    for (var i = 0; i < surfaces.length; i++) {
+      if (surfaces[i].id === surfaceId) { s = surfaces[i]; break; }
+    }
+    if (!s || !surfaceActive(s) || !s.data || !s.camera) return null;
+    var T = G.THREE;
+    var p = worldToScene(wx, wy, s.data.map, s.data.grid);
+    var v = new T.Vector3(p.x, 0.15, p.z);
+    v.project(s.camera);
+    if (!isFinite(v.x) || !isFinite(v.y) || v.z < -1 || v.z > 1) return null;
+    return { x: (v.x * 0.5 + 0.5) * s.container.clientWidth,
+             y: (-v.y * 0.5 + 0.5) * s.container.clientHeight };
+  }
   /* API pubblica minima (integrazione/debug) */
   G.BraciereMap3D = {
     pure: pure,
@@ -49002,6 +49138,7 @@ if(typeof document !== "undefined"){
     version: "3.2-3d",
     setMode: setMode,
     getMode: function () { return prefs.mode; },
+    projectWorld: projectWorld,
     refresh: function () {
       discoverSurfaces();
       surfaces.forEach(function (s) { syncSurface(s, true); });
@@ -50668,8 +50805,7 @@ if(typeof document !== "undefined"){
     /* vista Archivio come contenitore (pannello laterale visibile),
        poi mostriamo solo la sezione Campagne */
     if (typeof G.setView === "function" &&
-        document.body.getAttribute("data-view") === "mappa" &&
-        G.innerWidth < 1024)
+        document.body.getAttribute("data-view") !== "archivio")
       G.setView("archivio");
     else if (typeof G.setTab === "function")
       G.setTab("archivio");
@@ -52223,7 +52359,7 @@ if(typeof document !== "undefined"){
     try {
       var st = JSON.parse(window.localStorage.getItem(
         SESSION_STATUS_KEY) || "null");
-      if (st && st.active && Date.now() - (+st.ts || 0) < 15000)
+      if (st && st.active && Date.now() - (+st.ts || 0) < 60000)
         return { state: "attiva", code: normalizeCode(st.code || ""),
                  count: +st.count || 0, here: false, remote: true };
       if (st && st.active)
@@ -57380,6 +57516,158 @@ html.player-mode-boot #v22CampaignBar{display:none!important}
     sync(); c.appendChild(b);
   }
   new MutationObserver(add).observe(document.body,{childList:true,subtree:true}); add();
+})();
+</script>
+<style id="braciere-411-fixes">
+body[data-view="mappa"] #v22CampaignBar{display:none!important}
+#mapViewport > .v22-ping-layer{z-index:9}
+.map-size-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  box-shadow:var(--shadow);font-size:13px;font-weight:700}
+.map-size-row[hidden]{display:none!important}
+.map-size-row label{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.map-size-row input{width:72px;min-height:36px;padding:4px 6px;border:1px solid var(--line2);
+  border-radius:8px;background:var(--panel2);color:var(--ink);font-weight:800;text-align:center}
+.map-size-row .hint{color:var(--muted);font-weight:600;font-size:12px}
+.quick-map-ctl{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;
+  font-weight:800;color:var(--muted);min-width:0}
+.quick-map-ctl select{max-width:190px;min-height:36px;padding:4px 8px;min-width:0}
+.player-zoom{display:inline-flex;align-items:center;gap:4px}
+.player-zoom-label{min-width:46px;text-align:center;font-weight:800;font-size:13px;color:#f6e8cb}
+@media(max-width:520px){.quick-map-ctl select{max-width:130px}}
+</style>
+<script>
+/* Braciere 4.1.1 — dimensioni mappa personalizzate + cambio mappa rapido */
+(function(){
+  if (window.__BRACIERE_PLAYER_MODE__ || window.__BRACIERE_JOIN_CODE__ != null) return;
+  function $(sel, root){ return (root || document).querySelector(sel); }
+  function toast(msg, err){
+    if (typeof showGlobalToast === "function") showGlobalToast(msg, !!err);
+  }
+  var lastQuickSig = "";
+  function syncQuickMap(){
+    var sel = $("#quickMapSelect");
+    if (!sel) return;
+    if (typeof state === "undefined" || !state || !Array.isArray(state.maps)) return;
+    var sig = (state.currentMapId || "") + "|" + state.maps.map(function(m){
+      return m.id + ":" + m.name;
+    }).join("|");
+    if (sig === lastQuickSig) return;
+    lastQuickSig = sig;
+    sel.innerHTML = state.maps.map(function(m){
+      return '<option value="' + esc(m.id) + '">' + esc(m.name || "Mappa") + "</option>";
+    }).join("");
+    sel.value = state.currentMapId || (state.maps[0] && state.maps[0].id) || "";
+  }
+  function bindQuickMap(){
+    var sel = $("#quickMapSelect");
+    if (!sel || sel.dataset.bound) return;
+    sel.dataset.bound = "1";
+    sel.addEventListener("change", function(){
+      var entry = (state.maps || []).filter(function(m){
+        return m.id === sel.value;
+      })[0];
+      if (!entry || entry.id === state.currentMapId) return;
+      syncLibraryEntry();
+      loadMapEntry(entry);
+      save();
+      renderLibrary();
+      lastQuickSig = "";
+      syncQuickMap();
+      if (window.BraciereMap3D && BraciereMap3D.refresh) {
+        try { BraciereMap3D.refresh(); } catch (e) {}
+      }
+      toast("Mappa «" + (entry.name || "Mappa") + "» aperta.");
+    });
+  }
+  function openMapSize(){
+    var row = $("#mapSizeRow");
+    if (!row || typeof worldSize !== "function") return;
+    var ws = worldSize(), cell = (state.grid && state.grid.size) || 50;
+    var wIn = $("#mapSizeW"), hIn = $("#mapSizeH");
+    var maxCells = Math.max(2, Math.floor(8000 / cell));
+    wIn.min = hIn.min = 2; wIn.max = hIn.max = maxCells;
+    wIn.value = Math.max(2, Math.round(ws.w / cell));
+    hIn.value = Math.max(2, Math.round(ws.h / cell));
+    var hint = $("#mapSizeHint");
+    if (hint) hint.textContent = "Ora " + Math.round(ws.w) + "×" +
+      Math.round(ws.h) + " px · " + Math.round(ws.w / cell) + "×" +
+      Math.round(ws.h / cell) + " quadretti da " + cell + " px";
+    row.hidden = false;
+    wIn.focus();
+    if (wIn.select) wIn.select();
+  }
+  function closeMapSize(){
+    var row = $("#mapSizeRow");
+    if (row) row.hidden = true;
+  }
+  function applyMapSize(){
+    var cell = (state.grid && state.grid.size) || 50;
+    var wIn = $("#mapSizeW"), hIn = $("#mapSizeH");
+    var maxCells = Math.max(2, Math.floor(8000 / cell));
+    var cols = clamp(parseInt(wIn.value, 10) || 0, 2, maxCells);
+    var rows = clamp(parseInt(hIn.value, 10) || 0, 2, maxCells);
+    var nw = clamp(Math.round(cols * cell), 100, 8000);
+    var nh = clamp(Math.round(rows * cell), 100, 8000);
+    if (nw === state.map.w && nh === state.map.h) { closeMapSize(); return; }
+    state.map.w = nw; state.map.h = nh;
+    mapBaseCache.key = "";
+    syncLibraryEntry();
+    save();
+    loadMapImage(function(){ refreshAll(); fitView(); });
+    if (window.BraciereMap3D && BraciereMap3D.refresh) {
+      try { BraciereMap3D.refresh(); } catch (e) {}
+    }
+    if (typeof publishPlayerSnapshot === "function") {
+      try { publishPlayerSnapshot(true); } catch (e) {}
+    }
+    closeMapSize();
+    toast("Mappa ridimensionata: " + cols + "×" + rows + " quadretti (" +
+      nw + "×" + nh + " px).");
+  }
+  function init(){
+    bindQuickMap();
+    if (typeof window.renderLibrary === "function" && !window.renderLibrary.__quickWrapped) {
+      var origRenderLibrary = window.renderLibrary;
+      var wrappedRenderLibrary = function(){
+        var res = origRenderLibrary.apply(this, arguments);
+        try { lastQuickSig = ""; syncQuickMap(); } catch (e) {}
+        return res;
+      };
+      wrappedRenderLibrary.__quickWrapped = true;
+      window.renderLibrary = wrappedRenderLibrary;
+    }
+    var sizeBtn = $("#mapSizeBtn");
+    if (sizeBtn && !sizeBtn.dataset.bound) {
+      sizeBtn.dataset.bound = "1";
+      sizeBtn.addEventListener("click", openMapSize);
+    }
+    var apply = $("#mapSizeApplyBtn");
+    if (apply && !apply.dataset.bound) {
+      apply.dataset.bound = "1";
+      apply.addEventListener("click", applyMapSize);
+    }
+    var cancel = $("#mapSizeCancelBtn");
+    if (cancel && !cancel.dataset.bound) {
+      cancel.dataset.bound = "1";
+      cancel.addEventListener("click", closeMapSize);
+    }
+    ["#mapSizeW", "#mapSizeH"].forEach(function(sel){
+      var inp = $(sel);
+      if (inp && !inp.dataset.bound) {
+        inp.dataset.bound = "1";
+        inp.addEventListener("keydown", function(e){
+          if (e.key === "Enter") { e.preventDefault(); applyMapSize(); }
+          else if (e.key === "Escape") { e.preventDefault(); closeMapSize(); }
+        });
+      }
+    });
+    syncQuickMap();
+  }
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", init);
+  else init();
+  setInterval(function(){ try { init(); syncQuickMap(); } catch (e) {} }, 500);
 })();
 </script>
 </body>

@@ -6,7 +6,7 @@ name: Build Braciere
 # Le build NON sono firmate: vedi README.md per gli avvisi di
 # "sviluppatore non verificato" e per come firmare/notarizzare.
 # Avvio: push su main, manuale (Actions -> Build Braciere -> Run workflow)
-# oppure push di un tag di versione, es. v4.1.0.
+# oppure push di un tag di versione, es. v4.1.1.
 on:
   workflow_dispatch:
   push:

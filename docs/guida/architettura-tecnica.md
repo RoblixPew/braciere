@@ -1,7 +1,7 @@
-# Braciere — documentazione tecnica (stato 4.1.0)
+# Braciere — documentazione tecnica (stato 4.1.1)
 
 Fonte: esame statico del 2026-12-27 sulla 3.3.0, aggiornato il 2026-12-28
-alla 4.1.0. I numeri di riga sono indicativi: verificare sul file corrente.
+alla 4.1.1. I numeri di riga sono indicativi: verificare sul file corrente.
 
 ## 1. Forma del prodotto
 
@@ -21,7 +21,7 @@ braciere/
 │                         snapshot, sync) + migrations.js scritto a mano
 ├── tools/extract.js      estrattore/verificatore (sorgente: dist/braciere.html)
 ├── tests/                test node:test (dadi, combattimento, migrazioni,
-│                         snapshot, sync, realtime 4.0.1/4.1.0, release)
+│                         snapshot, sync, realtime 4.0.1/4.1.1, release)
 ├── docs/                 GitHub Pages + PWA
 │   ├── index.html        identico byte-per-byte a dist/braciere.html
 │   ├── manifest.webmanifest, sw.js, icon-192/512.png, icon.svg
@@ -58,7 +58,7 @@ npm; PeerJS e Three.js sono incorporati nel file unico).
 Il monolite è cresciuto per slice numerate (moduli A–L 3.0, slice a/b,
 strati 3.1 giocatori, 3.2 UI, 3.3 dock mappa, 4.0 dock statico, 4.1 UI e
 collegamento): ~10 blocchi `<style>` reali e ~41 blocchi `<script>`.
-La 4.1.0 aggiunge `braciere-410-player-viewport` (modulo di ingresso
+La 4.1.1 aggiunge `braciere-410-player-viewport` (modulo di ingresso
 giocatore su schermi piccoli) e `ui410` (nav desktop, toolbar, orologio).
 Aree funzionali: mappa 2D/3D ed editor, pedine (rotazione e dimensione
 sincronizzate), nebbia, schede, mostri/magie SRD (325/335), dadi 3D con
@@ -160,7 +160,7 @@ installer Windows senza attenderne l'esito.
 
 `docs/sw.js`: shell cache-first + stale-while-revalidate, navigazioni
 network-first con fallback offline, mai intercettato traffico di sessione.
-`VERSION` è allineata alla versione dell'app (4.1.0) e la shell elenca
+`VERSION` è allineata alla versione dell'app (4.1.1) e la shell elenca
 solo file presenti in `docs/` (`index.html`, manifest, `icon-192.png`,
 `icon-512.png`). `manifest.webmanifest` dichiara le icone PNG 192/512
 (`any`) più l'SVG `maskable`; nessuno screenshot (installabilità come PWA
@@ -170,7 +170,7 @@ Worker, origini consentite configurabili, KV opzionale per sync.
 
 ## 8. Build, release, versioni
 
-- La versione di riferimento è `src-tauri/tauri.conf.json` (4.1.0);
+- La versione di riferimento è `src-tauri/tauri.conf.json` (4.1.1);
   `Cargo.toml` e `Cargo.lock` (pacchetto `braciere`), titolo/topbar
   frontend, `APP_VERSION`/`V22_VERSION`, README, `sw.js` e doc APK sono
   allineati. Un test Rust presidia Cargo↔tauri.conf e `tests/release.test.js`
@@ -192,10 +192,10 @@ Worker, origini consentite configurabili, KV opzionale per sync.
 
 1. Firma aggiornamenti Ed25519 (documento dedicato) o, in attesa, almeno
    hash SHA-256 pubblicato e verificato prima di installare.
-2. ~~Capability finestre disallineate~~: risolto (4.0.1/4.1.0),
+2. ~~Capability finestre disallineate~~: risolto (4.0.1/4.1.1),
    `capabilities/default.json` elenca 11 pannelli allineati a `PANELS`.
 3. Strati CSS/JS per versione nel monolite: selettori ridefiniti più
-   volte, molti `!important`, z-index senza scala; la 4.1.0 aggiunge
+   volte, molti `!important`, z-index senza scala; la 4.1.1 aggiunge
    `ui410` e `braciere-410-player-viewport`. Serve consolidamento, non un
    nuovo strato «final». Dettagli in `audit-ui.md`.
 4. Bump versione: resta manuale ma ora è coperto da test (Rust +
