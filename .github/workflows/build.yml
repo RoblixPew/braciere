@@ -26,7 +26,7 @@ permissions:
 jobs:
   verify:
     name: Verifica moduli e test JavaScript
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Checkout
@@ -84,7 +84,7 @@ jobs:
             args: ""
             bundles: src-tauri/target/release/bundle
           - name: Linux
-            os: ubuntu-22.04
+            os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             args: ""
             bundles: src-tauri/target/release/bundle
@@ -94,7 +94,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Dipendenze di sistema (Linux)
-        if: matrix.os == 'ubuntu-22.04'
+        if: matrix.os == 'ubuntu-latest'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -127,7 +127,7 @@ jobs:
           tauri icon src-tauri/icons/app-icon.png -o src-tauri/icons
 
       - name: Test Rust (logica campagne/backup/recenti)
-        if: matrix.os == 'ubuntu-22.04'
+        if: matrix.os == 'ubuntu-latest'
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build Tauri
@@ -152,7 +152,7 @@ jobs:
     needs: build
     # Pubblica la release solo su tag v* o avvio manuale (evita sovrascritture ad ogni commit su main)
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -183,3 +183,4 @@ jobs:
               --title "Braciere $VERSION" \
               --notes "Braciere $VERSION per macOS universal (Intel + Apple Silicon), Windows e Linux. Build non firmate: su Mac tasto destro -> Apri, su Windows Esegui comunque. Vedi README per i dettagli."
           fi
+
