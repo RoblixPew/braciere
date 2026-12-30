@@ -1,0 +1,11 @@
+
+@media (min-width:900px){
+ .topbar .view-nav{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:2px}
+ .view-nav>*{flex:0 0 auto}
+ .view-nav>button{padding-inline:9px;min-width:0}
+ .view-nav>:not(button){display:none}
+ .map-toolbar{flex-wrap:wrap}
+ .map-toolbar .grid-ctl{flex:0 0 auto}
+}
+#f30Clock:not(.open)>.row{display:none}
+#f30Clock .clock-toggle{margin-top:6px}

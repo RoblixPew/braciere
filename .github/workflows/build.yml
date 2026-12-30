@@ -6,7 +6,7 @@ name: Build Braciere
 # Le build NON sono firmate: vedi README.md per gli avvisi di
 # "sviluppatore non verificato" e per come firmare/notarizzare.
 # Avvio: push su main, manuale (Actions -> Build Braciere -> Run workflow)
-# oppure push di un tag di versione, es. v4.1.1.
+# oppure push di un tag di versione, es. v4.2.0.
 on:
   workflow_dispatch:
   push:
@@ -39,6 +39,14 @@ jobs:
             echo "::error::Il tag ${GITHUB_REF_NAME} non corrisponde a v$VERSION di tauri.conf.json"
             exit 1
           fi
+
+      - name: Ricompila frontend e pagina Sessione dai sorgenti
+        run: node tools/build.js
+
+      - name: Frontend generato aggiornato (dist, docs, sessione)
+        run: |
+          git diff --exit-code -- dist/braciere.html docs/index.html docs/sessione modules dist/braciere-modules.bundle.js
+          test -z "$(git status --porcelain -- docs/sessione)"
 
       - name: Frontend desktop e GitHub Pages identici
         run: cmp dist/braciere.html docs/index.html

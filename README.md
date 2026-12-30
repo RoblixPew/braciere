@@ -10,17 +10,28 @@
 </p>
 
 <p align="center">
-  <b>Versione 4.1.1</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA) · 🌐 Web<br>
+  <b>Versione 4.2.0</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA/APK) · 🌐 Web<br>
   Codice sotto licenza <a href="LICENSE">MIT</a> © 2026 RoblixPew
 </p>
 
-## ▶️ [Gioca online](https://roblixpew.github.io/braciere/) · 📱 [Entra come giocatore](https://roblixpew.github.io/braciere/#giocatori) · ⬇️ [Scarica l'app](https://github.com/RoblixPew/braciere/releases/latest)
+## ▶️ [Gioca online](https://roblixpew.github.io/braciere/) · 📱 [Entra come giocatore](https://roblixpew.github.io/braciere/sessione/) · ⬇️ [Scarica l'app](https://github.com/RoblixPew/braciere/releases/latest)
 
 **DM in 3 passi:** 1) apri Braciere online o l'app desktop · 2) **Sessione** → avvia e mostra QR/codice · 3) rivela la mappa e gioca.
 **Giocatori in 3 passi:** 1) inquadra il QR o apri il link giocatori · 2) nome + codice · 3) scegli il personaggio e gioca dal telefono.
 
-> ℹ️ Nessuno screenshot dell'app è ancora nel repository: l'immagine qui
-> sopra è l'icona ufficiale (`docs/icon.svg`).
+![Mappa del DM con pedine, nebbia e orologio di mondo](docs/screenshot/01-mappa-dm.png)
+
+## 📸 Screenshot
+
+| | |
+|---|---|
+| ![Mappa del DM](docs/screenshot/01-mappa-dm.png) **Mappa del DM** | ![Dadi 3D](docs/screenshot/02-dadi-3d.png) **Dadi 3D** |
+| ![Scheda personaggio](docs/screenshot/03-scheda-personaggio.png) **Scheda personaggio** | ![Sessione e QR](docs/screenshot/04-sessione-qr.png) **Sessione, QR e giocatori** |
+| ![Giocatore sul telefono](docs/screenshot/05-giocatore-telefono.png) **Giocatore sul telefono** | ![Mostri e magie](docs/screenshot/06-mostri-magie.png) **Mostri e magie** |
+| ![Editor mappa](docs/screenshot/08-editor-mappa.png) **Editor mappa** | ![Guida DM](docs/screenshot/09-guida-dm.png) **Guida del DM** |
+
+Le immagini sono scattate sulla build 4.2.0 con dati di scena generici;
+altri scatti sono in [`docs/screenshot/`](docs/screenshot/).
 
 ## ✨ Funzioni
 
@@ -94,17 +105,21 @@ sotto, in «Avvisi "sviluppatore non verificato" e firma»).
    dopo la prima apertura) e si aggiorna da sola alla riapertura.
 
 Su iPhone/iPad: Safari → **Condividi → Aggiungi a Home**. I giocatori
-non devono installare nulla: basta il link con QR/codice.
+non devono installare nulla: basta il link con QR/codice. Su Android
+arm64 c'è anche l'APK **Braciere Sessioni** (solo pagina giocatori,
+accanto all'APK storico): dettagli in
+[`docs/apk-android-it.md`](docs/apk-android-it.md).
 
 ## 📱 Sessione giocatori: QR e codice
 
 1. **DM**: apri **Sessione giocatori**, avvia la sessione e mostra il
    **QR** o detta il **codice** (formato `XXXXX-XXXXX`).
 2. **Giocatori**: inquadrano il QR oppure aprono
-   [il link giocatori](https://roblixpew.github.io/braciere/#giocatori),
+   [la pagina Sessione](https://roblixpew.github.io/braciere/sessione/),
    inseriscono nome e codice e scelgono il personaggio (con approvazione
    del DM o libera, impostabile in Sessione). Con `#join=CODICE` in fondo
-   all'indirizzo il codice è già compilato.
+   all'indirizzo il codice è già compilato. La vecchia vista `#giocatori`
+   resta disponibile per compatibilità.
 3. Ogni giocatore vede la mappa rivelata, muove **solo la propria
    pedina** e consulta la propria scheda. Mai schede altrui, note del DM,
    spilli segreti, mostri nascosti o HP esatti dei mostri.
@@ -119,6 +134,18 @@ Braciere, in Sessione.
 
 Dettaglio completo (passi, cosa vedono i giocatori, limiti onesti) più
 sotto, in «Sessione giocatori collegati».
+
+## 🆕 Novità della 4.2.0 — Sessione dedicata, mappa 3D e preset
+- **Pagina Sessione separata** su GitHub Pages: [braciere/sessione/](https://roblixpew.github.io/braciere/sessione/) è un'app leggera progettata da zero per i giocatori (ingresso con codice, mappa, pedina, scheda, dadi, chat, segni); QR e link d'invito ora puntano lì. La pagina principale resta il tavolo del DM.
+- **APK Braciere Sessioni**: build Android arm64 solo per i giocatori (pagina Sessione dedicata), accanto all'APK Android storico.
+- **Mappa 3D**: trascina sul vuoto per ruotare, tasto destro/centrale/Maiusc per spostare la vista, rotella/pizzico per lo zoom verso il cursore, pulsanti −/+, clic per spostare la pedina selezionata, scala e porta cliccabili, aiuto aggiornato.
+- **Preset mappa**: dal pulsante Preset della mappa aggiungi Dungeon, Isola, Città o Natura con seme riproducibile; «Dungeon a piani» genera 2–4 piani collegati da scale (clic sulla scala in 2D o 3D) con posizioni delle pedine ricordate per piano.
+- **Orologio**: trascinabile, comprimibile, richiudibile, staccabile in una finestra separata (sparisce dalla mappa) e con avanzamento automatico opzionale; si riapre dal pulsante nella barra mappa.
+- **Barra campagna**: visibile solo nella scheda Campagna, niente duplicati fuori.
+- **Dadi**: agitazione con accelerometro più affidabile e sincronizzata con l'impostazione; anteprima in mano della formula preparata.
+- **Personalizzazione nuovo eroe**: campi, anteprima e azioni riallineati su desktop e mobile.
+- **Finestra Sessione**: stato aggiornato tra finestre con richiesta/risposta e soglia più tollerante per i timer in background (niente più «Sessione forse chiusa» per falsi positivi).
+- **Codice modulare**: sorgenti in `src/` (HTML, CSS e JS divisi per area), ricomposti da `tools/build.js` in `dist/braciere.html` e `docs/index.html`; la pagina Sessione vive in `src/session/`.
 
 ## 🆕 Novità della 4.1.1 — correzioni sessione, mappa e 3D
 - Sincronizzazione tra finestre staccate corretta: canale invito (`braciere-slice-g-invito`) e stato sessione autorizzati dal guscio; niente più avvisi «canale non consentito» né «Sessione forse chiusa» quando la finestra DM è in background.
@@ -322,7 +349,7 @@ Le versioni precedenti, dalla più recente alla più vecchia:
   `LICENSE`, testo anche in Archivio); contenuti SRD con attribuzione
   Creative Commons separata (vedi sotto).
 - **Braciere sul web (GitHub Pages)**: https://roblixpew.github.io/braciere/
-  I giocatori aprono https://roblixpew.github.io/braciere/#giocatori dal
+  I giocatori aprono https://roblixpew.github.io/braciere/sessione/ dal
   telefono/browser, inseriscono nome e codice sessione e entrano senza
   account e senza installare nulla. Con `#join=CODICE` in fondo
   all'indirizzo il codice è già compilato.
@@ -494,9 +521,11 @@ del DM deve restare aperta: se la chiudi, la sessione finisce.
 
 ### Passi dei giocatori
 
-1. Apri **Braciere dal web** con `#giocatori` in fondo all'indirizzo,
-   oppure apri direttamente il link/QR ricevuto dal DM (il codice è
-   già compilato).
+1. Apri la pagina **Sessione** di Braciere dal web
+   (https://roblixpew.github.io/braciere/sessione/, oppure l'APK
+   «Braciere Sessioni» su Android arm64), oppure apri direttamente il
+   link/QR ricevuto dal DM (il codice è già compilato). La vecchia vista
+   `#giocatori` resta disponibile per compatibilità.
 2. Inserisci il **tuo nome** (o quello del personaggio) e il **codice
    sessione**, poi tocca «Entra nella sessione».
 3. La schermata si aggiorna da sola. Se cade la connessione, Braciere
@@ -743,28 +772,40 @@ campagna oltre i 50 MB vengono rifiutati con un errore esplicito.
 braciere/
 ├── LICENSE                 # licenza MIT del codice Braciere
 ├── README.md
+├── src/                    # SORGENTI modulari del frontend (4.2.0)
+│   ├── index.template.html # HTML + marker /*@include styles|js|shared */
+│   ├── styles/             # 13 fogli CSS divisi per area
+│   ├── js/                 # 43 script divisi (core, mappa, schede, dadi,
+│   │                       # sessione, 3D, preset, UI, slice storiche)
+│   ├── shared/session-core.js # protocollo, codici, peer-id e ICE/TURN condivisi
+│   └── session/            # pagina Sessione autonoma per i giocatori
 ├── dist/
 │   ├── index.html          # guscio iframe (evita la collisione isTauri)
-│   ├── braciere.html       # frontend Braciere (file unico autocontenuto)
+│   ├── braciere.html       # frontend ricomposto da tools/build.js
 │   └── braciere-modules.bundle.js  # bundle generato dai moduli
 ├── modules/                # moduli puri estratti (generati, non a mano)
 │   └── core.js, dice.js, state.js, combat.js, snapshot.js, sync.js,
 │       migrations.js
 ├── tools/
+│   ├── build.js            # src/ -> dist/braciere.html + docs/index.html
+│   │                       # + docs/sessione/
 │   └── extract.js          # estrattore/verificatore moduli (--check, --bundle)
 ├── tests/                  # test JavaScript (node --test tests/*.test.js)
 ├── docs/                   # GitHub Pages + PWA
 │   ├── index.html          # Braciere web (copia identica di dist/braciere.html)
+│   ├── sessione/           # pagina giocatori pubblicata (generata da src/session)
 │   ├── manifest.webmanifest, sw.js, icon.svg, icon-192.png, icon-512.png
 │   ├── setup-cloudflare-it.md  # guida relay TURN gratuito
 │   ├── worker-cloudflare.js    # Worker credenziali TURN + sync
 │   ├── aggiornamenti-firmati.md
+│   ├── screenshot/             # screenshot reali 4.2.0 (README/PWA)
 │   ├── apk-android-it.md       # guida APK Android
 │   └── guida/                  # architettura, audit UI, guida rapida, firma
 ├── src-tauri/
 │   ├── Cargo.toml          # crate Rust dell'app
 │   ├── build.rs
 │   ├── tauri.conf.json     # nome, identifier, versione, associazione .braciere
+│   ├── tauri.sessions.conf.json  # override APK «Braciere Sessioni»
 │   ├── capabilities/       # permessi Tauri 2 (ACL)
 │   ├── icons/              # icona sorgente 1024px + set completo
 │   └── src/
@@ -773,8 +814,9 @@ braciere/
 │       └── lib.rs          # finestre, comandi campagne/backup/recenti,
 │                           # vista giocatori, export, link esterni, test
 └── .github/workflows/
-    ├── build.yml           # verifica JS + installer Mac/Windows/Linux
-    └── android.yml         # APK Android arm64 (versione da tauri.conf.json)
+    ├── build.yml           # build src/ + verifica + installer Mac/Windows/Linux
+    ├── android.yml         # APK Android arm64 storico (versione da tauri.conf.json)
+    └── android-session.yml # APK Android arm64 «Braciere Sessioni» (giocatori)
 ```
 
 ## Compilare in locale
@@ -792,10 +834,18 @@ Test della logica Rust (nomi file, rotazione backup, recenti, argomenti):
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-Test JavaScript (moduli, dadi, combattimento, snapshot, sync, versione e
-release; serve solo Node.js, nessuna dipendenza npm):
+Ricompilare il frontend dopo aver modificato i sorgenti in `src/`:
 
 ```bash
+node tools/build.js
+# scrive dist/braciere.html, docs/index.html e docs/sessione/
+```
+
+Test JavaScript (moduli, dadi, combattimento, snapshot, sync, versione,
+Sessione e release; serve solo Node.js, nessuna dipendenza npm):
+
+```bash
+node tools/build.js
 node tools/extract.js --check
 node --test tests/*.test.js
 ```
@@ -851,7 +901,7 @@ tutti i test JavaScript passino:
 1. Crea un repository GitHub e carica il contenuto di questa cartella
    (la cartella `.github/` deve stare alla radice del repository).
 2. Vai su **Actions → Build Braciere → Run workflow**
-   (oppure crea un tag `v4.1.1` e fai push: parte da sola; il tag deve
+   (oppure crea un tag `v4.2.0` e fai push: parte da sola; il tag deve
    corrispondere alla versione in `src-tauri/tauri.conf.json`).
 3. A fine run, scarica gli artifact `Braciere-macOS universal`,
    `Braciere-Windows` e `Braciere-Linux`: dentro trovi `.dmg`, `.msi` /
@@ -862,9 +912,12 @@ disposizione: ogni installer va compilato sul suo sistema operativo.
 
 Il workflow separato `.github/workflows/android.yml` produce l'APK
 Android **solo arm64** (release, firmato con `apksigner`, sotto 80 MB) e
-lo allega alla release della versione corrente. La versione e il nome
-dell'asset sono letti dinamicamente da `src-tauri/tauri.conf.json`
-(`Braciere_<versione>_android-arm64.apk`); i dettagli sono in
+lo allega alla release della versione corrente; `.github/workflows/android-session.yml`
+produce l'APK **Braciere Sessioni** solo per i giocatori usando
+`src-tauri/tauri.sessions.conf.json` e `docs/sessione`. La versione e i
+nomi degli asset sono letti dinamicamente da `src-tauri/tauri.conf.json`
+(`Braciere_<versione>_android-arm64.apk` e
+`Braciere_Sessioni_<versione>_android-arm64.apk`); i dettagli sono in
 [`docs/apk-android-it.md`](docs/apk-android-it.md).
 
 ## Avvisi "sviluppatore non verificato" e firma

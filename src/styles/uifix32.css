@@ -1,0 +1,86 @@
+
+/* ===== 3.2 correzioni da verifica visiva ===== */
+/* 1) Controlli flottanti mappa/chat: solo in vista Mappa (DM).
+   Fuori mappa coprivano contenuti di Schede/Magie/ecc. */
+body:not([data-view="mappa"]) .b30-tools,
+body:not([data-view="mappa"]) .b30-fab,
+body:not([data-view="mappa"]) .b30-panel,
+body:not([data-view="mappa"]) .b30-dice{display:none!important}
+html.b32-join .b30-tools{left:calc(10px + env(safe-area-inset-left,0px));
+  bottom:calc(var(--b32-tabbar,64px) + 10px);max-width:calc(100vw - 20px)}
+/* 2) Barra 2D/3D e calendario/orologio: niente sovrapposizione.
+   Orologio a sinistra sotto il badge mappa, barra 3D a destra;
+   su schermi stretti l'orologio si compatta e scende. */
+.f30-clock{left:12px;right:auto;top:12px;max-width:min(270px,62vw);
+  border-radius:14px;backdrop-filter:blur(8px)}
+.f30-player-clock{left:12px!important;top:12px!important;right:auto!important;
+  max-width:min(300px,58vw);padding:7px 11px;border-radius:999px;
+  background:rgba(24,17,10,.82);border:1px solid rgba(255,176,66,.35);
+  color:#f6e8cb;font-weight:800;font-size:13px;line-height:1.2;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  pointer-events:none;backdrop-filter:blur(8px)}
+.b3d-bar{max-width:calc(100% - 20px);flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:760px){
+  .f30-clock{top:8px;bottom:auto;left:8px;max-width:min(230px,58vw);
+    padding:6px 9px}
+  .f30-player-clock{left:8px!important;top:calc(8px + env(safe-area-inset-top,0px))!important;
+    max-width:52vw;font-size:12px}
+  .f30-clock .when{font-size:13.5px}
+  .f30-clock .row .btn{min-height:36px;padding:4px 8px}
+  .b3d-bar{top:8px;right:8px}
+}
+/* 3) Salvataggio: solo fiamma fissa in alto, nessuna pillola */
+.f30-autosave-pill{display:none!important}
+#autosaveLbl{flex:0 0 34px;width:34px;height:34px}
+@media (max-width:1023px){#autosaveLbl{flex-basis:30px;width:30px;
+  height:30px}}
+/* 5) Vassoio dadi: controlli sempre sopra la piega */
+body[data-view="dadi"] #diceStage3d{height:clamp(210px,36dvh,400px)!important}
+body[data-view="dadi"][data-dice-essential="1"] #diceStage3d{
+  height:clamp(250px,44dvh,520px)!important}
+#tab-dadi #diceFormulaCard{position:sticky;bottom:0;z-index:5;
+  box-shadow:0 -8px 24px rgba(0,0,0,.18)}
+@media (max-width:760px){
+  body[data-view="dadi"] #diceStage3d{height:clamp(190px,32dvh,320px)!important}
+}
+/* 6) Giocatori: safe-area completa, contrasto, pulsanti non enormi */
+html.b32-join button,html.b32-join .btn,html.b32-join input,
+html.b32-join select,html.b32-join textarea{min-height:44px}
+html.b32-join .join-card{max-height:calc(100dvh - env(safe-area-inset-top,0px)
+  - env(safe-area-inset-bottom,0px) - 28px);overflow-y:auto;padding:20px 18px}
+html.b32-join .join-card input#joinCodeInput{min-height:54px;font-size:24px}
+html.b32-join .join-card input#joinNameInput{min-height:48px}
+html.b32-join #joinBtn{min-height:52px}
+.b32-steps li{color:#d8c49c}
+.b32-perm{color:#e6d3ab}
+.b32-perm.off{color:#ffc4b3}
+.b32-tabbar button{min-height:50px}
+html.b32-join .b3d-bar{top:calc(8px + env(safe-area-inset-top,0px))!important;
+  left:calc(8px + env(safe-area-inset-left,0px))!important}
+html.b32-join .b3d-bar button{min-width:48px;min-height:44px}
+html.b32-join .b3d-panel{left:calc(8px + env(safe-area-inset-left,0px))!important;
+  right:auto!important;width:auto;max-width:min(340px,calc(100vw - 16px));
+  bottom:calc(var(--b32-tabbar,64px) + 8px + env(safe-area-inset-bottom,0px))!important}
+html.b32-join .b3d-panel.open{width:min(340px,calc(100vw - 16px))}
+html.b32-join .f30-player-clock{top:calc(8px + env(safe-area-inset-top,0px));
+  left:calc(8px + env(safe-area-inset-left,0px))}
+/* 7) Select: mai schiacciate/troncate senza rimedio */
+select{max-width:100%;min-width:0;text-overflow:ellipsis}
+label select,.field select{width:100%}
+.b30-form select{max-width:150px;flex:0 1 150px}
+.b3d-panel{flex-wrap:wrap;max-width:calc(100% - 20px)}
+.b3d-panel select{min-width:118px;flex:1 1 118px}
+.b3d-bar select{min-width:128px}
+.map-toolbar select,.map-tools select,.edit-bar select{
+  flex:1 1 150px;min-width:130px}
+.token-quick select{flex:1 1 170px;min-width:150px}
+@media (max-width:760px){
+  select{font-size:16px}
+  .b30-form{flex-wrap:wrap}.b30-form select{flex:1 1 100%;max-width:none}
+}
+/* 8) Sessione: controlli duplicati rimossi dalla vista.
+   Partita (in Sessione) è il posto canonico avvia/copia/rigenera/
+   chiudi; la card in Archivio resta per relay e diagnostica.
+   «Stacca iniziativa» duplicava «Stacca sessione». */
+#sessionStartBtn,#sessionCopyBtn,#sessionRegenBtn,#sessionStopBtn,
+[data-detach="iniziativa"]{display:none!important}

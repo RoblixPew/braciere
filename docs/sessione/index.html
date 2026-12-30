@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#17100b">
+<title>Braciere — Sessioni</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="bs-body">
+<div id="app" class="app">
+
+  <!-- ============ INGRESSO ============ -->
+  <section id="joinView" class="screen join-screen" aria-label="Entra nella sessione">
+    <div class="join-card">
+      <div class="brand-mark" aria-hidden="true">🔥</div>
+      <h1>Braciere <small>Sessioni</small></h1>
+      <p class="join-sub">Entra al tavolo del DM. Nessun account: solo il codice della sessione e il tuo nome.</p>
+
+      <form id="joinForm" autocomplete="off" novalidate>
+        <label for="joinCode">Codice sessione</label>
+        <input id="joinCode" name="code" type="text" inputmode="text" autocapitalize="characters"
+               spellcheck="false" maxlength="11" placeholder="ABCDE-FGHJK"
+               aria-describedby="joinCodeHint">
+        <p class="hint" id="joinCodeHint">10 caratteri, con o senza trattino. Lo trovi sul QR o sulla finestra del DM.</p>
+
+        <label for="joinName">Il tuo nome</label>
+        <input id="joinName" name="name" type="text" maxlength="40" autocomplete="nickname"
+               placeholder="Es. Lyra" aria-describedby="joinNameHint">
+        <p class="hint" id="joinNameHint">È il nome che il DM e il gruppo vedranno in chat e sulla mappa.</p>
+
+        <button type="submit" class="btn primary big" id="joinBtn">Entra nella sessione</button>
+      </form>
+
+      <p id="joinStatus" class="join-status" role="status" aria-live="polite"></p>
+
+      <details class="join-more" id="joinMore">
+        <summary>Problemi di collegamento? Diagnostica e relay</summary>
+        <div class="diag-box">
+          <p class="hint">Il collegamento è diretto tra te e il DM (WebRTC). Se la tua rete mobile
+            blocca la connessione diretta, Braciere prova automaticamente il relay TURN.</p>
+          <label for="turnEndpoint">Relay TURN dedicato (opzionale)</label>
+          <div class="inline-row">
+            <input id="turnEndpoint" type="url" placeholder="https://…/credenziali-turn" spellcheck="false">
+            <button type="button" class="btn small" id="turnSaveBtn">Salva</button>
+          </div>
+          <p class="hint" id="turnSavedHint"></p>
+          <pre id="diagLog" class="diag-log" aria-label="Diagnostica collegamento"></pre>
+          <div class="inline-row">
+            <button type="button" class="btn small" id="diagCopyBtn">Copia diagnostica</button>
+            <button type="button" class="btn small" id="diagClearBtn">Pulisci</button>
+          </div>
+        </div>
+      </details>
+
+      <p class="join-foot">Sei il DM? <a href="../" target="_blank" rel="noopener">Apri Braciere per il tavolo</a>.</p>
+    </div>
+  </section>
+
+  <!-- ============ SESSIONE ============ -->
+  <section id="sessionView" class="session-screen" hidden aria-label="Sessione in corso">
+    <header class="s-topbar">
+      <div class="s-brand">
+        <span class="flame" aria-hidden="true">🔥</span>
+        <div class="s-titles">
+          <span class="s-campaign" id="sCampaign">Braciere</span>
+          <span class="s-mapname" id="sMapName">In attesa del tavolo…</span>
+        </div>
+      </div>
+      <div class="s-meta">
+        <span class="pill" id="sRound" hidden>Round 1</span>
+        <span class="pill" id="sClock" hidden></span>
+        <span class="conn-pill" id="connPill"><i class="dot"></i><span id="connText">Collegamento…</span></span>
+      </div>
+      <div class="s-actions">
+        <button type="button" class="btn small" id="leaveBtn" title="Esci dalla sessione">Esci</button>
+      </div>
+    </header>
+
+    <div class="s-toast" id="sToast" role="status" aria-live="polite" hidden></div>
+
+    <main class="s-layout">
+      <div class="s-map-col">
+        <div class="map-wrap" id="mapWrap">
+          <canvas id="mapCanvas" aria-label="Mappa della sessione"></canvas>
+          <div class="tokens-layer" id="tokensLayer"></div>
+          <div class="map-tools" role="group" aria-label="Strumenti mappa">
+            <button type="button" class="mbtn" id="zoomOutBtn" aria-label="Riduci zoom">−</button>
+            <span class="zoom-label" id="zoomLabel" aria-hidden="true">100%</span>
+            <button type="button" class="mbtn" id="zoomInBtn" aria-label="Aumenta zoom">+</button>
+            <button type="button" class="mbtn text" id="fitBtn">Adatta</button>
+          </div>
+          <div class="mark-tools" role="group" aria-label="Segnali sulla mappa">
+            <button type="button" class="mbtn" data-mark-tool="ping" aria-pressed="false" title="Ping sulla mappa">◎</button>
+            <button type="button" class="mbtn" data-mark-tool="freccia" aria-pressed="false" title="Freccia">➜</button>
+            <button type="button" class="mbtn" data-mark-tool="disegno" aria-pressed="false" title="Disegna">✎</button>
+            <button type="button" class="mbtn" data-mark-tool="" aria-pressed="true" title="Muovi la mappa">✥</button>
+            <button type="button" class="mbtn" id="clearMarksBtn" title="Pulisci i miei segni" aria-label="Pulisci i miei segni">✕</button>
+          </div>
+          <div class="map-hint" id="mapHint">Trascina per muovere · pizzico o rotella per lo zoom · trascina la tua pedina per spostarla</div>
+          <div class="dm-dice-tray" id="dmDiceTray" hidden aria-live="polite">
+            <div class="dm-dice-head"><span id="dmDiceTitle">Dadi del DM</span><span id="dmDiceResult"></span></div>
+            <div class="dm-dice-stage" id="dmDiceStage"></div>
+          </div>
+        </div>
+        <div class="map-caption" id="mapCaption"></div>
+      </div>
+
+      <aside class="s-side" id="sidePanel">
+        <nav class="s-tabs" role="tablist" aria-label="Pannelli del giocatore">
+          <button type="button" role="tab" class="s-tab" data-tab="sheet" aria-selected="true">Scheda</button>
+          <button type="button" role="tab" class="s-tab" data-tab="dice" aria-selected="false">Dadi</button>
+          <button type="button" role="tab" class="s-tab" data-tab="chat" aria-selected="false">Chat <span class="badge" id="chatBadge" hidden>0</span></button>
+          <button type="button" role="tab" class="s-tab" data-tab="table" aria-selected="false">Tavolo</button>
+        </nav>
+
+        <div class="s-panel" id="panel-sheet" data-panel="sheet">
+          <div id="sheetContent" class="sheet-content">
+            <p class="empty">In attesa del personaggio…</p>
+          </div>
+        </div>
+
+        <div class="s-panel" id="panel-dice" data-panel="dice" hidden>
+          <h3>I tuoi dadi</h3>
+          <div class="dice-grid" id="diceButtons">
+            <button type="button" class="dbtn" data-roll="1d20">d20</button>
+            <button type="button" class="dbtn" data-roll="1d12">d12</button>
+            <button type="button" class="dbtn" data-roll="1d10">d10</button>
+            <button type="button" class="dbtn" data-roll="1d8">d8</button>
+            <button type="button" class="dbtn" data-roll="1d6">d6</button>
+            <button type="button" class="dbtn" data-roll="1d4">d4</button>
+          </div>
+          <label for="rollName">Nome del tiro (facoltativo)</label>
+          <input id="rollName" type="text" maxlength="80" placeholder="Es. Attacco, Danni, Salvezza">
+          <div class="chip-row" id="rollChips">
+            <button type="button" class="chip" data-roll-chip="Attacco">Attacco</button>
+            <button type="button" class="chip" data-roll-chip="Danni">Danni</button>
+            <button type="button" class="chip" data-roll-chip="Salvezza">Salvezza</button>
+            <button type="button" class="chip" data-roll-chip="Prova">Prova</button>
+            <button type="button" class="chip" data-roll-chip="Iniziativa">Iniziativa</button>
+          </div>
+          <label for="rollFormula">Formula personalizzata</label>
+          <div class="inline-row">
+            <input id="rollFormula" type="text" maxlength="40" placeholder="Es. 2d6+3, 4d6kh3">
+            <button type="button" class="btn primary" id="rollCustomBtn">Tira</button>
+          </div>
+          <p class="hint" id="dicePermissionHint">Il tiro viene eseguito dal tavolo del DM e compare a tutti negli ultimi tiri.</p>
+          <h3>Ultimi tiri</h3>
+          <ul class="roll-list" id="historyList"></ul>
+        </div>
+
+        <div class="s-panel" id="panel-chat" data-panel="chat" hidden>
+          <div class="chat-head">
+            <h3>Chat del tavolo</h3>
+            <select id="chatScope" aria-label="Destinatario del messaggio">
+              <option value="gruppo">Tutti</option>
+              <option value="dm">Sussurro al DM</option>
+            </select>
+          </div>
+          <div class="chat-log" id="chatLog" role="log" aria-live="polite"></div>
+          <form class="chat-form" id="chatForm">
+            <input id="chatInput" type="text" maxlength="500" placeholder="Scrivi al gruppo…" autocomplete="off" aria-label="Messaggio chat">
+            <button type="submit" class="btn primary" id="chatSendBtn">Invia</button>
+          </form>
+        </div>
+
+        <div class="s-panel" id="panel-table" data-panel="table" hidden>
+          <h3>Iniziativa</h3>
+          <ol class="init-list" id="initList"></ol>
+          <div id="handoutsArea"></div>
+        </div>
+      </aside>
+    </main>
+
+    <div class="pick-overlay" id="pickOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+      <div class="pick-card">
+        <h2 id="pickTitle">Scegli il tuo personaggio</h2>
+        <p class="hint" id="pickSub">Il DM ha preparato questi eroi per il gruppo.</p>
+        <div class="pick-grid" id="pickGrid"></div>
+        <p class="pick-msg" id="pickMsg" role="status"></p>
+        <button type="button" class="btn small" id="pickCancelBtn" hidden>Annulla richiesta</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="peerjs.min.js"></script>
+<script src="js/session-core.js"></script>
+<script src="js/protocol.js"></script>
+<script src="js/net.js"></script>
+<script src="js/map.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

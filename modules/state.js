@@ -20,7 +20,7 @@ function configure(deps) {
   if (deps && deps.showGlobalToast) showGlobalToast = deps.showGlobalToast;
 }
 
-/* [verbatim] V22_LIGHT_PRESETS — index.html:33814 */
+/* [verbatim] V22_LIGHT_PRESETS — index.html:34155 */
 var V22_LIGHT_PRESETS = {
   none:       { label:"Nessuna luce", radius:0, minutes:null },
   torcia:     { label:"Torcia",       radius:4, minutes:60 },
@@ -29,20 +29,20 @@ var V22_LIGHT_PRESETS = {
   buio:       { label:"Buio magico",  radius:3, minutes:10 }
 };
 
-/* [verbatim] V22_LIGHT_KINDS — index.html:33821 */
+/* [verbatim] V22_LIGHT_KINDS — index.html:34162 */
 var V22_LIGHT_KINDS = Object.keys(V22_LIGHT_PRESETS);
 
-/* [verbatim] V22_ELEV_MIN — index.html:33823 */
+/* [verbatim] V22_ELEV_MIN — index.html:34164 */
 var V22_ELEV_MIN = -30, V22_ELEV_MAX = 60;
 
-/* [verbatim] v22Clamp — index.html:33825 */
+/* [verbatim] v22Clamp — index.html:34166 */
 function v22Clamp(v, lo, hi){
   v = +v;
   if(!isFinite(v)) v = lo;
   return Math.min(hi, Math.max(lo, v));
 }
 
-/* [verbatim] v22SanitizeLight — index.html:33832 */
+/* [verbatim] v22SanitizeLight — index.html:34173 */
 function v22SanitizeLight(raw){
   raw = (raw && typeof raw === "object") ? raw : {};
   var kind = V22_LIGHT_KINDS.indexOf(raw.kind) >= 0 ? raw.kind : "none";
@@ -63,19 +63,19 @@ function v22SanitizeLight(raw){
   };
 }
 
-/* [verbatim] v22SanitizeElev — index.html:33851 */
+/* [verbatim] v22SanitizeElev — index.html:34192 */
 function v22SanitizeElev(raw){
   if(!isFinite(raw)) return 0;
   return Math.round(v22Clamp(+raw, V22_ELEV_MIN, V22_ELEV_MAX) * 2) / 2;
 }
 
-/* [verbatim] profBonus — index.html:9774 */
+/* [verbatim] profBonus — index.html:9780 */
 function profBonus(level){ return 2 + Math.floor((clamp(level,1,20)-1)/4); }
 
-/* [verbatim] statMod — index.html:9775 */
+/* [verbatim] statMod — index.html:9781 */
 function statMod(score){ return Math.floor((score-10)/2); }
 
-/* [verbatim] defaultCharacters — index.html:9777 */
+/* [verbatim] defaultCharacters — index.html:9783 */
 function defaultCharacters(){
   return [
     { id:uid(), name:"Kael Brumafosca", cls:"Ranger mezzelfo", level:3, color:PALETTE[2],
@@ -105,7 +105,7 @@ function defaultCharacters(){
   ];
 }
 
-/* [verbatim] defaultState — index.html:9805 */
+/* [verbatim] defaultState — index.html:9811 */
 function defaultState(){
   return {
     v:1,
@@ -150,14 +150,14 @@ function defaultState(){
   };
 }
 
-/* [verbatim] numField — index.html:9854 */
+/* [verbatim] numField — index.html:9860 */
 function numField(v, d){
   if(typeof v === "number" && isFinite(v)) return v;
   if(typeof v === "string" && v.trim() !== "" && isFinite(+v)) return +v;
   return d;
 }
 
-/* [verbatim] sliceText — index.html:9860 */
+/* [verbatim] sliceText — index.html:9866 */
 function sliceText(v, n){
   var t = String(v == null ? "" : v);
   if(t.length <= n) return t;
@@ -167,7 +167,7 @@ function sliceText(v, n){
   return t;
 }
 
-/* [verbatim] capReached — index.html:9871 */
+/* [verbatim] capReached — index.html:9877 */
 function capReached(list, cap, what){
   if(list.length < cap) return false;
   if(typeof showGlobalToast === "function")
@@ -176,7 +176,7 @@ function capReached(list, cap, what){
   return true;
 }
 
-/* [verbatim] sanitizeLook3d — index.html:9881 */
+/* [verbatim] sanitizeLook3d — index.html:9887 */
 function sanitizeLook3d(raw){
   if(!raw || typeof raw !== "object") return undefined;
   var id = function(v){
@@ -202,7 +202,7 @@ function sanitizeLook3d(raw){
   return Object.keys(out).length ? out : undefined;
 }
 
-/* [verbatim] sanitizeCharacter — index.html:9905 */
+/* [verbatim] sanitizeCharacter — index.html:9911 */
 function sanitizeCharacter(c, i){
   var d = defaultCharacters()[0];
   c = (c && typeof c === "object") ? c : {};
@@ -282,7 +282,7 @@ function sanitizeCharacter(c, i){
   return out;
 }
 
-/* [verbatim] sanitizeDrawing — index.html:9989 */
+/* [verbatim] sanitizeDrawing — index.html:9995 */
 function sanitizeDrawing(raw){
   var out = { objects: [] };
   if(!raw || !Array.isArray(raw.objects)) return out;
@@ -309,6 +309,17 @@ function sanitizeDrawing(raw){
       if(o.type === "oggetto"){
         obj.kind = OBJECT_KINDS.indexOf(o.kind) >= 0 ? o.kind : "cassa";
         obj.size = clamp(isFinite(o.size)?+o.size:50, 16, 300);
+        /* 4.2: scala collegata a un altro piano/mappa (mappe a piani) */
+        if(obj.kind === "scala" && o.link && typeof o.link === "object" &&
+           typeof o.link.mapId === "string" &&
+           /^[A-Za-z0-9_-]{1,64}$/.test(o.link.mapId)){
+          obj.link = {
+            mapId: o.link.mapId,
+            x: clamp(isFinite(o.link.x) ? +o.link.x : 0, 0, 8000),
+            y: clamp(isFinite(o.link.y) ? +o.link.y : 0, 0, 8000),
+            label: String(o.link.label || "").slice(0, 60)
+          };
+        }
       }
       if(o.type === "etichetta"){
         obj.secret = o.secret === true;
@@ -331,7 +342,7 @@ function sanitizeDrawing(raw){
   return out;
 }
 
-/* [verbatim] sanitizeMap — index.html:10036 */
+/* [verbatim] sanitizeMap — index.html:10053 */
 function sanitizeMap(raw, fallback){
   if(!raw || typeof raw !== "object") return fallback;
   var type = raw.type === "image" && typeof raw.image === "string" &&
@@ -350,7 +361,7 @@ function sanitizeMap(raw, fallback){
   return m;
 }
 
-/* [verbatim] sanitizeInitiative — index.html:10053 */
+/* [verbatim] sanitizeInitiative — index.html:10070 */
 function sanitizeInitiative(raw, characters, creatures){
   var out = { entries: [], activeId: null, round: 1 };
   if(!raw || typeof raw !== "object") return out;
@@ -404,7 +415,7 @@ function sanitizeInitiative(raw, characters, creatures){
   return out;
 }
 
-/* [verbatim] presetMonsters — index.html:10107 */
+/* [verbatim] presetMonsters — index.html:10124 */
 function presetMonsters(){
   function mon(name, type, cr, ac, hp, speed, color, stats, saves, attacks, traits, prof){
     var saveProf = {};
@@ -466,7 +477,7 @@ function presetMonsters(){
   ];
 }
 
-/* [verbatim] v22ProvenanceFields — index.html:10167 */
+/* [verbatim] v22ProvenanceFields — index.html:10184 */
 function v22ProvenanceFields(raw){
   if(!raw || raw.homebrew !== true) return {};
   return { homebrew:true,
@@ -474,7 +485,7 @@ function v22ProvenanceFields(raw){
     license:String(raw.license || "Licenza non dichiarata").slice(0,120) };
 }
 
-/* [verbatim] sanitizeMonster — index.html:10173 */
+/* [verbatim] sanitizeMonster — index.html:10190 */
 function sanitizeMonster(m, i){
   m = (m && typeof m === "object") ? m : {};
   var out = {
@@ -512,7 +523,7 @@ function sanitizeMonster(m, i){
   return out;
 }
 
-/* [verbatim] sanitizeCreature — index.html:10209 */
+/* [verbatim] sanitizeCreature — index.html:10226 */
 function sanitizeCreature(c, i){
   c = (c && typeof c === "object") ? c : {};
   var out = {
@@ -542,7 +553,7 @@ function sanitizeCreature(c, i){
   return out;
 }
 
-/* [verbatim] sanitizeNpc — index.html:10237 */
+/* [verbatim] sanitizeNpc — index.html:10254 */
 function sanitizeNpc(n, i){
   n = (n && typeof n === "object") ? n : {};
   var numOpt = function(v, lo, hi){
@@ -576,7 +587,7 @@ function sanitizeNpc(n, i){
   };
 }
 
-/* [verbatim] sanitizeFog — index.html:10269 */
+/* [verbatim] sanitizeFog — index.html:10286 */
 function sanitizeFog(raw){
   var out = { mode:"none", ops:[] };
   if(!raw || raw.mode !== "fog" || !Array.isArray(raw.ops)) return out;
@@ -608,7 +619,7 @@ function sanitizeFog(raw){
   return out;
 }
 
-/* [verbatim] sanitizeTemplates — index.html:10299 */
+/* [verbatim] sanitizeTemplates — index.html:10316 */
 function sanitizeTemplates(raw){
   if(!Array.isArray(raw)) return [];
   return raw.slice(0,60).filter(function(t){
@@ -623,7 +634,7 @@ function sanitizeTemplates(raw){
   });
 }
 
-/* [verbatim] sanitizePins — index.html:10312 */
+/* [verbatim] sanitizePins — index.html:10329 */
 function sanitizePins(raw){
   if(!Array.isArray(raw)) return [];
   return raw.slice(0,200).filter(function(p){ return p && String(p.text||"").trim(); })
@@ -635,12 +646,12 @@ function sanitizePins(raw){
     });
 }
 
-/* [verbatim] sanitizeMapEntry — index.html:10322 */
+/* [verbatim] sanitizeMapEntry — index.html:10339 */
 function sanitizeMapEntry(raw, i){
   raw = (raw && typeof raw === "object") ? raw : {};
   var map = sanitizeMap(raw.map, { type:"sketch", seed:20261225,
     name:"Mappa", image:"", w:WORLD.w, h:WORLD.h });
-  return {
+  var entry = {
     id: typeof raw.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(raw.id) ? raw.id : uid(),
     name: String(raw.name || map.name || "Mappa").slice(0,80),
     map: map,
@@ -649,9 +660,26 @@ function sanitizeMapEntry(raw, i){
     templates: sanitizeTemplates(raw.templates),
     dmPins: sanitizePins(raw.dmPins)
   };
+  /* 4.2: posizioni delle pedine ricordate per piano/mappa (opzionale,
+     usato dalle mappe a piani con scale). */
+  if(raw.tokenPositions && typeof raw.tokenPositions === "object" &&
+     !Array.isArray(raw.tokenPositions)){
+    var tp = {}, tpN = 0;
+    Object.keys(raw.tokenPositions).slice(0, 300).forEach(function(k){
+      if(tpN >= 300) return;
+      var p = raw.tokenPositions[k];
+      if(!p || typeof p !== "object" || !isFinite(+p.x) || !isFinite(+p.y)) return;
+      tp[String(k).slice(0,80)] = {
+        x: clamp(+p.x, -4000, 12000), y: clamp(+p.y, -4000, 12000)
+      };
+      tpN++;
+    });
+    if(tpN) entry.tokenPositions = tp;
+  }
+  return entry;
 }
 
-/* [verbatim] sanitizeDiceCustom — index.html:10337 */
+/* [verbatim] sanitizeDiceCustom — index.html:10371 */
 function sanitizeDiceCustom(raw){
   if(!Array.isArray(raw)) return [];
   var hex = function(v, d){ return /^#[0-9a-f]{6}$/i.test(v || "") ? v : d; };
@@ -670,7 +698,7 @@ function sanitizeDiceCustom(raw){
   });
 }
 
-/* [verbatim] sanitizeDiary — index.html:10358 */
+/* [verbatim] sanitizeDiary — index.html:10392 */
 function sanitizeDiary(raw){
   if(!Array.isArray(raw)) return [];
   return raw.filter(function(e){
@@ -692,7 +720,7 @@ function sanitizeDiary(raw){
   });
 }
 
-/* [verbatim] sanitizeState — index.html:10378 */
+/* [verbatim] sanitizeState — index.html:10412 */
 function sanitizeState(raw){
   var s = defaultState();
   if(!raw || typeof raw !== "object") return s;
@@ -879,7 +907,7 @@ function sanitizeState(raw){
   return s;
 }
 
-/* [verbatim] parseCampaignText — index.html:16715 */
+/* [verbatim] parseCampaignText — index.html:17142 */
 function parseCampaignText(text){
   var data;
   try{ data = JSON.parse(text); }

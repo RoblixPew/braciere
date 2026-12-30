@@ -1,10 +1,11 @@
 # Checklist screenshot da catturare
 
-Stato: **nessuno screenshot dell'app nel repository** (README 4.1.1 lo
-dichiara; ci sono le icone `docs/icon-192.png`, `docs/icon-512.png`,
-`docs/icon.svg`). Servono per README, pagina release, manifest PWA
-(`screenshots`) e condivisione. Catturarli sulla build 4.1.1 definitiva,
-non su una intermedia.
+Stato: **primi screenshot reali catturati** sulla build 4.2.0 in
+`docs/screenshot/` (desktop 1440×813 e telefono 390×844, dati di scena
+generici, codice sessione del test chiuso). Restano da catturare gli
+scatti 07 e 10, la finestra aggiornamento e gli avvisi di installazione;
+la verifica visiva è stata fatta su Chrome desktop e mobile emulato,
+non su iOS (escluso dalla richiesta).
 
 ## Regole di cattura
 
@@ -23,31 +24,31 @@ non su una intermedia.
 
 ## Scatti obbligatori (README + release)
 
-- [ ] `01-mappa-dm.png` — Mappa del DM con nebbia parzialmente rivelata,
+- [x] `01-mappa-dm.png` — Mappa del DM con nebbia parzialmente rivelata,
       pedine con barre HP, toolbar visibile. È l'immagine hero del README.
-- [ ] `02-dadi-3d.png` — Dadi 3D a riposo dopo un lancio (risultato
+- [x] `02-dadi-3d.png` — Dadi 3D a riposo dopo un lancio (risultato
       leggibile), finitura colorata, cronologia con un tiro nominato.
-- [ ] `03-scheda-personaggio.png` — Scheda completa (statistiche, magie
+- [x] `03-scheda-personaggio.png` — Scheda completa (statistiche, magie
       con slot, inventario) senza dati personali.
-- [ ] `04-sessione-qr.png` — Sessione giocatori avviata con QR e codice
+- [x] `04-sessione-qr.png` — Sessione giocatori avviata con QR e codice
       di scena (sessione poi chiusa), elenco giocatori collegati.
-- [ ] `05-giocatore-telefono.png` — Vista giocatore su telefono: mappa
+- [x] `05-giocatore-telefono.png` — Vista giocatore su telefono: mappa
       rivelata, propria pedina, tab Mappa/Scheda/Dadi/Chat.
-- [ ] `06-mostri-magie.png` — Mostri o Magie con ricerca e una card aperta
+- [x] `06-mostri-magie.png` — Mostri o Magie con ricerca e una card aperta
       (contenuti SRD cercabili).
 - [ ] `07-finestre-staccate.png` — Desktop con mappa + finestra Dadi
       staccata affiancate (multi-monitor/Discord).
-- [ ] `08-editor-mappa.png` — Editor di mappe con palette oggetti e una
+- [x] `08-editor-mappa.png` — Editor di mappe con palette oggetti e una
       stanza in costruzione.
-- [ ] `09-guida-dm.png` — Guida del DM con ricerca e card espansa.
+- [x] `09-guida-dm.png` — Guida del DM con ricerca e card espansa.
 - [ ] `10-temi.png` — Collage o singola schermata Impostazioni con
       skin/temi (incluso OLED) — opzionale se il collage risulta caotico.
 
 ## Scatti tecnici (PWA / store / documentazione)
 
-- [ ] `pwa-mobile-home.png` e `pwa-mobile-mappa.png` (390×844) per
+- [x] `pwa-mobile-home.png` e `pwa-mobile-mappa.png` (390×844) per
       `manifest.webmanifest` → `screenshots` con `form_factor: "narrow"`.
-- [ ] `pwa-desktop-mappa.png` (1280×720 o 1600×1000) con
+- [x] `pwa-desktop-mappa.png` (1280×720 o 1600×1000) con
       `form_factor: "wide"`.
 - [ ] `aggiornamento.png` — Finestra aggiornamento con novità e progresso
       (solo quando l'updater firmato sarà attivo; altrimenti non promettere
@@ -58,9 +59,9 @@ non su una intermedia.
 
 ## Dopo la cattura
 
-- [ ] Inserire hero + galleria nel README sostituendo la nota «nessuno
+- [x] Inserire hero + galleria nel README sostituendo la nota «nessuno
       screenshot è ancora nel repository».
-- [ ] Aggiungere `screenshots` al manifest e bump `VERSION` in `sw.js`
-      (oggi 4.1.1) se cambia la shell messa in cache.
-- [ ] Controllare peso totale (comprimere PNG, target < 500 KB a scatto)
+- [x] Aggiungere `screenshots` al manifest; `VERSION` resta 4.2.0
+      (release non ancora pubblicata, shell coerente).
+- [x] Controllare peso totale (tutti sotto 500 KB; PNG in docs/screenshot)
       e che le immagini non finiscano nel bundle desktop se non servono.

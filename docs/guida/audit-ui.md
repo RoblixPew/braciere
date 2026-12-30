@@ -7,7 +7,7 @@ sessione su rete vera e finestre Windows/Mac restano da giudicare dal vivo.
 I numeri di riga sono della copia esaminata. Severità: P1 = rompe o espone,
 P2 = degrada uso/accessibilità, P3 = debito/coerenza.
 
-> **Esito 4.1.1 (2026-12-28)**: P1-1 risolto (`capabilities/default.json`
+> **Esito 4.1.1 (2026-12-28), confermato in 4.2.0**: P1-1 risolto (`capabilities/default.json`
 > allineata a `PANELS`: 11 pannelli, niente `panel-archivio`); `sw.js`
 > VERSION allineata (4.1.1) e icone PNG/SVG presenti e dichiarate nel
 > manifest; pannelli Mostri / «Le mie schede» / NPC separati e

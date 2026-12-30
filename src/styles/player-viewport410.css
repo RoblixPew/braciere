@@ -1,0 +1,23 @@
+
+html.player-mode-boot #v22CampaignBar{display:none!important}
+@media(max-width:767px){
+  html.player-mode-boot #joinScreen{
+    position:fixed;inset:0;height:100dvh;min-height:0;z-index:400;
+    overflow-y:auto;overscroll-behavior:contain;
+    padding:calc(env(safe-area-inset-top,0px) + 12px)
+      calc(env(safe-area-inset-right,0px) + 12px)
+      calc(env(safe-area-inset-bottom,0px) + 12px)
+      calc(env(safe-area-inset-left,0px) + 12px);
+    align-items:center;justify-content:center
+  }
+  html.player-mode-boot #joinScreen .join-card{
+    width:min(100%,480px);max-height:calc(100dvh - env(safe-area-inset-top,0px)
+      - env(safe-area-inset-bottom,0px) - 24px);
+    margin:auto;overflow-y:auto;overscroll-behavior:contain
+  }
+  html.player-mode-boot #joinScreen button,
+  html.player-mode-boot #joinScreen input,
+  html.player-mode-boot #joinScreen select{min-height:48px}
+  html.player-mode-boot #joinScreen input,
+  html.player-mode-boot #joinScreen select{font-size:16px}
+}

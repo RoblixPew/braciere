@@ -1,20 +1,33 @@
 # Braciere Android — APK
 
-L'APK Android di Braciere (versione corrente **4.1.1**) sta nella
-**Release v4.1.1** di GitHub, accanto agli installer desktop:
-https://github.com/RoblixPew/braciere/releases/tag/v4.1.1
-(asset `Braciere_4.1.1_android-arm64.apk`, solo dispositivi arm64/aarch64).
+Gli APK Android di Braciere (versione corrente **4.2.0**) stanno nella
+**Release v4.2.0** di GitHub, accanto agli installer desktop:
+https://github.com/RoblixPew/braciere/releases/tag/v4.2.0
+
+Sono due file separati, entrambi solo per dispositivi arm64/aarch64:
+
+| File | A chi serve | Contenuto |
+| --- | --- | --- |
+| `Braciere_4.2.0_android-arm64.apk` | **DM / storico** | APK Android di Braciere (su Android apre la vista giocatori integrata) |
+| `Braciere_Sessioni_4.2.0_android-arm64.apk` | **Giocatori** | Solo Sessione: ingresso con codice, mappa, pedina, scheda, dadi, chat |
+
+L'APK **Braciere Sessioni** è la versione leggera per chi si collega al
+tavolo del DM: frontend autonomo in `docs/sessione`, senza il pannello
+del DM, le campagne locali né gli strumenti di preparazione. Si può usare anche dal browser, senza
+installare nulla, su
+[braciere/sessione](https://roblixpew.github.io/braciere/sessione/).
 
 ## Installazione sul telefono
 
 1. Dal telefono apri la Release e scarica
-   `Braciere_4.1.1_android-arm64.apk`.
+   `Braciere_4.2.0_android-arm64.apk` (DM) oppure
+   `Braciere_Sessioni_4.2.0_android-arm64.apk` (giocatore).
 2. Tocca il file scaricato: Android chiede di consentire
    l'installazione da questa origine (browser/file manager) — accetta
    solo per questa installazione.
-3. Installa e apri Braciere. La sessione giocatori richiede internet;
-   il resto funziona offline. Il microfono serve solo per il vocale
-   opzionale e viene chiesto solo se lo attivi.
+3. Installa e apri l'app. La sessione giocatori richiede internet;
+   il resto di Braciere DM funziona offline. Il microfono serve solo per
+   il vocale opzionale e viene chiesto solo se lo attivi.
 
 Requisiti: Android 7.0 o successivo (minSdk 24) e CPU arm64.
 Su dispositivi non arm64 o senza APK si può usare la PWA da
@@ -23,16 +36,24 @@ menu **⋮ → Installa app**).
 
 ## Come viene prodotto
 
-Workflow `.github/workflows/android.yml` (GitHub Actions):
-la versione viene letta da `src-tauri/tauri.conf.json`, quindi nomi
-dell'asset (`Braciere_<versione>_android-arm64.apk`), artifact e release
-di destinazione (`v<versione>`) non sono scritti a mano; se il workflow
-parte da un tag, il tag deve corrispondere alla versione.
+- **Braciere completo**: workflow `.github/workflows/android.yml`
+  (GitHub Actions).
+- **Braciere Sessioni**: workflow `.github/workflows/android-session.yml`,
+  che usa l'override Tauri `src-tauri/tauri.sessions.conf.json`
+  (`productName` «Braciere Sessioni», identificatore dedicato e
+  `frontendDist` verso `docs/sessione`).
+
+In entrambi i casi la versione viene letta da `src-tauri/tauri.conf.json`,
+quindi nomi dell'asset, artifact e release di destinazione (`v<versione>`)
+non sono scritti a mano; se il workflow parte da un tag, il tag deve
+corrispondere alla versione. Prima della build viene eseguito
+`node tools/build.js` per generare `docs/sessione` dai sorgenti in
+`src/session/`.
 
 - JDK 17, Android SDK 34, NDK 26, target Rust `aarch64-linux-android`,
   Tauri CLI 2.
-- `cargo tauri android init --ci`, permessi INTERNET e
-  RECORD_AUDIO/MODIFY_AUDIO_SETTINGS nel manifest.
+- `cargo tauri android init --ci`, permesso INTERNET (più
+  RECORD_AUDIO/MODIFY_AUDIO_SETTINGS per il vocale nel DM).
 - Build **release solo arm64** (niente APK universale/debug): rimozione
   dei simboli di debug dalle librerie native e compressione legacy
   delle `.so`.

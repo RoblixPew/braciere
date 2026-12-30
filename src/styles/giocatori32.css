@@ -1,0 +1,198 @@
+
+/* =====================================================================
+   Braciere 3.2 — filone GIOCATORI rifatto.
+   Attivo SOLO in modalità join (#giocatori / #join=CODICE / APK solo
+   giocatori): html.b32-join. Il DM non cambia. Protocollo PeerJS
+   invariato (hello/welcome/snapshot/roll/move/char-pick/chat/target).
+   Safe-area: notch/fotocamera e barra gesti mai sopra i controlli.
+   ===================================================================== */
+html.b32-join{--b32-sat:env(safe-area-inset-top,0px);
+  --b32-sab:env(safe-area-inset-bottom,0px);
+  --b32-sal:env(safe-area-inset-left,0px);
+  --b32-sar:env(safe-area-inset-right,0px);
+  --b32-tabbar:calc(64px + var(--b32-sab))}
+html.b32-join body{padding:0!important;overflow:hidden}
+html.b32-join .topbar,html.b32-join .layout,html.b32-join .view-nav,
+html.b32-join #diceOverlay,html.b32-join .b30-fab{display:none!important}
+html.b32-join button,html.b32-join .btn,html.b32-join input,
+html.b32-join select,html.b32-join textarea{min-height:48px}
+html.b32-join input,html.b32-join select,html.b32-join textarea{font-size:16px}
+
+/* ---------- schermata entra ---------- */
+html.b32-join .join-screen{height:100dvh;align-items:flex-start;
+  padding:calc(var(--b32-sat) + 14px) calc(var(--b32-sar) + 14px)
+          calc(var(--b32-sab) + 18px) calc(var(--b32-sal) + 14px)}
+html.b32-join .join-card{margin:auto;width:min(96vw,480px);padding:24px 20px}
+html.b32-join .join-card h2{font-size:26px}
+html.b32-join .join-card input#joinCodeInput{font-size:26px;letter-spacing:4px;
+  min-height:64px;text-align:center}
+html.b32-join .join-card input#joinNameInput{min-height:56px;font-size:18px}
+html.b32-join #joinBtn{min-height:60px;font-size:18px;font-weight:800}
+.b32-join-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.b32-join-tools button{flex:1 1 150px;background:#2c2219;border:1px solid #6b4d26;
+  color:#f6e8cb;border-radius:12px;font-weight:800;cursor:pointer}
+.b32-steps{display:flex;gap:6px;margin:16px 0 4px;padding:0;list-style:none}
+.b32-steps li{flex:1;text-align:center;font-size:12px;font-weight:800;
+  color:#a98f66;padding-top:8px;border-top:4px solid #4a3826;line-height:1.3}
+.b32-steps li.on{color:#ffd9a8;border-top-color:#ff9a3c}
+.b32-steps li.done{color:#a8d68f;border-top-color:#7bc950}
+.b32-retry{width:100%;margin-top:12px;background:transparent;
+  border:1.5px solid #6b4d26;color:#ffd9a8;border-radius:12px;
+  font-weight:800;cursor:pointer}
+.b32-qr{position:fixed;inset:0;z-index:400;background:rgba(10,6,2,.94);
+  display:flex;flex-direction:column;gap:12px;align-items:center;
+  justify-content:center;
+  padding:calc(var(--b32-sat) + 16px) 16px calc(var(--b32-sab) + 16px)}
+.b32-qr[hidden]{display:none!important}
+.b32-qr video{width:min(88vw,420px);aspect-ratio:1;object-fit:cover;
+  border-radius:18px;border:2px solid #6b4d26;background:#000}
+.b32-qr p{color:#f6e8cb;font-weight:700;text-align:center;margin:0}
+.b32-qr button{min-width:180px;background:#d96c2c;border:0;color:#fff7ea;
+  border-radius:12px;font-weight:800;cursor:pointer}
+
+/* ---------- guscio a schede basse ---------- */
+html.b32-join #playerWindow{height:100dvh;max-height:100dvh}
+html.b32-join .player-head{flex:none;flex-wrap:nowrap;gap:8px;
+  padding:calc(var(--b32-sat) + 8px) calc(var(--b32-sar) + 10px) 8px
+          calc(var(--b32-sal) + 12px)}
+html.b32-join .player-head .ttl{font-size:17px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;min-width:0}
+html.b32-join .player-head .sub{display:none}
+html.b32-join .player-head .btn{min-height:44px;flex:none}
+html.b32-join .conn-pill{flex:none;max-width:42vw;overflow:hidden;
+  text-overflow:ellipsis}
+.b32-banner{flex:none;display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+  padding:8px calc(var(--b32-sar) + 12px) 8px calc(var(--b32-sal) + 12px);
+  background:#241a10;border-bottom:1px solid #6b4d26;color:#f6e8cb;
+  font-size:14px;font-weight:700;line-height:1.4}
+.b32-banner[hidden]{display:none!important}
+.b32-banner .msg{flex:1 1 220px;min-width:0}
+.b32-banner.err{background:#3a1710;color:#ffd9d0}
+.b32-banner button{background:#d96c2c;border:0;color:#fff7ea;border-radius:11px;
+  padding:0 18px;font-weight:800;cursor:pointer}
+.b32-perms{display:flex;gap:6px;flex-wrap:wrap}
+.b32-perm{font-size:12.5px;font-weight:800;border:1px solid #6b4d26;
+  border-radius:999px;padding:5px 11px}
+.b32-perm{color:#c9b18a;background:#171008}
+.b32-perm.on{color:#cdeeb4;border-color:#4d7c3a}
+.b32-perm.off{color:#ffb3a3}
+html.b32-join .player-body{flex:1;min-height:0;display:block!important;
+  position:relative}
+.b32-pane{position:absolute;inset:0;display:none;flex-direction:column;
+  min-height:0}
+.b32-pane.on{display:flex}
+.b32-pane-scroll{flex:1;min-height:0;overflow-y:auto;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  padding:14px calc(var(--b32-sar) + 14px) 18px calc(var(--b32-sal) + 14px)}
+html.b32-join .player-map{flex:1 1 auto;min-height:0!important}
+html.b32-join .player-side{flex:1;min-height:0;max-height:none;border:0;
+  overflow-y:auto;padding:14px calc(var(--b32-sar) + 14px) 18px
+  calc(var(--b32-sal) + 14px)}
+.b32-initbar{flex:none;max-height:24dvh;overflow-y:auto;background:#20160d;
+  border-top:1px solid #6b4d26;padding:8px calc(var(--b32-sar) + 12px) 10px
+  calc(var(--b32-sal) + 12px)}
+.b32-initbar h3{margin:0 0 6px;font-size:14px;color:#ffd9a8}
+.b32-tabbar{flex:none;display:grid;grid-template-columns:repeat(4,1fr);
+  background:#1d130a;border-top:1px solid #6b4d26;
+  padding:6px calc(var(--b32-sar) + 6px) calc(var(--b32-sab) + 6px)
+          calc(var(--b32-sal) + 6px);gap:6px;z-index:60}
+.b32-tabbar button{position:relative;min-height:56px;border-radius:14px;
+  border:1px solid transparent;background:transparent;color:#d8c49c;
+  font-weight:800;font-size:15px;cursor:pointer}
+.b32-tabbar button[aria-selected="true"]{background:#d96c2c;color:#fff7ea}
+.b32-tabbar .bdg{position:absolute;top:5px;right:10px;background:#fff;
+  color:#b44d18;border-radius:999px;padding:0 7px;font-size:12px}
+.b32-tabbar .bdg[hidden]{display:none}
+
+/* mappa: controlli grandi, mai sotto il notch */
+html.b32-join .b3d-bar{top:10px!important;left:10px!important;right:auto!important}
+html.b32-join .b3d-bar button{min-width:52px;min-height:48px;font-size:15px;
+  font-weight:800}
+html.b32-join .b3d-panel{bottom:10px!important;left:10px!important;
+  right:10px!important;max-height:34%;overflow-y:auto}
+html.b32-join .b3d-panel button,html.b32-join .b3d-panel select,
+html.b32-join .b3d-panel input{min-height:44px}
+html.b32-join .b3d-hint{display:none}
+.b32-maptools{flex:none;display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+  background:#20160d;border-top:1px solid #6b4d26;
+  padding:8px calc(var(--b32-sar) + 10px) 8px calc(var(--b32-sal) + 10px)}
+.b32-maptools .b30-tools{position:static!important;display:flex;gap:8px;
+  flex-wrap:wrap;max-width:none}
+.b32-maptools .b30-tools .b30-btn{min-height:48px;padding:0 16px;
+  font-weight:800;border-radius:12px}
+.b32-maptools .b32-target{display:flex;gap:8px;flex:1 1 260px;margin:0}
+.b32-maptools .b32-target select{flex:1;min-width:0}
+.b32-maptools .b32-target button{min-height:48px;font-weight:800}
+.b32-target-note{flex:1 1 100%;margin:0;color:#d8c49c;font-size:13.5px;
+  font-weight:700;line-height:1.45}
+
+/* scheda leggibile */
+html.b32-join .player-sheet .meta{font-size:16.5px;line-height:1.65}
+html.b32-join .player-side h3{font-size:17px}
+html.b32-join .player-rolls li,html.b32-join .player-init li{min-height:48px}
+
+/* ---------- dadi in mano ---------- */
+.b32-dice-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.b32-die{min-height:72px;border-radius:16px;border:1.5px solid #6b4d26;
+  background:#2c2219;color:#f6e8cb;font-size:20px;font-weight:800;cursor:pointer}
+.b32-die .n{display:block;font-size:13px;color:#ffd9a8;margin-top:2px}
+.b32-die.has{border-color:#ff9a3c;box-shadow:0 0 0 1.5px #ff9a3c}
+.b32-die:disabled{opacity:.45}
+.b32-dice-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+  margin-top:12px}
+.b32-dice-row button{min-height:52px;border-radius:12px;border:1px solid #6b4d26;
+  background:#2c2219;color:#f6e8cb;font-weight:800;padding:0 16px;cursor:pointer}
+.b32-dice-row input{flex:1 1 160px;border:1px solid #6b4d26;background:#171008;
+  color:#f6e8cb;border-radius:12px;padding:0 12px}
+.b32-formula{font-size:22px;font-weight:800;color:#ffd9a8;text-align:center;
+  margin:16px 0 4px;min-height:30px}
+.b32-hold{width:100%;min-height:96px;border-radius:20px;border:0;
+  background:#d96c2c;color:#fff7ea;font-size:20px;font-weight:800;
+  cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;
+  -webkit-touch-callout:none;margin-top:10px;line-height:1.35}
+.b32-hold small{display:block;font-size:14px;font-weight:700;opacity:.92}
+.b32-hold:disabled{background:#4a3826;color:#c9b18a}
+.b32-hold.shaking{animation:b32shake .12s infinite alternate}
+@keyframes b32shake{from{transform:translate(-3px,1px) rotate(-1.2deg)}
+  to{transform:translate(3px,-1px) rotate(1.2deg)}}
+@media (prefers-reduced-motion:reduce){.b32-hold.shaking{animation:none}}
+.b32-dice-msg{text-align:center;font-weight:800;font-size:16px;line-height:1.5;
+  margin:12px 0;color:#d8c49c}
+.b32-dice-msg.ok{color:#a8d68f}.b32-dice-msg.err{color:#ff9d8a}
+.b32-locked{border:1.5px dashed #6b4d26;border-radius:16px;padding:16px;
+  color:#f6e8cb;font-size:16px;line-height:1.55;font-weight:700;
+  background:#241a10;margin-bottom:14px}
+
+/* ---------- chat nella sua scheda ---------- */
+html.b32-join .b32-pane .b30-panel{position:static!important;width:auto!important;
+  flex:1;min-height:0;display:flex!important;flex-direction:column;
+  border:0;border-radius:0;box-shadow:none;background:#20160d;color:#f6e8cb}
+html.b32-join .b32-pane .b30-panel[hidden]{display:flex!important}
+html.b32-join .b30-x{display:none}
+html.b32-join .b30-log{flex:1;min-height:0}
+html.b32-join .b30-msg{font-size:16px;line-height:1.45}
+html.b32-join .b30-form{gap:8px;padding:10px calc(var(--b32-sar) + 10px) 12px
+  calc(var(--b32-sal) + 10px)}
+html.b32-join .b30-form select{max-width:150px;min-height:52px}
+html.b32-join .b30-form input{min-height:52px}
+html.b32-join .b30-form .b30-btn{min-height:52px;padding:0 20px;font-weight:800}
+html.b32-join .b30-voice button{min-height:48px}
+html.b32-join .b30-dice{bottom:calc(var(--b32-tabbar) + 12px)!important;
+  z-index:300!important}
+html.b32-join #globalToast,html.b32-join #rollToast{
+  bottom:calc(var(--b32-tabbar) + 12px)!important;z-index:320!important}
+
+/* scelta personaggio: foglio basso, mappa e schede restano raggiungibili */
+html.b32-join #v22CharPickPanel{inset:auto 0 var(--b32-tabbar) 0;
+  max-height:calc(100dvh - var(--b32-sat) - var(--b32-tabbar) - 70px);
+  align-items:flex-end;padding:10px calc(var(--b32-sar) + 10px) 10px
+  calc(var(--b32-sal) + 10px);background:rgba(16,9,3,.45);z-index:200}
+html.b32-join .v22-charpick-card{max-height:100%;overflow-y:auto}
+html.b32-join .v22-charpick-char{min-height:64px}
+html.b32-join .join-screen .session-diag summary{min-height:48px;
+  display:flex;align-items:center;font-weight:800;cursor:pointer}
+@media (min-width:900px){
+  .b32-pane-scroll,html.b32-join .player-side{max-width:860px;margin:0 auto;
+    width:100%}
+  .b32-dice-grid{grid-template-columns:repeat(6,1fr)}
+}

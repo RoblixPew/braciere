@@ -3,7 +3,7 @@
    aggiornamento in background (stale-while-revalidate): offline
    immediato, nuova versione alla riapertura successiva.
    BUMP a ogni release: cambiare VERSION invalida la cache vecchia. */
-var VERSION = "4.1.1";
+var VERSION = "4.2.0";
 var CACHE = "braciere-pwa-" + VERSION;
 var SHELL = ["./", "./index.html", "./manifest.webmanifest",
              "./icon-192.png", "./icon-512.png"];
@@ -34,6 +34,10 @@ self.addEventListener("fetch", function (e) {
      TURN credential endpoint, sync campagne devono andare in rete
      (o fallire onestamente), non serviti da cache. */
   if (url.origin !== self.location.origin) return;
+  /* La pagina Sessione in /sessione/ ha il suo service worker e la sua
+     cache: non va mai sovrascritta nella cache della shell principale. */
+  var scopePath = new URL(self.registration.scope).pathname;
+  if (url.pathname.indexOf(scopePath + "sessione/") === 0) return;
 
   if (req.mode === "navigate") {
     /* Navigazione: rete prima (versione fresca se online),
@@ -42,7 +46,8 @@ self.addEventListener("fetch", function (e) {
     e.respondWith(
       fetch(req).then(function (res) {
         var copy = res.clone();
-        caches.open(CACHE).then(function (c) { c.put("./index.html", copy); });
+        if (url.pathname === scopePath || url.pathname === scopePath + "index.html")
+          caches.open(CACHE).then(function (c) { c.put("./index.html", copy); });
         return res;
       }).catch(function () {
         return caches.match("./index.html", { ignoreSearch: true });

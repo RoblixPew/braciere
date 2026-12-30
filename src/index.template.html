@@ -1,0 +1,1591 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<!-- PWA (docs/ su GitHub Pages): manifest + icone + service worker.
+     Nello standalone/desktop questi file possono non esserci: il link
+     resta inerte e la registrazione fallisce in silenzio. -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#171310">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>
+/*@include js/sw-register.js */
+</script>
+<title>Braciere 4.2.0 — tavolo D&amp;D</title>
+<script>
+/*@include js/boot-mode.js */
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Public+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+/*@include styles/base.css */
+</style>
+</head>
+<body data-view="mappa">
+<style id="braciere-31-player">
+/*@include styles/player31.css */
+</style>
+<script>
+/*@include js/android-player.js */
+</script>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c1 3-2.5 4.6-2.5 7a2.6 2.6 0 0 0 5.2 0c0-1-.6-1.8-1.2-2.6C15.6 8.7 17 10.6 17 13a5 5 0 0 1-10 0c0-4 4-6 5-10z"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></symbol>
+    <symbol id="i-sheet" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h6M9 16h6"/></symbol>
+    <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="8.5" cy="8.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><path d="M4 5h16v4H4zM6 9v10h12V9M10 13h4"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5m0 0-4 4m4-4 4 4M4 20h16"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0 4-4m-4 4-4-4M4 20h16"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M4 7h4l8 10h4m0 0-3-3m3 3-3 3M4 17h4l2.5-3.2M13.5 10.2 16 7h4m0 0-3-3m3 3-3 3"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></symbol>
+    <symbol id="i-cross" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-sword" viewBox="0 0 24 24"><path d="M5 19 17 7m0 0V4h3v3L8 19M5 15l4 4M4 20l1-1"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1zM14.5 6.5l3 3"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 12V6a1.6 1.6 0 0 1 3.2 0V5a1.6 1.6 0 0 1 3.2 0v1a1.6 1.6 0 0 1 3.2 0v6c0 4-2.4 7-6 7S6 16.5 4.6 12.6L3.4 9.4A1.7 1.7 0 0 1 6.6 8L8 10"/></symbol>
+    <symbol id="i-room" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M4 12h16M12 5v14" opacity=".45"/></symbol>
+    <symbol id="i-corridor" viewBox="0 0 24 24"><path d="M4 18h9V6h7M4 13h4V6M15 11h5" /></symbol>
+    <symbol id="i-wall" viewBox="0 0 24 24"><path d="M4 20 9 8l5 6 6-9" stroke-width="2.6"/></symbol>
+    <symbol id="i-door" viewBox="0 0 24 24"><path d="M4 20h16M7 20V6a8 8 0 0 1 10 4M7 20l10-10"/></symbol>
+    <symbol id="i-object" viewBox="0 0 24 24"><path d="M12 3l2 4.5L19 9l-3.6 3.4.9 5L12 15l-4.3 2.4.9-5L5 9l5-1.5z"/></symbol>
+    <symbol id="i-label" viewBox="0 0 24 24"><path d="M4 5h11l5 7-5 7H4z"/><circle cx="8" cy="12" r="1.3" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M6 20h13M5 16 14.5 5.5a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L13 17H8l-3-1zM9.5 11l5 5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 6 4 10l4 4M4 10h9a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 6 4 4-4 4M20 10h-9a6 6 0 0 0 0 12h3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 13 4.5 4.5L19 8"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6l-5 4H4zM15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></symbol>
+    <symbol id="i-shake" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 8l-1.5 2L4 12M20 8l1.5 2L20 12"/></symbol>
+    <symbol id="i-turn" viewBox="0 0 24 24"><path d="M5 5v6h6M5 11a8 8 0 1 1-1 5"/></symbol>
+    <symbol id="i-detach" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+    <symbol id="i-diary" viewBox="0 0 24 24"><path d="M6 3h13v18H6zM6 3v18M10 8h5M10 12h5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-2-1.6-4.5-2-8-2v14c3.5 0 6 .4 8 2 2-1.6 4.5-2 8-2V4c-3.5 0-6 .4-8 2zM12 6v14"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19M16 5.4a3.2 3.2 0 0 1 0 5.9M17.8 14.7c1.6.7 2.4 2 2.7 4.3"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></symbol>
+    <symbol id="i-select" viewBox="0 0 24 24"><path d="M6 3l13 9-7.5 1.5L9 21z"/></symbol>
+  </defs>
+</svg>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg></span>
+    <span>
+      <span class="t1">Braciere</span>
+      <span class="t2">Tavolo della sessione · versione 4.2.0</span>
+    </span>
+  </div>
+  <nav class="view-nav" aria-label="Sezioni">
+    <button type="button" data-view-btn="mappa" aria-pressed="true" title="Mappa con pannello laterale (tasto 1)"><svg class="ic"><use href="#i-map"/></svg>Mappa</button>
+    <button type="button" data-view-btn="schede" aria-pressed="false" title="Schede personaggio (tasto 2)"><svg class="ic"><use href="#i-sheet"/></svg>Schede</button>
+    <button type="button" data-view-btn="mostri" aria-pressed="false" title="Mostri e incontri (tasto 3)"><svg class="ic"><use href="#i-sword"/></svg>Mostri</button>
+    <button type="button" data-view-btn="dadi" aria-pressed="false" title="Dadi (tasto 4)"><svg class="ic"><use href="#i-dice"/></svg>Dadi</button>
+    <button type="button" data-view-btn="iniziativa" aria-pressed="false" title="Iniziativa e turni (tasto 5)"><svg class="ic"><use href="#i-turn"/></svg>Iniziativa</button>
+    <button type="button" data-view-btn="sessione" aria-pressed="false" title="Sessione: iniziativa e note (tasto 6)"><svg class="ic"><use href="#i-users"/></svg>Sessione</button>
+    <button type="button" data-view-btn="incantesimi" aria-pressed="false" title="Compendio incantesimi (tasto 7)"><svg class="ic"><use href="#i-object"/></svg>Magie</button>
+    <button type="button" data-view-btn="archivio" aria-pressed="false" title="Archivio e campagne (tasto 8)"><svg class="ic"><use href="#i-archive"/></svg>Archivio</button>
+    <button type="button" data-view-btn="diario" aria-pressed="false" title="Diario di campagna e generatori rapidi (tasto 9)"><svg class="ic"><use href="#i-diary"/></svg>Diario</button>
+    <button type="button" data-view-btn="impostazioni" aria-pressed="false" title="Impostazioni (Ctrl+,)"><svg class="ic"><use href="#i-gear"/></svg>Impostazioni</button>
+      <button type="button" data-view-btn="guida" aria-pressed="false" title="Guida del DM: soldi, prezzi, regole, nomi (tasto 0)"><svg class="ic"><use href="#i-book"/></svg>Guida DM</button>
+  </nav>
+  <span class="undo-pair" role="group" aria-label="Annulla e ripristina nella sezione corrente"><button type="button" class="btn small" data-section-undo title="Annulla ultima azione della sezione corrente (Ctrl+Z)" aria-label="Annulla ultima azione della sezione corrente">↩ Annulla</button><button type="button" class="btn small" data-section-redo title="Ripristina (Ctrl+Shift+Z)" aria-label="Ripristina azione annullata">↪ Ripristina</button></span>
+  <button type="button" class="btn small" id="sideToggleBtn" style="margin-left:auto" title="Mostra o nascondi il pannello laterale (schede, dadi…)"><svg class="ic"><use href="#i-panel"/></svg><span>Pannello</span></button>
+  <button type="button" class="campaign-chip" id="campaignChip" style="margin-left:0" title="Campagna: apri l'Archivio per salvare o aprire un file .braciere"><span class="dot"></span><span class="nm" id="campaignChipName">Campagna</span><small id="campaignChipState">copia sul dispositivo</small></button>
+  <button type="button" class="autosave-lbl" id="autosaveLbl" aria-label="Salvataggio automatico attivo" title="Salvataggio automatico attivo · clicca per Campagne e backup"><svg class="save-flame" aria-hidden="true"><use href="#i-flame"/></svg><span class="save-sr" role="status">Salvataggio automatico attivo</span></button>
+  <button type="button" class="last-roll" id="lastRoll" style="margin-left:0" hidden title="Apri i dadi">
+    <span class="n" id="lastRollN">–</span><span class="l" id="lastRollL"></span>
+  </button>
+</header>
+
+<main class="layout">
+  <!-- ============ MAPPA ============ -->
+  <section id="mapPanel" aria-label="Mappa">
+    <div class="panel-head"><span class="ttl">Braciere — Mappa del DM</span><span class="sub">Finestra staccata sincronizzata · contiene segreti e pedine nascoste: per Discord condividi la «Finestra giocatori», non questa</span></div>
+    <div class="map-toolbar">
+      <button type="button" class="btn primary" id="uploadMapBtn"><svg class="ic"><use href="#i-upload"/></svg>Carica mappa</button>
+      <button type="button" class="btn" id="genMapBtn"><svg class="ic"><use href="#i-shuffle"/></svg>Nuovo schizzo</button>
+      <button type="button" class="btn" id="editMapBtn" aria-pressed="false"><svg class="ic"><use href="#i-pencil"/></svg>Disegna mappa</button>
+      <button type="button" class="btn" id="sessionJumpBtn" title="Sessione giocatori collegati: codice per far entrare il gruppo da telefono o browser">Sessione giocatori<span id="sessionJumpCount" hidden></span></button>
+      <button type="button" class="btn" id="mapSizeBtn" title="Cambia larghezza e altezza della mappa in quadretti">Dimensioni</button>
+      <label class="quick-map-ctl" title="Cambia mappa rapidamente"><span class="glbl">Mappa</span>
+        <select id="quickMapSelect" aria-label="Cambia mappa rapidamente"></select>
+      </label>
+      <span class="toolbar-sep" aria-hidden="true"></span>
+      <button type="button" class="btn" id="gridToggle" aria-pressed="true"><svg class="ic"><use href="#i-grid"/></svg>Griglia</button>
+      <label class="grid-ctl">Quadretto
+        <input type="range" id="gridSize" min="25" max="100" step="5" value="50" aria-label="Dimensione del quadretto">
+        <span id="gridSizeVal">50</span>
+      </label>
+      <span class="zoom-ctl">
+        <button type="button" class="btn" id="zoomOut" aria-label="Riduci zoom">−</button>
+        <span id="zoomLabel">100%</span>
+        <button type="button" class="btn" id="zoomIn" aria-label="Aumenta zoom">+</button>
+        <button type="button" class="btn" id="fitBtn" title="Adatta alla vista"><svg class="ic"><use href="#i-fit"/></svg><span>Adatta</span></button>
+      </span>
+      <button type="button" class="btn detach-btn" data-detach="mappa" aria-label="Stacca la mappa del DM in una finestra separata" title="Stacca la mappa del DM in una finestra separata (altro monitor). Contiene i segreti: per Discord usa la Finestra giocatori"><svg class="ic"><use href="#i-detach"/></svg>Stacca mappa</button>
+      <input type="file" id="mapFile" accept="image/*" hidden aria-label="Scegli un'immagine per la mappa">
+    </div>
+    <div id="mapSizeRow" class="map-size-row" hidden>
+      <label>Quadretti: larghezza <input type="number" id="mapSizeW" min="2" max="320" step="1" inputmode="numeric"></label>
+      <label>altezza <input type="number" id="mapSizeH" min="2" max="320" step="1" inputmode="numeric"></label>
+      <button type="button" class="btn small primary" id="mapSizeApplyBtn">Applica</button>
+      <button type="button" class="btn small" id="mapSizeCancelBtn">Annulla</button>
+      <span class="hint" id="mapSizeHint"></span>
+    </div>
+
+        <details class="map-tools-wrap" id="mapToolsWrap">
+    <summary>Strumenti di combattimento · nebbia, sagome, vista giocatori</summary>
+    <div class="map-tools" aria-label="Strumenti di combattimento">
+      <span class="grp" role="group" aria-label="Strumento attivo">
+        <button type="button" class="btn" data-map-tool="muovi" aria-pressed="true" title="Sposta vista e pedine (V)"><svg class="ic"><use href="#i-hand"/></svg>Muovi</button>
+        <button type="button" class="btn" data-map-tool="righello" aria-pressed="false" title="Misura distanze (R)">Righello</button>
+        <button type="button" class="btn" data-map-tool="spillo" aria-pressed="false" title="Annotazione segreta del DM, mai visibile ai giocatori">Spillo DM</button>
+        <button type="button" class="btn" data-map-tool="sagoma" aria-pressed="false" title="Sposta e ruota le sagome (G)">Sagome</button>
+        <button type="button" class="btn" data-map-tool="ping" aria-pressed="false" title="Segnala un punto ai giocatori (Alt+clic ovunque)">Ping</button>
+      </span>
+      <span class="toolbar-sep" aria-hidden="true"></span>
+      <span class="grp" role="group" aria-label="Nebbia di guerra">
+        <span class="glbl">Nebbia</span>
+        <button type="button" class="btn" data-map-tool="nebbia-rivela" aria-pressed="false" title="Pennello: rivela ai giocatori (N)">Rivela</button>
+        <button type="button" class="btn" data-map-tool="nebbia-nascondi" aria-pressed="false" title="Pennello: nascondi ai giocatori">Nascondi</button>
+        <button type="button" class="btn" data-map-tool="nebbia-rettangolo" aria-pressed="false" title="Trascina un rettangolo da rivelare">Rettangolo</button>
+        <button type="button" class="btn" data-map-tool="nebbia-stanza-rivela" aria-pressed="false" title="Un clic dentro una stanza la rivela tutta ai giocatori">Rivela stanza</button>
+        <button type="button" class="btn" data-map-tool="nebbia-stanza-nascondi" aria-pressed="false" title="Un clic dentro una stanza la nasconde tutta ai giocatori">Nascondi stanza</button>
+        <button type="button" class="btn" id="roomListBtn" aria-expanded="false" title="Elenco delle stanze note: rivela o nascondi ciascuna">Stanze…</button>
+        <button type="button" class="btn" id="fogCoverBtn">Copri tutto</button>
+        <button type="button" class="btn" id="fogRevealAllBtn">Rivela tutto</button>
+      </span>
+      <span class="toolbar-sep" aria-hidden="true"></span>
+      <span class="grp" role="group" aria-label="Sagome area">
+        <span class="glbl">Area</span>
+        <button type="button" class="btn" data-template-kind="cerchio">Cerchio</button>
+        <button type="button" class="btn" data-template-kind="cono">Cono</button>
+        <button type="button" class="btn" data-template-kind="linea">Linea</button>
+        <button type="button" class="btn" data-template-kind="quadrato">Quadrato</button>
+      </span>
+      <span class="toolbar-sep" aria-hidden="true"></span>
+      <span class="grp">
+        <button type="button" class="btn" id="unitBtn" title="Unità di misura del righello">Unità: metri</button>
+        <button type="button" class="btn" id="libraryBtn">Libreria mappe</button>
+        <button type="button" class="btn" id="playerPreviewBtn" title="Anteprima giocatori a schermo intero (P)">Vista giocatori</button>
+        <button type="button" class="btn" id="playerWindowBtn" title="Seconda finestra sincronizzata per il secondo schermo o la TV">Finestra giocatori</button>
+      </span>
+    </div>
+    </details>
+
+    <div class="room-row" id="roomRow" hidden aria-label="Stanze della mappa">
+      <div style="display:flex;align-items:center;gap:8px"><b style="flex:1">Stanze note</b><button type="button" class="btn small" id="roomRowClose">Chiudi</button></div>
+      <div class="room-list" id="roomList"></div>
+      <p class="dice-hint" style="margin:0">«Rivela stanza» e «Nascondi stanza» funzionano anche con un clic dentro la stanza sulla mappa. Su mappe caricate senza stanze disegnate, Braciere cerca un'area chiusa da muri e porte; se non la trova, usa il rettangolo o il pennello.</p>
+    </div>
+
+    <div class="pin-row" id="pinRow" hidden>
+      <span class="lbl" style="font-weight:800;font-size:13px">Spillo DM (segreto)</span>
+      <label class="sr-only" for="pinInput">Testo dell'annotazione segreta</label>
+      <input id="pinInput" type="text" maxlength="120" placeholder="Trappola, tesoro nascosto, promemoria…" autocomplete="off">
+      <button type="button" class="btn primary small" id="pinOkBtn">Metti spillo</button>
+      <button type="button" class="btn small danger" id="pinDeleteBtn" hidden>Togli spillo</button>
+      <button type="button" class="btn small" id="pinCancelBtn">Annulla</button>
+    </div>
+
+    <div class="template-row" id="templateRow" hidden>
+      <span class="lbl" id="templateLbl">Sagoma</span>
+      <label style="font-size:13px;font-weight:700;color:var(--muted)">Dimensione (quadretti)
+        <input id="templateSize" type="number" min="0.5" max="30" step="0.5">
+      </label>
+      <button type="button" class="btn small" id="templateRotL" title="Ruota di 15° in senso antiorario (,)">⟲ Ruota</button>
+      <button type="button" class="btn small" id="templateRotR" title="Ruota di 15° in senso orario (.)">Ruota ⟳</button>
+      <button type="button" class="btn small danger" id="templateDeleteBtn">Elimina sagoma</button>
+      <span style="font-size:12.5px;color:var(--muted);font-weight:600">Trascinala sulla mappa per spostarla; è visibile anche ai giocatori.</span>
+    </div>
+
+    <div class="edit-bar" id="editBar" hidden aria-label="Editor di mappe">
+      <div class="edit-row" role="toolbar" aria-label="Strumenti di disegno">
+        <span class="mode-tag">✎ Modalità modifica</span>
+        <button type="button" class="tool-btn" data-tool="mano" aria-pressed="false"><svg class="ic"><use href="#i-hand"/></svg>Mano</button>
+        <button type="button" class="tool-btn" data-tool="seleziona" aria-pressed="false"><svg class="ic"><use href="#i-select"/></svg>Seleziona</button>
+        <button type="button" class="tool-btn" data-tool="stanza" aria-pressed="true"><svg class="ic"><use href="#i-room"/></svg>Stanza</button>
+        <button type="button" class="tool-btn" data-tool="corridoio" aria-pressed="false"><svg class="ic"><use href="#i-corridor"/></svg>Corridoio</button>
+        <button type="button" class="tool-btn" data-tool="muro" aria-pressed="false"><svg class="ic"><use href="#i-wall"/></svg>Muro</button>
+        <button type="button" class="tool-btn" data-tool="porta" aria-pressed="false"><svg class="ic"><use href="#i-door"/></svg>Porta</button>
+        <button type="button" class="tool-btn" data-tool="oggetto" aria-pressed="false"><svg class="ic"><use href="#i-object"/></svg>Oggetto</button>
+        <button type="button" class="tool-btn" data-tool="etichetta" aria-pressed="false"><svg class="ic"><use href="#i-label"/></svg>Etichetta</button>
+        <button type="button" class="tool-btn" data-tool="gomma" aria-pressed="false"><svg class="ic"><use href="#i-eraser"/></svg>Gomma</button>
+        <span class="edit-sep" aria-hidden="true"></span>
+        <button type="button" class="tool-btn" id="undoBtn" title="Annulla (Ctrl+Z)"><svg class="ic"><use href="#i-undo"/></svg>Annulla</button>
+        <button type="button" class="tool-btn" id="redoBtn" title="Ripeti (Ctrl+Y)"><svg class="ic"><use href="#i-redo"/></svg>Ripeti</button>
+        <button type="button" class="tool-btn" id="deleteSelBtn" disabled><svg class="ic"><use href="#i-trash"/></svg>Elimina</button>
+      </div>
+      <div class="edit-row" id="doorActions" hidden role="toolbar" aria-label="Porta selezionata">
+        <span class="edit-hint"><b>Porta scelta:</b> trascinala lungo un muro per spostarla</span>
+        <button type="button" class="tool-btn" id="toggleDoorBtn">Apri porta</button>
+        <button type="button" class="tool-btn" id="rotateDoorBtn" title="Ruota la porta di 90 gradi (R)">Ruota 90°</button>
+      </div>
+      <div class="edit-row" id="objectKinds" hidden role="toolbar" aria-label="Tipo di oggetto">
+        <span class="edit-hint"><b>Oggetto:</b></span>
+        <button type="button" class="tool-btn" data-object-kind="torcia" aria-pressed="true">Torcia</button>
+        <button type="button" class="tool-btn" data-object-kind="tavolo" aria-pressed="false">Tavolo</button>
+        <button type="button" class="tool-btn" data-object-kind="cassa" aria-pressed="false">Cassa</button>
+        <button type="button" class="tool-btn" data-object-kind="scala" aria-pressed="false">Scala</button>
+        <button type="button" class="tool-btn" data-object-kind="trappola" aria-pressed="false">Trappola</button>
+        <button type="button" class="tool-btn" data-object-kind="altare" aria-pressed="false">Altare</button>
+        <button type="button" class="tool-btn" data-object-kind="baule" aria-pressed="false">Baule</button>
+        <button type="button" class="tool-btn" data-object-kind="barile" aria-pressed="false">Barile</button>
+        <button type="button" class="tool-btn" data-object-kind="sedia" aria-pressed="false">Sedia</button>
+        <button type="button" class="tool-btn" data-object-kind="albero" aria-pressed="false">Albero</button>
+        <button type="button" class="tool-btn" data-object-kind="roccia" aria-pressed="false">Roccia</button>
+        <button type="button" class="tool-btn" data-object-kind="colonna" aria-pressed="false">Colonna</button>
+        <button type="button" class="tool-btn" data-object-kind="tetto" aria-pressed="false">Tetto</button>
+        <button type="button" class="tool-btn" data-object-kind="muro" aria-pressed="false">Muro</button>
+        <button type="button" class="tool-btn" data-object-kind="finestra" aria-pressed="false">Finestra</button>
+        <button type="button" class="tool-btn" data-object-kind="cancello" aria-pressed="false">Cancello</button>
+        <button type="button" class="tool-btn" data-object-kind="ponte" aria-pressed="false">Ponte</button>
+        <button type="button" class="tool-btn" data-object-kind="tenda" aria-pressed="false">Tenda</button>
+        <button type="button" class="tool-btn" data-object-kind="camino" aria-pressed="false">Camino</button>
+        <button type="button" class="tool-btn" data-object-kind="pozzo" aria-pressed="false">Pozzo</button>
+        <button type="button" class="tool-btn" data-object-kind="fontana" aria-pressed="false">Fontana</button>
+        <button type="button" class="tool-btn" data-object-kind="trono" aria-pressed="false">Trono</button>
+        <button type="button" class="tool-btn" data-object-kind="letto" aria-pressed="false">Letto</button>
+        <button type="button" class="tool-btn" data-object-kind="libreria" aria-pressed="false">Libreria</button>
+        <button type="button" class="tool-btn" data-object-kind="tappeto" aria-pressed="false">Tappeto</button>
+        <button type="button" class="tool-btn" data-object-kind="sacco" aria-pressed="false">Sacco</button>
+        <button type="button" class="tool-btn" data-object-kind="pentolone" aria-pressed="false">Pentolone</button>
+        <button type="button" class="tool-btn" data-object-kind="gabbia" aria-pressed="false">Gabbia</button>
+        <button type="button" class="tool-btn" data-object-kind="carro" aria-pressed="false">Carro</button>
+        <button type="button" class="tool-btn" data-object-kind="barca" aria-pressed="false">Barca</button>
+        <button type="button" class="tool-btn" data-object-kind="braciere" aria-pressed="false">Braciere</button>
+        <button type="button" class="tool-btn" data-object-kind="lampione" aria-pressed="false">Lampione</button>
+        <button type="button" class="tool-btn" data-object-kind="statua" aria-pressed="false">Statua</button>
+        <button type="button" class="tool-btn" data-object-kind="sarcofago" aria-pressed="false">Sarcofago</button>
+        <button type="button" class="tool-btn" data-object-kind="lapide" aria-pressed="false">Lapide</button>
+        <button type="button" class="tool-btn" data-object-kind="stele" aria-pressed="false">Stele</button>
+        <button type="button" class="tool-btn" data-object-kind="cristallo" aria-pressed="false">Cristallo</button>
+        <button type="button" class="tool-btn" data-object-kind="incudine" aria-pressed="false">Incudine</button>
+        <button type="button" class="tool-btn" data-object-kind="rastrelliera" aria-pressed="false">Rastrelliera</button>
+        <button type="button" class="tool-btn" data-object-kind="bersaglio" aria-pressed="false">Bersaglio</button>
+        <button type="button" class="tool-btn" data-object-kind="pino" aria-pressed="false">Pino</button>
+        <button type="button" class="tool-btn" data-object-kind="palma" aria-pressed="false">Palma</button>
+        <button type="button" class="tool-btn" data-object-kind="albero-morto" aria-pressed="false">Albero morto</button>
+        <button type="button" class="tool-btn" data-object-kind="cespuglio" aria-pressed="false">Cespuglio</button>
+        <button type="button" class="tool-btn" data-object-kind="fungo" aria-pressed="false">Fungo</button>
+        <button type="button" class="tool-btn" data-object-kind="fuoco" aria-pressed="false">Fuoco da campo</button>
+      </div>
+      <div class="label-row" id="labelRow" hidden>
+        <label class="sr-only" for="labelInput">Testo dell'etichetta</label>
+        <input id="labelInput" type="text" maxlength="48" placeholder="Nome della stanza, avviso, segreto…" autocomplete="off">
+        <label style="display:inline-flex;gap:6px;align-items:center;font-weight:700;font-size:13px"><input type="checkbox" id="labelSecret">Solo DM (segreta)</label>
+        <button type="button" class="btn primary small" id="labelOkBtn">Metti etichetta</button>
+        <button type="button" class="btn small" id="labelCancelBtn">Annulla</button>
+      </div>
+      <div class="edit-row">
+        <button type="button" class="tool-btn" id="snapBtn" aria-pressed="true" title="Aggancia il disegno alla griglia">Aggancia alla griglia</button>
+        <button type="button" class="tool-btn" id="blankBtn">Foglio vuoto</button>
+        <label class="edit-name">Nome mappa
+          <input id="mapNameInput" type="text" maxlength="80" autocomplete="off">
+        </label>
+        <button type="button" class="tool-btn" id="clearDrawingBtn"><svg class="ic"><use href="#i-trash"/></svg>Cancella disegno</button>
+        <button type="button" class="btn primary small" id="doneEditBtn" style="margin-left:auto"><svg class="ic"><use href="#i-check"/></svg>Fine, al tavolo</button>
+      </div>
+      <div class="edit-hint" id="editHint"></div>
+    </div>
+
+    <div id="mapViewport" tabindex="0" aria-label="Mappa interattiva: trascina per spostarti, frecce per muovere la mappa, più e meno per lo zoom, zero per adattare, Ctrl più rotella o pinch per lo zoom">
+      <canvas id="mapCanvas"></canvas>
+      <div id="tokenLayer"></div>
+      <div class="map-badge"><span id="mapName">Cripta del braciere</span><small id="mapSub">Schizzo generato · 1 quadretto = 1,5 m</small></div>
+      <div class="map-hint">Trascina per spostarti · frecce per muovere la mappa · Ctrl+rotella o pinch per lo zoom · trascina le pedine</div>
+      <div class="ruler-readout" id="rulerReadout" hidden></div>
+    </div>
+
+    <div class="token-bar">
+      <span class="lbl">Pedine</span>
+      <div id="tokenChips"></div>
+      <button type="button" class="btn small" id="showHiddenBtn" hidden title="Rende visibili ai giocatori tutte le pedine mostro nascoste">Mostra mostri nascosti</button>
+      <button type="button" class="btn small" id="centerAllBtn"><svg class="ic"><use href="#i-cross"/></svg>Tutte al centro</button>
+    </div>
+    <div class="token-quick" id="tokenQuick" aria-label="Pedina selezionata">
+      <span class="who" id="tokenQuickName">—</span>
+      <span class="hp" id="tokenQuickHp"></span>
+      <label class="sr-only" for="tokenQuickAmount">Quantità di danno o cura</label>
+      <input id="tokenQuickAmount" type="number" min="0" step="1" value="5">
+      <button type="button" class="btn small danger" id="tokenQuickDamage">Danno</button>
+      <button type="button" class="btn small" id="tokenQuickHeal">Cura</button>
+      <button type="button" class="btn small" id="tokenQuickLast">Applica ultimo tiro</button>
+      <button type="button" class="btn small" id="tokenQuickVis">Nascondi ai giocatori</button>
+      <label class="sr-only" for="tokenQuickCond">Condizione da applicare o togliere</label>
+      <select id="tokenQuickCond"></select>
+      <button type="button" class="btn small" id="tokenQuickCondBtn">Applica/togli condizione</button>
+      <button type="button" class="btn small" id="tokenQuickConc" aria-pressed="false" title="Segna che sta mantenendo la concentrazione su un incantesimo">Concentrazione</button>
+      <button type="button" class="btn small" id="tokenQuickConcRoll" hidden>Tira TS concentrazione</button>
+      <button type="button" class="btn small danger" id="tokenQuickRemove" hidden>Togli pedina</button>
+    </div>
+  </section>
+
+  <div id="sideSplitter" role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="300" aria-valuemax="640" aria-valuenow="400" title="Trascina, oppure usa le frecce sinistra/destra, per ridimensionare il pannello laterale" aria-label="Ridimensiona pannello laterale"></div>
+  <!-- ============ PANNELLO LATERALE ============ -->
+  <aside id="sidePanel">
+    <div class="panel-head"><span class="ttl" id="panelHeadTitle">Braciere</span><span class="sub">Finestra staccata · sincronizzata</span></div>
+    <nav class="side-tabs" role="tablist" aria-label="Pannelli">
+      <button type="button" id="tabbtn-schede" role="tab" data-tab-btn="schede" aria-pressed="true" aria-selected="true" aria-controls="tab-schede"><svg class="ic"><use href="#i-sheet"/></svg>Schede</button>
+      <button type="button" id="tabbtn-mostri" role="tab" data-tab-btn="mostri" aria-pressed="false" aria-selected="false" aria-controls="tab-mostri"><svg class="ic"><use href="#i-sword"/></svg>Mostri</button>
+      <button type="button" id="tabbtn-dadi" role="tab" data-tab-btn="dadi" aria-pressed="false" aria-selected="false" aria-controls="tab-dadi"><svg class="ic"><use href="#i-dice"/></svg>Dadi</button>
+      <button type="button" id="tabbtn-sessione" role="tab" data-tab-btn="sessione" aria-pressed="false" aria-selected="false" aria-controls="tab-sessione"><svg class="ic"><use href="#i-turn"/></svg>Sessione</button>
+      <button type="button" id="tabbtn-incantesimi" role="tab" data-tab-btn="incantesimi" aria-pressed="false" aria-selected="false" aria-controls="tab-incantesimi" aria-label="Incantesimi"><svg class="ic"><use href="#i-object"/></svg>Magie</button>
+      <button type="button" id="tabbtn-archivio" role="tab" data-tab-btn="archivio" aria-pressed="false" aria-selected="false" aria-controls="tab-archivio"><svg class="ic"><use href="#i-archive"/></svg>Archivio</button>
+      <button type="button" id="tabbtn-diario" role="tab" data-tab-btn="diario" aria-pressed="false" aria-selected="false" aria-controls="tab-diario"><svg class="ic"><use href="#i-diary"/></svg>Diario</button>
+      <button type="button" id="tabbtn-guida" role="tab" data-tab-btn="guida" aria-pressed="false" aria-selected="false" aria-controls="tab-guida"><svg class="ic"><use href="#i-book"/></svg>Guida</button>
+      <span class="side-tools">
+        <button type="button" id="detachSideBtn" title="Stacca questo pannello in una finestra separata" aria-label="Stacca questo pannello in una finestra separata"><svg class="ic"><use href="#i-detach"/></svg></button>
+        <button type="button" id="sideCollapseBtn" title="Nascondi il pannello laterale" aria-label="Nascondi il pannello laterale"><svg class="ic"><use href="#i-panel"/></svg></button>
+      </span>
+    </nav>
+    <div class="tab-scroll">
+
+      <!-- ===== SCHEDE ===== -->
+      <section class="tab-panel" id="tab-schede" role="tabpanel" aria-labelledby="tabbtn-schede" aria-label="Schede personaggio">
+        <div id="charPane">
+        <div class="char-head">
+          <div id="charChips"></div>
+          <button type="button" class="btn small" id="addCharBtn"><svg class="ic"><use href="#i-plus"/></svg>Nuovo</button>
+        </div>
+
+        <article id="sheet">
+          <div class="section-card" aria-label="Identità del personaggio">
+          <div class="sheet-top">
+            <div class="portrait-wrap">
+              <div class="portrait" id="portraitBox"><span class="initial" id="portraitInitial">?</span></div>
+              <div class="portrait-name" id="portraitName"></div>
+              <div class="row">
+                <button type="button" class="btn small" id="portraitBtn">Ritratto</button>
+                <button type="button" class="btn small" id="portraitClear" hidden>Togli</button>
+              </div>
+              <input type="file" id="portraitFile" accept="image/*" hidden aria-label="Scegli un'immagine per il ritratto">
+            </div>
+            <div class="sheet-id">
+              <div class="field"><label for="fName">Nome</label><input id="fName" type="text" maxlength="60" autocomplete="off"></div>
+              <div class="id-grid2">
+                <div class="field"><label for="fClassSel">Classe (SRD 5.2.1)</label><select id="fClassSel"></select></div>
+                <div class="field"><label for="fSpeciesSel">Specie (SRD 5.2.1)</label><select id="fSpeciesSel"></select></div>
+                <div class="field"><label for="fSubclassSel">Sottoclasse</label><select id="fSubclassSel"></select></div>
+                <div class="field"><label for="fLevel">Livello</label><input id="fLevel" type="number" min="1" max="20" step="1"></div>
+                <div class="field"><label for="fBackgroundSel">Background</label><select id="fBackgroundSel"></select></div>
+                <div class="field"><label for="fFeatSel">Talento d'origine</label><select id="fFeatSel"></select></div>
+              </div>
+              <div class="field" style="margin-top:9px"><label for="fClass">Classe e stirpe (testo libero, personalizzabile)</label><input id="fClass" type="text" maxlength="60" autocomplete="off" placeholder="Es. Ranger mezzelfo"></div>
+              <p class="dice-hint" id="identityHint" style="margin:6px 0 0"></p>
+              <div class="adv-row" style="margin-top:2px">
+                <span class="lbl">Tiri d20</span>
+                <span class="segmented" id="advSegSheet" role="group" aria-label="Vantaggio o svantaggio">
+                  <button type="button" data-adv="normale" aria-pressed="true">Normale</button>
+                  <button type="button" data-adv="vantaggio" aria-pressed="false">Vantaggio</button>
+                  <button type="button" data-adv="svantaggio" aria-pressed="false">Svantaggio</button>
+                </span>
+              </div>
+            </div>
+          </div>
+          </div>
+
+          <div class="section-card" aria-label="Punti vita, esperienza e valori">
+          <div class="bars">
+            <div class="bar-card">
+              <div class="head"><span>Punti vita</span><b><span id="hpNow">0</span> / <span id="hpMaxLbl">0</span></b></div>
+              <div class="bar"><i id="hpFill"></i></div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <label class="sr-only" for="fHp">Punti vita attuali</label>
+                <input id="fHp" type="number" step="1" style="width:72px;border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:7px;min-height:38px;text-align:center;font-weight:700">
+                <span style="color:var(--muted);font-weight:700">/</span>
+                <label class="sr-only" for="fHpMax">Punti vita massimi</label>
+                <input id="fHpMax" type="number" min="1" step="1" style="width:72px;border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:7px;min-height:38px;text-align:center;font-weight:700">
+                <span class="sub" id="hpState"></span>
+              </div>
+              <div class="hp-actions">
+                <label class="sr-only" for="hpAmount">Quantità di danno o cura</label>
+                <input id="hpAmount" type="number" min="0" step="1" value="5">
+                <button type="button" class="btn small danger" id="damageBtn">Danno</button>
+                <button type="button" class="btn small" id="healBtn">Cura</button>
+              </div>
+              <div class="hp-actions">
+                <button type="button" class="btn small" id="applyLastRollBtn" title="Applica l'ultimo risultato dei dadi come danno">Applica ultimo tiro come danno</button>
+              </div>
+            </div>
+            <div class="bar-card">
+              <div class="head"><span>Esperienza</span><b id="xpNow">0 PE</b></div>
+              <div class="bar"><i id="xpFill"></i></div>
+              <div class="sub" id="xpSub"></div>
+              <div class="hp-actions">
+                <label class="sr-only" for="xpAmount">PE da aggiungere</label>
+                <input id="xpAmount" type="number" min="0" step="10" value="100">
+                <button type="button" class="btn small" id="xpAddBtn">Aggiungi PE</button>
+              </div>
+              <div class="field" style="margin-top:9px"><label for="fXp">PE totali</label><input id="fXp" type="number" min="0" step="1"></div>
+            </div>
+          </div>
+
+          <div class="vitals">
+            <div class="vital"><label for="fAc">Classe armatura</label><input id="fAc" type="number" step="1"></div>
+            <div class="vital"><label>Iniziativa</label><button type="button" id="initRoll" title="Tira iniziativa">+0</button></div>
+            <div class="vital"><label for="fSpeed">Velocità (m)</label><input id="fSpeed" type="number" min="0" step="0.5"></div>
+            <div class="vital"><label>Competenza</label><button type="button" id="profLbl" title="Tira 1d20 + bonus di competenza" aria-label="Tira 1d20 più bonus di competenza">+2</button></div>
+          </div>
+
+          <h3 class="section-title">Condizioni <span class="hint">tocca per applicare o togliere</span></h3>
+          <div class="cond-chips" id="condChips"></div>
+          </div>
+
+          <div class="section-card">
+          <h3 class="section-title">Caratteristiche <span class="hint">tocca il modificatore per tirare</span></h3>
+          <div class="stats-grid" id="statsGrid"></div>
+          </div>
+
+          <div class="section-card">
+          <h3 class="section-title">Tiri salvezza <span class="hint">il punto segna la competenza</span></h3>
+          <div class="roll-list" id="savesList"></div>
+          </div>
+
+          <div class="section-card">
+          <h3 class="section-title">Abilità</h3>
+          <div class="roll-list" id="skillsList"></div>
+          </div>
+
+          <div class="section-card">
+          <h3 class="section-title">Attacco</h3>
+          <div class="attack-card">
+            <div class="attack-grid">
+              <div class="field"><label for="fAtkName">Arma / incantesimo</label><input id="fAtkName" type="text" maxlength="50" autocomplete="off"></div>
+              <div class="field"><label for="fAtkBonus">Bonus</label><input id="fAtkBonus" type="number" step="1"></div>
+              <div class="field"><label for="fAtkDamage">Danni</label><input id="fAtkDamage" type="text" maxlength="30" autocomplete="off" placeholder="1d8+3"></div>
+            </div>
+            <div class="attack-actions">
+              <button type="button" class="btn primary" id="attackHitBtn"><svg class="ic"><use href="#i-sword"/></svg>Colpire</button>
+              <button type="button" class="btn" id="attackDmgBtn"><svg class="ic"><use href="#i-dice"/></svg>Danni</button>
+            </div>
+          </div>
+          </div>
+
+          <div class="section-card">
+          <h3 class="section-title">Note</h3>
+          <div class="field"><label class="sr-only" for="fNotes">Note, inventario, incantesimi</label>
+            <textarea id="fNotes" maxlength="4000" placeholder="Inventario, incantesimi preparati, legami, promemoria di sessione…"></textarea>
+          </div>
+          </div>
+
+          <div class="section-card" aria-label="Magie del personaggio">
+          <h3 class="section-title">Magie <span class="hint">conosciute/preparate, slot, note</span></h3>
+          <p class="dice-hint" id="spellDcLine" style="margin-top:0"></p>
+          <div class="diary-tools">
+            <input type="search" class="diary-search" id="charSpellSearch" list="charSpellOptions" placeholder="Aggiungi dal compendio: cerca un incantesimo…" aria-label="Cerca incantesimo da aggiungere alla scheda" autocomplete="off">
+            <datalist id="charSpellOptions"></datalist>
+            <button type="button" class="btn small primary" id="charSpellAddBtn">Aggiungi alla scheda</button>
+          </div>
+          <div id="charSpellList"></div>
+          <h3 class="section-title">Slot incantesimo <span class="hint">tocca un pallino per usarlo/recuperarlo</span></h3>
+          <div class="spell-slots" id="spellSlots"></div>
+          <div class="attack-actions">
+            <button type="button" class="btn small" id="spellSlotsSuggestBtn">Slot suggeriti dalla classe</button>
+            <button type="button" class="btn small" id="spellSlotsRestBtn">Riposo lungo: recupera slot</button>
+          </div>
+          </div>
+
+          <div class="sheet-foot">
+            <button type="button" class="btn small" id="dupCharBtn">Duplica scheda</button>
+            <button type="button" class="btn small" id="exportCharBtn"><svg class="ic"><use href="#i-download"/></svg>Esporta scheda</button>
+            <button type="button" class="btn small danger" id="deleteCharBtn">Elimina personaggio</button>
+          </div>
+        </article>
+        </div>
+      </section>
+
+      <!-- ===== MOSTRI ===== -->
+      <section class="tab-panel" id="tab-mostri" role="tabpanel" aria-labelledby="tabbtn-mostri" aria-label="Mostri e incontri" hidden>
+        <div id="myCollectionPane" hidden>
+          <div class="section-card" aria-label="I miei mostri e NPC">
+            <h3 class="section-title" style="margin-top:0">I miei mostri e NPC <span class="hint">la tua raccolta, distinta dal bestiario SRD</span></h3>
+            <div class="diary-tools">
+              <input type="search" class="diary-search" id="myCollectionSearch" placeholder="Cerca nella raccolta: nome, tipo, ruolo…" aria-label="Cerca nei miei mostri e NPC">
+            </div>
+            <div id="myCollectionList"></div>
+            <p class="dice-hint">Qui trovi le schede mostro che hai creato o copiato dal bestiario e i tuoi NPC. «Modifica» apre l'editor completo; i mostri in mappa nascono nascosti ai giocatori, gli NPC visibili.</p>
+          </div>
+        </div>
+        <div class="arch-status" id="monsterStatus" role="status"></div>
+        <div class="npc-toggle" role="group" aria-label="Mostri o personaggi non giocanti">
+          <button type="button" class="btn" data-monster-pane="mostri" aria-pressed="true">Mostri e incontri</button>
+          <button type="button" class="btn" data-monster-pane="raccolta" aria-pressed="false">Le mie schede</button>
+          <button type="button" class="btn" data-monster-pane="npc" aria-pressed="false">NPC</button>
+        </div>
+        <div id="monsterPane">
+        <div class="char-head">
+          <div class="monster-chips" id="monsterChips" style="flex:1;margin:0"></div>
+          <button type="button" class="btn small" id="newMonsterBtn"><svg class="ic"><use href="#i-plus"/></svg>Nuovo mostro</button>
+        </div>
+
+        <div class="section-card" aria-label="Bestiario SRD">
+          <h3 class="section-title" style="margin-top:0">Bestiario <span class="hint" id="bestiaryCount">mostri SRD pronti da usare</span></h3>
+          <div class="diary-tools">
+            <input type="search" class="diary-search" id="bestiarySearch" placeholder="Cerca mostro: drago, goblin, non morto…" aria-label="Cerca nel bestiario">
+            <select id="bestiaryCr" aria-label="Grado sfida"><option value="">Qualsiasi GS</option></select>
+            <select id="bestiaryType" aria-label="Tipo di mostro"><option value="">Qualsiasi tipo</option></select>
+          </div>
+          <div id="bestiaryList" class="bestiary-list"></div>
+          <p class="dice-hint">«Usa» copia il mostro nelle tue schede qui sotto (modificabile); «In mappa» lo piazza subito con iniziativa. Statistiche SRD 5.1, descrizioni brevi nostre.</p>
+        </div>
+
+        <article id="monsterEditor">
+          <div class="section-card" aria-label="Editor mostro">
+          <div class="monster-grid">
+            <div class="field"><label for="mName">Nome</label><input id="mName" type="text" maxlength="60" autocomplete="off"></div>
+            <div class="field"><label for="mCr">Grado sfida</label><input id="mCr" type="text" maxlength="12" autocomplete="off" placeholder="1/4"></div>
+            <div class="field"><label>Valore</label><input id="mXpLbl" type="text" readonly tabindex="-1" aria-label="Punti esperienza del mostro"></div>
+          </div>
+          <div class="field" style="margin-top:8px"><label for="mType">Tipo e taglia</label><input id="mType" type="text" maxlength="60" autocomplete="off" placeholder="Es. Umanoide piccolo"></div>
+          <div class="monster-vitals">
+            <div class="vital"><label for="mProf">Bonus competenza</label><input id="mProf" type="number" min="2" max="9" step="1"></div>
+            <div class="vital"><label for="mColor">Colore pedina</label><input id="mColor" type="color" value="#38618c" style="padding:3px;height:42px"></div>
+          </div>
+          <div class="id-grid2">
+            <div class="field"><label for="mSkills">Abilità</label><input id="mSkills" type="text" maxlength="600" autocomplete="off" placeholder="Es. Percezione +5, Furtività +7"></div>
+            <div class="field"><label for="mSenses">Sensi</label><input id="mSenses" type="text" maxlength="300" autocomplete="off" placeholder="Es. Scurovisione 18 m, Percezione passiva 15"></div>
+            <div class="field"><label for="mLanguages">Lingue</label><input id="mLanguages" type="text" maxlength="300" autocomplete="off" placeholder="Es. Comune, Goblin"></div>
+            <div class="field"><label for="mResistances">Resistenze</label><input id="mResistances" type="text" maxlength="600" autocomplete="off" placeholder="Es. Fuoco, veleno"></div>
+            <div class="field"><label for="mImmunities">Immunità</label><input id="mImmunities" type="text" maxlength="600" autocomplete="off" placeholder="Es. Danni psichici; condizione spaventato"></div>
+            <div class="field"><label for="mVulnerabilities">Vulnerabilità</label><input id="mVulnerabilities" type="text" maxlength="600" autocomplete="off" placeholder="Es. Radiante"></div>
+          </div>
+          <div class="monster-vitals">
+            <div class="vital"><label for="mAc">Classe armatura</label><input id="mAc" type="number" step="1"></div>
+            <div class="vital"><label for="mHp">Punti vita</label><input id="mHp" type="number" min="1" step="1"></div>
+            <div class="vital"><label for="mSpeed">Velocità (m)</label><input id="mSpeed" type="number" min="0" step="0.5"></div>
+            <div class="vital"><label for="monsterQty">Quantità da piazzare</label><input id="monsterQty" type="number" min="1" max="30" step="1" value="1"></div>
+          </div>
+          <div class="attack-actions">
+            <button type="button" class="btn primary" id="spawnMonsterBtn"><svg class="ic"><use href="#i-cross"/></svg>Aggiungi alla mappa + iniziativa</button>
+          </div>
+          </div>
+
+          <div class="section-card">
+          <h3 class="section-title">Caratteristiche <span class="hint">tocca il modificatore per tirare</span></h3>
+          <div class="stats-grid" id="mStats"></div>
+          </div>
+
+          <div class="section-card">
+          <h3 class="section-title">Tiri salvezza <span class="hint">il punto segna la competenza</span></h3>
+          <div class="roll-list" id="mSaves"></div>
+          </div>
+
+          <div class="section-card">
+          <h3 class="section-title">Attacchi <span class="hint">spada = colpire, dado = danni</span></h3>
+          <div id="mAttacks"></div>
+          <button type="button" class="btn small" id="addAttackBtn"><svg class="ic"><use href="#i-plus"/></svg>Aggiungi attacco</button>
+          </div>
+
+          <div class="section-card">
+          <h3 class="section-title">Tratti e note del DM</h3>
+          <div class="field"><label class="sr-only" for="mTraits">Tratti e note del DM</label>
+            <textarea id="mTraits" maxlength="6000" placeholder="Resistenze, sensi, tattiche, segreti: i giocatori non vedono mai questa scheda."></textarea>
+          </div>
+          </div>
+
+          <div class="sheet-foot">
+            <button type="button" class="btn small" id="dupMonsterBtn">Duplica scheda</button>
+            <button type="button" class="btn small danger" id="deleteMonsterBtn">Elimina scheda</button>
+          </div>
+        </article>
+
+        <div class="section-card" aria-label="Costruttore di incontri">
+        <h3 class="section-title">Costruttore di incontri</h3>
+        <p class="dice-hint" style="margin-top:0">Scegli quanti mostri di ciascun tipo, indica numero e livello dei personaggi: Braciere stima la difficoltà con le soglie standard. «Avvia incontro» piazza le pedine e tira l'iniziativa di tutti.</p>
+        <div class="party-row">
+          <div class="field"><label for="partyCount">Numero di personaggi</label><input id="partyCount" type="number" min="1" max="12" step="1" value="4"></div>
+          <div class="field"><label for="partyLevel">Livello dei personaggi</label><input id="partyLevel" type="number" min="1" max="20" step="1" value="3"></div>
+        </div>
+        <div id="encRows"></div>
+        <div class="enc-result" id="encResult"></div>
+        <div class="attack-actions">
+          <button type="button" class="btn primary" id="startEncounterBtn"><svg class="ic"><use href="#i-sword"/></svg>Schiera incontro</button>
+          <button type="button" class="btn" id="clearEncounterBtn">Azzera quantità</button>
+        </div>
+        </div>
+        </div>
+        <div id="npcPane" hidden>
+          <div class="section-card" aria-label="Personaggi non giocanti">
+            <h3 class="section-title" style="margin-top:0">NPC <span class="hint">schede del DM: segreti mai ai giocatori</span></h3>
+            <div class="diary-tools">
+              <input type="search" class="diary-search" id="npcSearch" placeholder="Cerca NPC: nome, ruolo, atteggiamento…" aria-label="Cerca tra gli NPC">
+              <button type="button" class="btn small" id="newNpcBtn"><svg class="ic"><use href="#i-plus"/></svg>Nuovo NPC</button>
+            </div>
+            <div class="npc-list" id="npcList"></div>
+            <p class="dice-hint" style="margin:0">La pedina NPC è <b>visibile ai giocatori</b> appena la aggiungi alla mappa (al contrario dei mostri, nascosti finché non li riveli). Aspetto, frasi e segreti restano solo in questa scheda.</p>
+          </div>
+          <div class="section-card" aria-label="Scheda NPC">
+            <div class="npc-grid">
+              <div><label for="npcEdName">Nome</label><input id="npcEdName" type="text" maxlength="60" autocomplete="off" placeholder="Es. Marta la locandiera"></div>
+              <div><label for="npcRole">Ruolo / mestiere</label><input id="npcRole" type="text" maxlength="80" autocomplete="off" placeholder="Es. Locandiera, guardia, mercante…"></div>
+              <div><label for="npcAttitude">Atteggiamento</label>
+                <select id="npcAttitude">
+                  <option value="amichevole">Amichevole</option>
+                  <option value="neutrale" selected>Neutrale</option>
+                  <option value="ostile">Ostile</option>
+                </select></div>
+              <div><label for="npcColor">Colore pedina</label><input id="npcColor" type="color" value="#2f7d74" style="padding:3px;height:42px"></div>
+              <div class="wide"><label for="npcLook">Aspetto</label><textarea id="npcLook" maxlength="600" placeholder="Come si presenta: vestiti, segni particolari, modo di parlare…"></textarea></div>
+              <div><label for="npcWant">Cosa vuole ora</label><input id="npcWant" type="text" maxlength="200" autocomplete="off" placeholder="Es. Vuole che il gruppo lasci la città"></div>
+              <div><label for="npcTell">Tratto / voce</label><input id="npcTell" type="text" maxlength="200" autocomplete="off" placeholder="Es. Si tocca l'anello quando mente"></div>
+              <div class="wide"><label for="npcLeva">Leva (cosa lo muove, solo DM)</label><input id="npcLeva" type="text" maxlength="300" autocomplete="off" placeholder="Es. Debito con la gilda; protegge la figlia"></div>
+              <div class="wide"><label for="npcSecret">Cosa sa / segreto (solo DM)</label><textarea id="npcSecret" maxlength="2000" placeholder="Cosa sa, cosa nasconde, cosa vuole davvero. Mai visibile ai giocatori."></textarea></div>
+              <div class="wide"><label for="npcPhrases">Frasi tipiche</label><textarea id="npcPhrases" maxlength="1000" placeholder="Una frase per riga, da usare al volo in scena."></textarea></div>
+              <div class="wide"><label for="npcNotes">Note</label><textarea id="npcNotes" maxlength="2000" placeholder="Relazioni, debiti, dove si trova di solito…"></textarea></div>
+            </div>
+            <h3 class="section-title">Statistiche leggere <span class="hint">facoltative</span></h3>
+            <div class="npc-stats">
+              <div class="field"><label for="npcEdAc">CA</label><input id="npcEdAc" type="number" step="1" placeholder="—"></div>
+              <div class="field"><label for="npcEdHp">PV</label><input id="npcEdHp" type="number" min="1" step="1" placeholder="—"></div>
+              <div class="field"><label for="npcInitMod">Bonus iniziativa</label><input id="npcInitMod" type="number" step="1" placeholder="0"></div>
+            </div>
+            <div class="npc-atk" style="margin-top:9px">
+              <div class="field"><label for="npcAtkName">Attacco</label><input id="npcAtkName" type="text" maxlength="50" autocomplete="off" placeholder="Es. Randello"></div>
+              <div class="field"><label for="npcAtkBonus">Bonus</label><input id="npcAtkBonus" type="number" step="1" placeholder="+0"></div>
+              <div class="field"><label for="npcAtkDamage">Danni</label><input id="npcAtkDamage" type="text" maxlength="30" autocomplete="off" placeholder="1d6+1"></div>
+            </div>
+            <div class="attack-actions">
+              <button type="button" class="btn" id="npcAtkHitBtn">Tira attacco</button>
+              <button type="button" class="btn" id="npcAtkDmgBtn">Tira danni</button>
+            </div>
+            <div class="attack-actions">
+              <button type="button" class="btn primary" id="npcToMapBtn"><svg class="ic"><use href="#i-cross"/></svg>Aggiungi alla mappa</button>
+              <button type="button" class="btn" id="npcToInitBtn">Aggiungi a iniziativa</button>
+            </div>
+            <div class="sheet-foot">
+              <button type="button" class="btn small" id="dupNpcBtn">Duplica NPC</button>
+              <button type="button" class="btn small danger" id="deleteNpcBtn">Elimina NPC</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== DADI ===== -->
+      <section class="tab-panel" id="tab-dadi" role="tabpanel" aria-labelledby="tabbtn-dadi" aria-label="Dadi" hidden>
+        <div class="section-card" id="diceStageCard" aria-label="Vassoio dei dadi">
+        <div class="dice-stage">
+          <div id="diceStage3d" title="Tocca per far apparire i dadi lì, tieni premuto e agita per shakerarli, trascina e rilascia per lanciare">
+            <div id="diceCanvasWrap"></div>
+            <div class="die-face" id="dieFace" hidden>20</div>
+            <div id="diceBadge" hidden></div>
+          </div>
+          <div class="rlabel" id="rollLabel" aria-live="polite">Pronto a tirare</div>
+          <div class="rdetail" id="rollDetail">Scegli un dado, una formula, oppure tocca un modificatore sulla scheda.</div>
+        </div>
+        </div>
+
+        <div class="section-card" id="diceFormulaCard" aria-label="Formula dei dadi">
+        <div class="dice-grid" id="diceGrid"></div>
+
+        <div class="adv-row">
+          <span class="lbl">Sul d20</span>
+          <span class="segmented" id="advSegDice" role="group" aria-label="Vantaggio o svantaggio sul d20">
+            <button type="button" data-adv="normale" aria-pressed="true">Normale</button>
+            <button type="button" data-adv="vantaggio" aria-pressed="false">Vantaggio</button>
+            <button type="button" data-adv="svantaggio" aria-pressed="false">Svantaggio</button>
+          </span>
+        </div>
+
+        <div class="dice-name-row">
+          <label for="rollNameInput">Nome del tiro</label>
+          <input id="rollNameInput" type="text" maxlength="80" autocomplete="off"
+            placeholder="Facoltativo: es. Attacco di Kael, TS su Saggezza…">
+        </div>
+        <div class="roll-name-chips" role="group" aria-label="Nomi rapidi per il tiro">
+          <button type="button" class="preset" data-roll-name="Attacco">Attacco</button>
+          <button type="button" class="preset" data-roll-name="Danni">Danni</button>
+          <button type="button" class="preset" data-roll-name="Salvezza">Salvezza</button>
+          <button type="button" class="preset" data-roll-name="Prova">Prova</button>
+          <button type="button" class="preset" data-roll-name="Iniziativa">Iniziativa</button>
+          <button type="button" class="preset" data-roll-name="">Senza nome</button>
+        </div>
+        <form class="formula-row" id="formulaForm">
+          <label class="sr-only" for="formulaInput">Formula dei dadi, per esempio 2d6 più 3</label>
+          <input id="formulaInput" type="text" value="2d6+3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="2d6+3">
+          <button type="submit" class="btn primary">Tira</button>
+        </form>
+        <div class="formula-error" id="formulaError" role="alert"></div>
+        <div class="presets" id="formulaPresets"></div>
+        </div>
+
+        <div class="dice-toggle-row" role="group" aria-label="Mostra o nascondi parti della sezione Dadi">
+          <button type="button" class="btn small" id="diceSettingsToggle" aria-expanded="true" aria-controls="diceSettingsCard">Nascondi impostazioni</button>
+          <button type="button" class="btn small" id="diceHistoryToggle" aria-expanded="true" aria-controls="diceHistoryCard">Nascondi cronologia</button>
+        </div>
+        <div class="section-card dice-finish-card" id="diceSettingsCard" aria-label="Finiture e preferenze dei dadi">
+        <div class="dice-controls">
+          <div>
+            <span class="lbl" id="diceSetsLbl">Set di dadi</span>
+            <div id="diceSets" role="group" aria-labelledby="diceSetsLbl"></div>
+            <div class="dice-finish-actions" style="margin-top:8px"><button type="button" class="btn small" id="diceCustomBtn" aria-expanded="false" aria-controls="diceEditor">✦ Personalizza finitura</button></div>
+            <div class="dice-editor" id="diceEditor" hidden>
+              <h4>La tua finitura</h4>
+              <div class="grid">
+                <div style="grid-column:1/-1"><label for="dcName">Nome</label><input type="text" id="dcName" maxlength="40" placeholder="Es. Nebulosa di brace" autocomplete="off"></div>
+                <div><label for="dcBase">Colore resina</label><input type="color" id="dcBase" value="#3b2a8f"><input type="text" class="hex" id="dcBaseHex" value="#3B2A8F" maxlength="7" spellcheck="false" aria-label="Codice esadecimale colore resina"></div>
+                <div><label for="dcInk">Colore numeri</label><input type="color" id="dcInk" value="#ffe9a8"><input type="text" class="hex" id="dcInkHex" value="#FFE9A8" maxlength="7" spellcheck="false" aria-label="Codice esadecimale colore numeri"></div>
+                <div><label for="dcEdge">Colore spigoli</label><input type="color" id="dcEdge" value="#c9a227"><input type="text" class="hex" id="dcEdgeHex" value="#C9A227" maxlength="7" spellcheck="false" aria-label="Codice esadecimale colore spigoli"></div>
+                <div><label for="dcEffect">Effetto</label>
+                  <select id="dcEffect">
+                    <option value="glitter">Glitter / scintille</option>
+                    <option value="marble">Marmorizzato</option>
+                    <option value="stars">Stelle / galassia</option>
+                    <option value="ember">Brace / lava</option>
+                    <option value="plain">Tinta unita</option>
+                  </select></div>
+                <div><label for="dcOpacity">Opacità <span class="val" id="dcOpacityVal">100%</span></label><input type="range" id="dcOpacity" min="35" max="100" step="1" value="100"></div>
+                <div><label for="dcIntensity">Intensità effetto <span class="val" id="dcIntensityVal">60%</span></label><input type="range" id="dcIntensity" min="0" max="100" step="1" value="60"></div>
+              </div>
+              <p class="dice-hint" style="margin:8px 0 0">Anteprima dal vivo: il dado qui sopra ruota lentamente con la tua finitura, che si applica a tutti i dadi del vassoio.</p>
+              <div class="dc-warn" id="dcWarn" role="alert">⚠ Numeri poco leggibili su questa resina: aumenta il contrasto tra colore resina e colore numeri.</div>
+              <div class="row">
+                <button type="button" class="btn primary" id="dcSaveBtn">Salva finitura</button>
+                <button type="button" class="btn" id="dcCancelBtn">Annulla</button>
+              </div>
+              <div class="custom-list" id="dcList"></div>
+            </div>
+          </div>
+          <span style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn small" id="diceSoundBtn" aria-pressed="true">
+              <svg class="ic"><use href="#i-sound"/></svg><span id="diceSoundLbl">Suono attivo</span>
+            </button>
+            <button type="button" class="btn small" id="diceShakeBtn" aria-pressed="false">
+              <svg class="ic"><use href="#i-shake"/></svg><span id="diceShakeLbl">Scuoti: spento</span>
+            </button>
+            <button type="button" class="btn small" id="diceGestureBtn" aria-pressed="true">
+              <svg class="ic"><use href="#i-hand"/></svg><span id="diceGestureLbl">Click e shake: attivo</span>
+            </button>
+          </span>
+        </div>
+        <details class="dice-help">
+          <summary>Come si lanciano i dadi</summary>
+          <p class="dice-hint">I dadi vengono lanciati davvero nel vassoio: il risultato si legge
+          dalla faccia in alto quando si fermano. <b>Tocca il vassoio</b> e i dadi appaiono lì,
+          <b>tieni premuto e trascina per agitarli</b>, poi rilascia per lanciarli con la velocità della mano
+          (disattivabile con «Click e shake»). <b>Trascina e rilascia</b> per il lancio a flick,
+          premi <b>Spazio</b> (fuori dai pulsanti, nella sezione Dadi) per ripetere l'ultimo tiro,
+          <b>D</b> per un d20 (sempre nella sezione Dadi). Un dado appoggiato o fuori dal vassoio è viziato e viene rilanciato.
+          Formule con tenuta: <b>4d6kh3</b> tiene i tre dadi più alti, <b>2d20kl1</b> il più basso.</p>
+        </details>
+        </div>
+
+        <div class="section-card" id="diceHistoryCard" aria-label="Cronologia dei tiri">
+        <div class="history-head">
+          <h3 class="section-title" style="margin:14px 0 4px;flex:1">Cronologia</h3>
+          <span class="history-filter" role="group" aria-label="Filtro cronologia">
+            <button type="button" class="preset" data-history-filter="tutte" aria-pressed="true">Tutte</button>
+            <button type="button" class="preset" data-history-filter="importanti" aria-pressed="false">★ Importanti</button>
+          </span>
+          <button type="button" class="btn small" id="clearHistoryBtn">Svuota</button>
+        </div>
+        <p class="dice-hint" style="margin:2px 0 4px">★ segna i tiri importanti, ✎ rinomina la voce: nome e stella restano salvati e si vedono anche nella vista giocatori.</p>
+        <ul class="history" id="historyList"></ul>
+        </div>
+      </section>
+
+      <!-- ===== SESSIONE ===== -->
+      <section class="tab-panel" id="tab-sessione" role="tabpanel" aria-labelledby="tabbtn-sessione" aria-label="Sessione e iniziativa" hidden>
+        <div class="section-card" aria-label="Iniziativa">
+        <div class="init-head">
+          <h3>Iniziativa</h3>
+          <span class="round-badge" id="roundBadge">Round 1</span>
+        </div>
+        <div class="init-actions">
+          <button type="button" class="btn primary" id="rollGroupInitBtn"><svg class="ic"><use href="#i-dice"/></svg>Tira per il gruppo</button>
+          <button type="button" class="btn" id="nextTurnBtn"><svg class="ic"><use href="#i-turn"/></svg>Turno successivo</button>
+          <button type="button" class="btn danger" id="clearInitBtn">Svuota</button>
+        </div>
+        <ol class="init-list" id="initList"></ol>
+        <p class="init-empty" id="initEmpty">Nessuno in iniziativa. Tira per il gruppo oppure aggiungi un avversario qui sotto: l'ordine, il round e il turno attivo restano salvati.</p>
+        </div>
+
+        <div class="section-card" aria-label="Aggiungi avversario">
+        <h3 class="section-title">Aggiungi avversario</h3>
+        <form class="npc-form" id="npcForm">
+          <label class="sr-only" for="npcName">Nome</label>
+          <input id="npcName" type="text" placeholder="Nome (es. Scheletro)" maxlength="48" autocomplete="off">
+          <label class="sr-only" for="npcInit">Iniziativa</label>
+          <input id="npcInit" type="number" step="1" value="10" aria-label="Iniziativa">
+          <label class="sr-only" for="npcHp">Punti vita</label>
+          <input id="npcHp" type="number" min="1" step="1" value="13" aria-label="Punti vita">
+          <label class="sr-only" for="npcAc">Classe armatura</label>
+          <input id="npcAc" type="number" step="1" value="13" aria-label="Classe armatura">
+          <button type="submit" class="btn"><svg class="ic"><use href="#i-plus"/></svg>Aggiungi all'iniziativa</button>
+        </form>
+        <p class="dice-hint">Campi: nome, iniziativa, punti vita, classe armatura. Tocca un nome in lista per selezionare la scheda e centrare la pedina, senza cambiare turno.</p>
+        </div>
+
+        <div class="section-card" aria-label="Panoramica del gruppo">
+          <h3 class="section-title" style="margin-top:0">Panoramica del gruppo</h3>
+          <div class="party-grid" id="partyGrid"></div>
+        </div>
+        <div class="section-card" aria-label="Timer effetti">
+          <h3 class="section-title" style="margin-top:0">Timer effetti <span class="hint">scalano a ogni «Turno successivo»</span></h3>
+          <div class="diary-tools">
+            <input type="text" class="diary-search" id="effectName" maxlength="80" placeholder="Es. Benedizione, concentrazione di Mira, torcia…" aria-label="Nome effetto">
+            <input type="number" id="effectTurns" min="1" max="999" value="10" style="width:92px;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:8px" aria-label="Turni di durata">
+            <button type="button" class="btn small primary" id="effectAddBtn">Aggiungi timer</button>
+          </div>
+          <ul class="history" id="effectList"></ul>
+        </div>
+        <div class="section-card" aria-label="Documenti per i giocatori">
+          <h3 class="section-title" style="margin-top:0">Documenti per i giocatori <span class="hint">lettere, mappe, ritratti: li vedono solo se li condividi</span></h3>
+          <div class="diary-tools">
+            <input type="text" class="diary-search" id="handoutTitle" maxlength="100" placeholder="Titolo (es. Lettera del sindaco)" aria-label="Titolo documento">
+            <label class="btn small" for="handoutImage" style="cursor:pointer">Immagine…</label>
+            <input type="file" id="handoutImage" accept="image/png,image/jpeg,image/gif,image/webp" hidden aria-label="Immagine del documento">
+            <button type="button" class="btn small primary" id="handoutAddBtn">Aggiungi documento</button>
+          </div>
+          <textarea id="handoutText" maxlength="4000" placeholder="Testo del documento (facoltativo se c'è un'immagine)…" aria-label="Testo del documento" style="width:100%;min-height:64px;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:9px"></textarea>
+          <p class="dice-hint" id="handoutImageName" style="margin:4px 0 0"></p>
+          <div class="handout-list" id="handoutList"></div>
+        </div>
+        <div class="section-card" aria-label="Orologio di mondo">
+          <h3 class="section-title" style="margin-top:0">Orologio di mondo <span class="hint">torce, durate, riposi, viaggio</span></h3>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span class="clock-now" id="clockNow">Giorno 1 · 08:00</span>
+            <button type="button" class="btn small" data-clock-adv="10">+10 min</button>
+            <button type="button" class="btn small" data-clock-adv="60">+1 ora</button>
+            <button type="button" class="btn small" data-clock-adv="480">Riposo lungo (+8 ore)</button>
+            <button type="button" class="btn small" data-clock-adv="1440">+1 giorno</button>
+          </div>
+          <div class="diary-tools" style="margin-top:10px">
+            <input type="text" class="diary-search" id="clockTimerName" maxlength="80" placeholder="Es. Torcia, Benedizione, veleno…" aria-label="Nome durata">
+            <input type="number" id="clockTimerMin" min="1" max="100000" value="60" style="width:92px;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:8px" aria-label="Minuti di durata">
+            <button type="button" class="btn small primary" id="clockTimerAddBtn">Aggiungi durata</button>
+          </div>
+          <div class="clock-timers" id="clockTimers"></div>
+        </div>
+        <div class="section-card" aria-label="Fazioni e orologi di minaccia">
+          <h3 class="section-title" style="margin-top:0">Fazioni e minacce <span class="hint">orologi che avanzano verso un guaio</span></h3>
+          <div class="diary-tools">
+            <input type="text" class="diary-search" id="factionName" maxlength="80" placeholder="Es. Gilda dei ladri, Culto del braciere…" aria-label="Nome fazione">
+            <input type="text" class="diary-search" id="factionGoal" maxlength="300" placeholder="Obiettivo / minaccia: cosa succede a orologio pieno?" aria-label="Obiettivo della fazione">
+            <button type="button" class="btn small primary" id="factionAddBtn">Aggiungi fazione</button>
+          </div>
+          <div id="factionList"></div>
+        </div>
+        <div class="section-card" aria-label="Negozio e bottino">
+          <h3 class="section-title" style="margin-top:0">Negozio e bottino <span class="hint">assegna oggetti e monete ai personaggi</span></h3>
+          <div class="diary-tools">
+            <input type="text" class="diary-search" id="lootName" maxlength="80" placeholder="Oggetto (es. Pozione di guarigione)" aria-label="Nome oggetto">
+            <input type="number" id="lootPrice" min="0" step="1" value="50" style="width:92px;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:8px" aria-label="Prezzo in monete d'oro">
+            <input type="number" id="lootQty" min="1" max="999" step="1" value="1" style="width:76px;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:8px" aria-label="Quantità">
+            <button type="button" class="btn small primary" id="lootAddBtn">Metti in negozio/bottino</button>
+          </div>
+          <div class="diary-tools" style="margin-top:8px">
+            <select id="lootChar" aria-label="Personaggio destinatario" style="min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:8px"></select>
+            <span class="dice-hint" id="lootGoldLine" style="margin:0"></span>
+          </div>
+          <div id="lootList"></div>
+          <p class="dice-hint">«Compra» scala le monete d'oro del personaggio e gli mette l'oggetto nell'inventario (visibile anche nella sua scheda sul telefono); «Assegna gratis» è per il bottino.</p>
+        </div>
+        <div class="section-card session-notes-card" aria-label="Note di sessione">
+        <h3 class="section-title">Note di sessione</h3>
+        <label class="sr-only" for="sessionNotes">Note di sessione</label>
+        <textarea id="sessionNotes" maxlength="6000" placeholder="Obiettivi, PNG incontrati, tesori, promesse, fili da riprendere la prossima volta…"></textarea>
+        </div>
+      </section>
+
+      <!-- ===== INCANTESIMI ===== -->
+      <section class="tab-panel" id="tab-incantesimi" role="tabpanel" aria-labelledby="tabbtn-incantesimi" aria-label="Compendio incantesimi" hidden>
+        <div class="section-card" aria-label="Filtri incantesimi">
+        <input class="spell-search" id="spellSearch" type="search" placeholder="Cerca un incantesimo…" autocomplete="off" aria-label="Cerca un incantesimo">
+        <div class="spell-filters">
+          <select id="spellLevel" aria-label="Livello"><option value="">Tutti i livelli</option></select>
+          <select id="spellSchool" aria-label="Scuola"><option value="">Tutte le scuole</option></select>
+          <select id="spellClass" aria-label="Classe"><option value="">Tutte le classi</option></select>
+          <select id="spellFlag" aria-label="Concentrazione, rituale o preferiti">
+            <option value="">Tutti</option><option value="C">Concentrazione</option>
+            <option value="R">Rituali</option><option value="fav">★ Preferiti</option>
+          </select>
+        </div>
+        <p class="dice-hint" style="margin-top:0">Compendio completo SRD 5.1: 335 incantesimi dal trucchetto al 9º livello, riassunti in parole nostre, con ricerca e filtri per livello, scuola e classe. «Tira» lancia i dadi dell'effetto; «Alla scheda» lo annota sul personaggio selezionato.</p>
+        </div>
+        <div class="section-card" aria-label="Risultati incantesimi">
+        <div id="spellList"></div>
+        </div>
+      </section>
+
+      <!-- ===== ARCHIVIO ===== -->
+      <section class="tab-panel" id="tab-archivio" role="tabpanel" aria-labelledby="tabbtn-archivio" aria-label="Archivio" hidden>
+        <div class="arch-status" id="archStatus" role="status"></div>
+
+        <div class="arch-card">
+          <h3>Campagna</h3>
+          <p>La campagna è un file vero, <b>.braciere</b>: mappe, nebbia, schede, mostri, iniziativa, note, diario di campagna e cronologia in un unico file da tenere dove vuoi e riaprire quando vuoi, nell'app desktop come nel browser. Braciere conserva comunque una copia di lavoro su questo dispositivo e la ritrovi alla prossima apertura.</p>
+          <div class="campaign-name-row">
+            <label class="sr-only" for="campaignNameInput">Nome della campagna</label>
+            <input id="campaignNameInput" type="text" maxlength="80" autocomplete="off" placeholder="Nome della campagna">
+            <span class="save-state" id="saveStateLbl">Copia di lavoro su questo dispositivo</span>
+          </div>
+          <div class="arch-actions">
+            <button type="button" class="btn primary" id="saveCampaignBtn"><svg class="ic"><use href="#i-download"/></svg>Salva campagna</button>
+            <button type="button" class="btn" id="saveCampaignAsBtn">Salva con nome…</button>
+            <button type="button" class="btn" id="openCampaignBtn"><svg class="ic"><use href="#i-upload"/></svg>Apri…</button>
+            <button type="button" class="btn" id="newCampaignBtn"><svg class="ic"><use href="#i-plus"/></svg>Nuova</button>
+            <input type="file" id="campaignFile" accept=".braciere,application/json,.json" hidden aria-label="Scegli un file campagna .braciere">
+          </div>
+          <label class="autosave-row"><input type="checkbox" id="autosaveToggle" checked>
+            Salvataggio automatico <span style="color:var(--muted);font-weight:600">(su file se la campagna è aperta da file, altrimenti copia sul dispositivo; backup a rotazione inclusi)</span></label>
+          <h3 style="margin-top:16px">Recenti</h3>
+          <ul class="recent-list" id="recentList"></ul>
+          <div class="arch-actions" style="margin-top:12px">
+            <button type="button" class="btn small" id="exportAllBtn"><svg class="ic"><use href="#i-download"/></svg>Esporta copia JSON (vecchio formato)</button>
+          </div>
+        </div>
+
+        <div class="arch-card">
+          <h3>Libreria mappe</h3>
+          <p>Tutte le mappe della campagna: immagini caricate o fogli disegnati, ognuna con il suo disegno, la sua nebbia e le sue sagome. Tocca «Apri» per cambiare mappa al tavolo; il nome si modifica direttamente nella scheda.</p>
+          <div class="arch-actions">
+            <button type="button" class="btn" id="saveMapAsBtn"><svg class="ic"><use href="#i-plus"/></svg>Salva mappa attuale come nuova</button>
+            <button type="button" class="btn" id="exportMapBtn"><svg class="ic"><use href="#i-download"/></svg>Scarica PNG DM con segreti</button>
+          </div>
+          <div class="library-grid" id="libraryGrid"></div>
+        </div>
+
+        <div class="arch-card">
+          <h3>Finestre staccabili</h3>
+          <p>Stacca mappa, schede, dadi o iniziativa in finestre separate, utili con più monitor: restano sincronizzate in tempo reale con questa finestra. Attenzione: la <b>mappa staccata è la mappa del DM</b>, con spilli segreti e pedine nascoste — per condividere su Discord usa la <b>Finestra giocatori</b> qui sotto, che mostra solo ciò che i giocatori devono vedere.</p>
+          <div class="detach-grid">
+            <button type="button" class="btn" data-detach="mappa" aria-label="Stacca la mappa del DM in una finestra separata">Stacca mappa</button>
+            <button type="button" class="btn" data-detach="schede" aria-label="Stacca le schede in una finestra separata">Stacca schede</button>
+            <button type="button" class="btn" data-detach="dadi" aria-label="Stacca i dadi in una finestra separata">Stacca dadi</button>
+            <button type="button" class="btn" data-detach="iniziativa" aria-label="Stacca l'iniziativa in una finestra separata">Stacca iniziativa</button>
+            <button type="button" class="btn" data-detach="mostri" aria-label="Stacca i mostri in una finestra separata">Stacca mostri</button>
+            <button type="button" class="btn" data-detach="sessione" aria-label="Stacca la sessione in una finestra separata">Stacca sessione</button>
+            <button type="button" class="btn" data-detach="incantesimi" aria-label="Stacca il compendio incantesimi in una finestra separata">Stacca magie</button>
+            <button type="button" class="btn" data-detach="diario" aria-label="Stacca il diario e i generatori in una finestra separata">Stacca diario</button>
+            <button type="button" class="btn" data-detach="guida" aria-label="Stacca la guida del DM in una finestra separata">Stacca guida</button>
+          </div>
+        </div>
+        <div class="arch-card" id="sessionCard">
+          <h3>Sessione giocatori collegati</h3>
+          <p>Il gruppo entra da telefono o browser con un <b>codice</b>: niente account, niente server di Braciere. I giocatori aprono la pagina <b>Sessione</b> (<b>braciere/sessione/</b>, oppure il link/QR del DM con <b>#join=CODICE</b> già compilato; la vecchia vista <b>#giocatori</b> resta supportata) e vedono in tempo reale solo la vista giocatori — mappa rivelata dalla nebbia, pedine visibili, iniziativa e ultimi tiri — e possono lanciare i dadi dalla loro vista. La connessione è diretta tra i dispositivi (WebRTC); un servizio pubblico gratuito aiuta solo a farli incontrare. Serve internet su entrambi i lati e questa finestra deve restare aperta: se la chiudi, la sessione finisce.</p>
+          <p class="session-status ok" id="sessionRemoteNote" hidden></p>
+          <div id="sessionOff">
+            <div class="arch-actions">
+              <button type="button" class="btn primary" id="sessionStartBtn">Avvia sessione giocatori</button>
+            </div>
+          </div>
+          <div id="sessionOn" hidden>
+            <div class="session-code" id="sessionCode" aria-label="Codice sessione"></div>
+            <div class="session-link-row">
+              <button type="button" class="btn" id="sessionCopyBtn">Copia codice</button>
+              <span class="session-hint" id="sessionHint"></span>
+            </div>
+            <div class="session-flex">
+              <div class="session-players">
+                <b>Giocatori collegati (<span id="sessionCount">0</span>)</b>
+                <ul id="sessionPlayers"></ul>
+                <p class="recent-empty" id="sessionNone">Nessuno ancora: manda il codice al gruppo.</p>
+              </div>
+            </div>
+            <div id="v22CharPickMode"></div>
+            <div id="v22CharPickRequests" hidden></div>
+            <div class="session-assign" style="margin-top:12px">
+              <label><input type="checkbox" id="sessionMoveLock"> Blocca movimento pedine</label>
+              <label>Limite per mossa
+                <select id="sessionMoveLimit" aria-label="Limite di movimento per mossa">
+                  <option value="0">Libero</option>
+                  <option value="6">6 quadretti</option>
+                  <option value="12">12 quadretti</option>
+                  <option value="18">18 quadretti</option>
+                </select></label>
+            </div>
+            <p class="dice-hint">Scegli come i giocatori ottengono il personaggio: lo assegni tu, lo scelgono con la tua conferma, o lo scelgono liberamente all'ingresso. In ogni caso puoi sempre correggere, bloccare o espellere.</p>
+            <div class="arch-actions" style="margin-top:14px">
+              <button type="button" class="btn" id="sessionRegenBtn">Rigenera codice</button>
+              <button type="button" class="btn danger" id="sessionStopBtn">Chiudi sessione</button>
+            </div>
+          </div>
+          <p class="session-status" id="sessionStatus" role="status"></p>
+          <details class="session-diag" id="sessionDiag">
+            <summary>Diagnostica collegamento (se un giocatore non entra)</summary>
+            <p class="dice-hint">Mostra le fasi del collegamento e lo stato della rete (NAT/relay) senza indirizzi IP. Se qualcuno non riesce a entrare, copia il log e mandalo a chi ti aiuta: dice esattamente dove si blocca.</p>
+            <div id="sessionDiagSteps"></div>
+              <pre class="diag-log" id="sessionDiagLog">Nessun tentativo ancora in questa finestra.</pre>
+            <div class="diag-actions">
+              <button type="button" class="btn small" id="sessionDiagCopy">Copia diagnostica</button>
+            </div>
+            <p class="dice-hint" style="margin-top:12px"><b>Relay TURN dedicato (opzionale, avanzato).</b> Di serie Braciere usa STUN pubblici e il relay gratuito di PeerJS: con alcune reti mobili (CGNAT) può non bastare. Se hai un tuo servizio che fornisce credenziali TURN temporanee (es. un Worker gratuito che chiama Cloudflare TURN), incolla qui il suo indirizzo HTTPS: Braciere lo interroga a ogni collegamento e usa quel relay. Va impostato sia sul DM sia sui telefoni dei giocatori. Nessuna chiave va scritta nell'app.</p>
+            <div class="diag-actions">
+              <input type="url" id="turnEndpointInput" placeholder="https://…/credenziali-turn" autocomplete="off" spellcheck="false" aria-label="Indirizzo servizio credenziali TURN (opzionale)">
+              <button type="button" class="btn small" id="turnEndpointSave">Salva relay</button>
+            </div>
+            <p class="dice-hint" id="turnEndpointNote"></p>
+          </details>
+          <h3 style="margin-top:18px">Vista giocatori sullo stesso schermo</h3>
+          <p>«Vista giocatori» è un'anteprima a schermo intero; «Finestra giocatori» apre una seconda finestra sincronizzata per il secondo schermo o la TV. Mostrano solo ciò che i giocatori devono vedere: niente note del DM, niente schede mostro, niente pedine nascoste.</p>
+          <div class="arch-actions">
+            <button type="button" class="btn" id="playerPreviewBtn2">Vista giocatori</button>
+            <button type="button" class="btn" id="playerWindowBtn2">Finestra giocatori</button>
+          </div>
+        </div>
+
+        <div class="arch-card" id="themeCard">
+          <h3>Aspetto</h3>
+          <p>Tema, dimensione del testo e densità: anteprima immediata, scelta ricordata su questo dispositivo e applicata anche alle finestre staccate e alla vista giocatori.</p>
+          <div class="session-assign">
+            <label>Tema
+              <select id="themeSelect" aria-label="Tema">
+                <option value="braciere">Braciere (segue il sistema)</option>
+                <option value="scuro">Scuro profondo</option>
+                <option value="chiaro">Chiaro leggibile</option>
+              </select></label>
+            <label>Testo
+              <select id="textSelect" aria-label="Dimensione del testo">
+                <option value="piccolo">Piccolo</option>
+                <option value="normale">Normale</option>
+                <option value="grande">Grande</option>
+              </select></label>
+            <label>Densità
+              <select id="densitySelect" aria-label="Densità">
+                <option value="comoda">Comoda</option>
+                <option value="compatta">Compatta</option>
+              </select></label>
+          </div>
+        </div>
+
+        <div class="arch-card" id="srdCard">
+          <h3>Contenuti SRD</h3>
+          <p>Bestiario e compendio usano materiale del System Reference Document 5.1 con descrizioni brevi riscritte. I conteggi in app sono quelli reali delle liste incluse (bestiario e compendio li mostrano in testa alle sezioni). Esiste anche lo SRD 5.2.1 ufficiale in italiano (CC-BY 4.0): Braciere non ha migrato nomi e termini 2024 per non rompere preferiti e dati esistenti; se in futuro verranno adottati, l'attribuzione verrà aggiornata di conseguenza. This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.</p>
+        </div>
+
+        <div class="arch-card" id="licenseCard">
+          <h3>Licenza</h3>
+          <p><b>Braciere</b> è software libero rilasciato sotto <b>licenza MIT</b>: © RoblixPew. Puoi usarlo, copiarlo, modificarlo e ridistribuirlo, anche per scopi commerciali, purché conservi l'avviso di copyright e il testo della licenza MIT. Il software è fornito «così com'è», senza garanzia di alcun tipo.</p>
+          <p>La licenza MIT riguarda il codice e i contenuti originali di Braciere. Restano separate: l'attribuzione <b>SRD CC-BY 4.0</b> qui sopra per il materiale System Reference Document, e le licenze delle librerie di terze parti incluse, <b>PeerJS</b> (MIT) e <b>Three.js</b> (MIT), che restano dei rispettivi autori.</p>
+        </div>
+
+        <div class="arch-card" id="updateCard">
+          <h3>Aggiornamenti</h3>
+          <p id="updateIntro">Controlla se è disponibile una nuova versione di Braciere.</p>
+          <div class="arch-actions">
+            <button type="button" class="btn" id="updateCheckBtn">Controlla aggiornamenti</button>
+          </div>
+          <label class="check-row"><input type="checkbox" id="autoUpdateToggle" checked>
+            Aggiornamenti automatici: scarica, installa e riavvia da solo
+            (la campagna viene salvata prima; su Mac l'immagine va
+            trascinata in Applicazioni, su Windows può comparire la
+            conferma di sicurezza perché la build non è firmata)</label>
+          <div class="update-banner" id="updateBanner" hidden role="status">
+            <h4 id="updateBannerTitle">È disponibile un aggiornamento</h4>
+            <p class="notes" id="updateNotes" hidden></p>
+            <div class="update-progress" id="updateProgress" hidden role="progressbar"
+                 aria-label="Progresso download aggiornamento" aria-valuemin="0"
+                 aria-valuemax="100" aria-valuenow="0">
+              <div class="update-progress-bar" id="updateProgressBar"></div>
+            </div>
+            <div class="arch-actions">
+              <button type="button" class="btn primary" id="updateInstallBtn">Scarica aggiornamento</button>
+              <button type="button" class="btn primary" id="updateOpenBtn" hidden>Apri installer</button>
+              <button type="button" class="btn" id="updateReleaseBtn" hidden>Apri pagina release</button>
+              <button type="button" class="btn" id="updateLaterBtn">Più tardi</button>
+            </div>
+          </div>
+          <p class="update-status" id="updateStatus" role="status"></p>
+        </div>
+
+        <div class="arch-card">
+          <h3>App desktop e browser · Braciere 2.0</h3>
+          <p class="kbd-hint">
+            Braciere gira come <b>app desktop</b> su Mac, Windows e Linux e allo stesso modo nel <b>browser</b>: il file campagna .braciere è lo stesso ovunque. Nell'app desktop Salva e Apri usano i dialoghi del sistema e un backup automatico silenzioso protegge il lavoro; nel browser Salva scarica il file e Apri lo ricarica dal selettore.
+          </p>
+        </div>
+
+        <div class="arch-card">
+          <h3>Scorciatoie da tastiera</h3>
+          <p class="kbd-hint">
+            <b>Ctrl/Cmd+S</b> salva la campagna · <b>Ctrl/Cmd+O</b> apri campagna ·
+            <b>Spazio</b> ripete l'ultimo tiro (su un pulsante, Spazio lo attiva; solo nella sezione Dadi) · <b>D</b> tira 1d20 nella sezione Dadi ·
+            <b>1–9</b> cambia sezione (Mappa, Schede, Mostri, Dadi, Iniziativa, Sessione, Magie, Archivio, Diario) ·
+            <b>V</b> muovi · <b>R</b> righello · <b>N</b> nebbia rivela · <b>G</b> sagome ·
+            <b>P</b> vista giocatori · <b>,</b> e <b>.</b> ruotano la sagoma selezionata ·
+            <b>Esc</b> annulla strumento, misura o anteprima ·
+            nell'editor <b>Ctrl+Z / Ctrl+Y</b> annulla e ripete, <b>Canc</b> elimina la selezione.
+            Le scorciatoie a lettera/numero valgono fuori dai campi di testo e dai dialoghi.
+          </p>
+        </div>
+
+        <div class="arch-card">
+          <h3>Ripartire da zero</h3>
+          <p>Ripristina la cripta generata e i tre personaggi iniziali, cancellando modifiche, mappa caricata, diario di campagna e cronologia su questo dispositivo. I file campagna già salvati non vengono toccati.</p>
+          <div class="arch-actions">
+            <button type="button" class="btn danger" id="resetBtn">Ripristina cripta e personaggi</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== DIARIO + GENERATORI (1.5.0) ===== -->
+      <section class="tab-panel" id="tab-diario" role="tabpanel" aria-labelledby="tabbtn-diario" aria-label="Diario di campagna e generatori rapidi" hidden>
+        <div class="section-card" aria-label="Diario di campagna">
+          <h3 class="section-title" style="margin-top:0">Diario di campagna <span class="hint">solo per il DM: mai nella vista giocatori</span></h3>
+          <form class="diary-form" id="diaryForm">
+            <div class="field"><label for="diarySession">Titolo sessione</label>
+              <input id="diarySession" type="text" maxlength="80" autocomplete="off" placeholder="Es. La cripta, parte 2"></div>
+            <div class="field"><label for="diaryAt">Data e ora</label>
+              <input id="diaryAt" type="datetime-local"></div>
+            <div class="field wide"><label for="diaryText">Voce di diario</label>
+              <textarea id="diaryText" maxlength="4000" placeholder="Cosa è successo, decisioni, promesse, fili aperti…"></textarea></div>
+            <div class="field"><label for="diaryTags">Tag (facoltativi)</label>
+              <input id="diaryTags" type="text" maxlength="200" autocomplete="off" placeholder="Es. tesoro, patto, tradimento"></div>
+            <div class="field"><label for="diaryPeople">Personaggi (facoltativi)</label>
+              <input id="diaryPeople" type="text" maxlength="200" autocomplete="off" placeholder="Es. Kael, la strega"></div>
+            <div class="field wide"><label for="diaryPlaces">Luoghi (facoltativi)</label>
+              <input id="diaryPlaces" type="text" maxlength="200" autocomplete="off" placeholder="Es. cripta, taverna del Cinghiale"></div>
+          </form>
+          <div class="diary-actions">
+            <button type="button" class="btn primary" id="diaryAddBtn">Aggiungi al diario</button>
+            <button type="button" class="btn" id="diaryCancelEditBtn" hidden>Annulla modifica</button>
+          </div>
+          <p class="dice-hint">Le voci viaggiano con la campagna: stanno nella copia su questo dispositivo e nel file .braciere. Non compaiono mai nella vista né nella sessione giocatori.</p>
+        </div>
+
+        <div class="section-card" aria-label="Voci del diario">
+          <h3 class="section-title" style="margin-top:0">Voci</h3>
+          <div class="diary-tools">
+            <label class="sr-only" for="diarySearch">Cerca nel diario</label>
+            <input class="diary-search" id="diarySearch" type="search" placeholder="Cerca testo, tag, personaggi, luoghi…" autocomplete="off">
+            <button type="button" class="btn small" id="diaryOrderBtn" title="Inverti l'ordine cronologico">Più recenti prima</button>
+            <span class="diary-count" id="diaryCount"></span>
+          </div>
+          <div class="diary-list" id="diaryList"></div>
+        </div>
+
+        <div class="section-card recap-box" aria-label="Recap di sessione">
+          <h3 class="section-title" style="margin-top:0">Recap sessione <span class="hint">da mandare al gruppo</span></h3>
+          <div class="recap-row">
+            <label class="sr-only" for="recapScope">Sessione da riassumere</label>
+            <select id="recapScope"></select>
+            <button type="button" class="btn primary" id="recapBuildBtn">Componi recap</button>
+          </div>
+          <label class="sr-only" for="recapText">Testo del recap, modificabile prima di inviarlo</label>
+          <textarea id="recapText" placeholder="Scegli la sessione e tocca «Componi recap»: qui compare il testo pulito, modificabile prima di copiarlo o scaricarlo." ></textarea>
+          <div class="diary-actions">
+            <button type="button" class="btn" id="recapCopyBtn">Copia recap</button>
+            <button type="button" class="btn" id="recapMdBtn">Scarica .md</button>
+            <button type="button" class="btn" id="recapTxtBtn">Scarica .txt</button>
+          </div>
+          <p class="dice-hint">Il recap usa solo ciò che c'è davvero: voci del diario della sessione scelta, tiri registrati in cronologia in quelle date e iniziativa attuale se presente (pedine nascoste o sotto la nebbia escluse). Controllalo prima di mandarlo: è il tuo testo, non parte da solo.</p>
+        </div>
+
+        <div class="section-card" aria-label="Generatori rapidi">
+          <h3 class="section-title" style="margin-top:0">Generatori rapidi <span class="hint">spunti originali, offline</span></h3>
+          <div class="gen-types" role="group" aria-label="Tipo di generatore">
+            <button type="button" class="btn" data-gen-type="png" aria-pressed="true">PNG</button>
+            <button type="button" class="btn" data-gen-type="bottino" aria-pressed="false">Bottino</button>
+            <button type="button" class="btn" data-gen-type="dicerie" aria-pressed="false">Dicerie</button>
+            <button type="button" class="btn" data-gen-type="ganci" aria-pressed="false">Ganci</button>
+            <button type="button" class="btn" data-gen-type="luoghi" aria-pressed="false">Luoghi</button>
+          </div>
+          <div class="gen-opts">
+            <div class="field"><label for="genOpt" id="genOptLabel">Specie</label>
+              <select id="genOpt"></select></div>
+            <button type="button" class="btn primary" id="genGoBtn">Genera</button>
+          </div>
+          <div class="gen-result" id="genOut" aria-live="polite">Scegli un generatore e tocca «Genera»: PNG con tratto e segreto leggero, bottino per fascia di livello, dicerie, ganci di missione e nomi di luoghi. Materiale generico e originale, da adattare al tuo tavolo.</div>
+          <div class="gen-actions">
+            <button type="button" class="btn" id="genAgainBtn" disabled>Rigenera</button>
+            <button type="button" class="btn" id="genCopyBtn" disabled>Copia</button>
+            <button type="button" class="btn" id="genToDiaryBtn" disabled>Aggiungi al diario</button>
+            <button type="button" class="btn" id="genToNotesBtn" disabled>Aggiungi alle note</button>
+            <button type="button" class="btn" id="genToNpcBtn" disabled>Salva come NPC</button>
+          </div>
+          <p class="dice-hint">Il bottino è uno spunto di partenza, non una tabella ufficiale: monete e oggetti sono calibrati a occhio per fascia di livello.</p>
+        </div>
+      </section>
+
+      <!-- ===== GUIDA DEL DM (2.0) ===== -->
+
+      <!-- ===== IMPOSTAZIONI ===== -->
+      <section class="tab-panel" id="tab-impostazioni" role="tabpanel" aria-label="Impostazioni" hidden>
+        <input type="search" class="settings-search" id="settingsSearch" placeholder="Cerca impostazione: tema, pedine, autosave, scorciatoie…" aria-label="Cerca nelle impostazioni">
+        <p class="dice-hint" id="settingsEmpty" hidden>Nessuna impostazione trovata con questa ricerca.</p>
+
+        <div class="section-card" data-setting="aspetto tema testo densita accento colore contrasto">
+          <h3 class="section-title" style="margin-top:0">Aspetto</h3>
+          <div class="setting-row"><label for="setTema">Tema</label>
+            <select id="setTema"><option value="braciere">Braciere (segue il sistema)</option><option value="scuro">Scuro profondo</option><option value="chiaro">Chiaro leggibile</option></select></div>
+          <div class="setting-row"><label for="setTesto">Dimensione testo</label>
+            <select id="setTesto"><option value="piccolo">Piccolo</option><option value="normale">Normale</option><option value="grande">Grande</option></select></div>
+          <div class="setting-row"><label for="setDensita">Densità</label>
+            <select id="setDensita"><option value="compatta">Compatta</option><option value="comoda">Comoda</option></select></div>
+          <div class="setting-row"><label for="setAccent">Colore d'accento personalizzato</label>
+            <input type="color" id="setAccent" value="#b44d18">
+            <button type="button" class="btn small" id="setAccentReset">Accent predefinito</button></div>
+          <div class="setting-row"><label for="setContrast">Contrasto alto</label>
+            <input type="checkbox" id="setContrast"></div>
+          <div class="setting-row"><label for="setMotion">Animazioni ridotte</label>
+            <input type="checkbox" id="setMotion"></div>
+          <p class="dice-hint">Anteprima immediata, ricordato su questo dispositivo e sincronizzato tra le finestre di Braciere.</p>
+        </div>
+
+        <div class="section-card" data-setting="mappa pedine nomi dimensione pannello laterale lato larghezza sezioni ordine visibili switch">
+          <h3 class="section-title" style="margin-top:0">Mappa e interfaccia</h3>
+          <div class="setting-row"><label for="setTokenScale">Dimensione pedine</label>
+            <input type="range" id="setTokenScale" min="70" max="150" step="5" value="100">
+            <b id="setTokenScaleVal">100%</b></div>
+          <div class="setting-row"><label for="setTokenName">Dimensione nomi pedine</label>
+            <input type="range" id="setTokenName" min="9" max="16" step="1" value="11">
+            <b id="setTokenNameVal">11px</b></div>
+          <div class="setting-row"><label for="setSide">Pannello laterale (vista Mappa)</label>
+            <select id="setSide"><option value="destra">A destra</option><option value="sinistra">A sinistra</option></select></div>
+          <div class="setting-row"><label for="setSideW">Larghezza pannello</label>
+            <input type="range" id="setSideW" min="320" max="640" step="10" value="400">
+            <b id="setSideWVal">400px</b></div>
+          <h3 class="section-title">Sezioni visibili e ordine <span class="hint">le scorciatoie numeriche non cambiano</span></h3>
+          <div id="setSections"></div>
+        </div>
+
+        <div class="section-card" data-setting="dadi finestra suono scuoti finitura cronologia impostazioni dado">
+          <h3 class="section-title" style="margin-top:0">Dadi e finestra</h3>
+          <div class="setting-row"><label for="setDiceSound">Suono dei dadi</label>
+            <input type="checkbox" id="setDiceSound" checked></div>
+          <div class="setting-row"><label for="setDiceShake">Scuoti il telefono per tirare</label>
+            <input type="checkbox" id="setDiceShake"></div>
+          <div class="attack-actions">
+            <button type="button" class="btn small" id="setOpenDice">Apri sezione Dadi</button>
+            <button type="button" class="btn small" id="setDetachDice">Stacca finestra Dadi</button>
+          </div>
+          <p class="dice-hint">Nella sezione Dadi trovi finiture personalizzabili e i pulsanti per nascondere impostazioni/cronologia: la scelta è ricordata per finestra.</p>
+        </div>
+
+        <div class="section-card" data-setting="salvataggio autosave backup dati campagna esporta importa">
+          <h3 class="section-title" style="margin-top:0">Salvataggio e dati</h3>
+          <div class="setting-row"><label for="setAutosave">Salvataggio automatico</label>
+            <input type="checkbox" id="setAutosave" checked></div>
+          <div class="attack-actions">
+            <button type="button" class="btn small" id="setOpenArchive">Campagne e backup (Archivio)</button>
+          </div>
+          <p class="dice-hint">Campagna, backup e file .braciere si gestiscono in Archivio: da qui ci arrivi con un tocco, senza logiche duplicate.</p>
+        </div>
+
+        <div class="section-card" data-setting="sessione giocatori collegamento codice relay turn diagnostica">
+          <h3 class="section-title" style="margin-top:0">Sessione giocatori</h3>
+          <div class="attack-actions">
+            <button type="button" class="btn small" id="setOpenSession">Apri sessione giocatori</button>
+          </div>
+          <p class="dice-hint">Codice, giocatori collegati, diagnostica collegamento e relay TURN opzionale sono nella card Sessione (Archivio), raggiungibile anche dalla barra della Mappa.</p>
+        </div>
+
+        <div class="section-card" data-setting="aggiornamenti versione update">
+          <h3 class="section-title" style="margin-top:0">Aggiornamenti</h3>
+          <p class="dice-hint" style="margin-top:0">Versione installata: <b>4.2.0</b></p>
+          <div class="attack-actions">
+            <button type="button" class="btn small" id="setCheckUpdate">Controlla aggiornamenti</button>
+          </div>
+        </div>
+
+        <div class="section-card" data-setting="accessibilita scorciatoie tastiera tasti">
+          <h3 class="section-title" style="margin-top:0">Accessibilità e scorciatoie</h3>
+          <p class="dice-hint" style="margin-top:0">Testo grande, contrasto alto e animazioni ridotte sono nella card Aspetto qui sopra. Scorciatoie principali: <b>1–9, 0</b> sezioni · <b>Ctrl/Cmd+K</b> ricerca globale · <b>Ctrl+Z / Ctrl+Shift+Z</b> annulla/ripristina della sezione · <b>Ctrl+,</b> impostazioni · <b>V</b> muovi · <b>R</b> righello · <b>N</b> nebbia · <b>G</b> sagome · <b>Ctrl+rotella</b> zoom mappa · frecce muovono mappa o pedina selezionata.</p>
+        </div>
+
+        <div class="section-card" data-setting="licenze attribuzioni srd mit peerjs three versione">
+          <h3 class="section-title" style="margin-top:0">Licenze e versione</h3>
+          <p class="dice-hint" style="margin-top:0">Braciere <b>4.2.0</b>, software libero con licenza <b>MIT</b> (© RoblixPew). Materiale SRD con attribuzione <b>CC-BY 4.0</b>; librerie PeerJS e Three.js (MIT). Testi completi in Archivio.</p>
+          <div class="attack-actions">
+            <button type="button" class="btn small" id="setOpenLicenses">Apri licenze in Archivio</button>
+          </div>
+        </div>
+
+        <div class="section-card" data-setting="ripristina predefiniti reset">
+          <h3 class="section-title" style="margin-top:0">Ripristina</h3>
+          <div class="attack-actions">
+            <button type="button" class="btn small danger" id="setReset">Ripristina impostazioni predefinite</button>
+          </div>
+          <p class="dice-hint">Ripristina solo aspetto e interfaccia di questo dispositivo: campagne, schede e dati di gioco non vengono toccati.</p>
+        </div>
+      </section>
+      <section class="tab-panel" id="tab-guida" role="tabpanel" aria-labelledby="tabbtn-guida" aria-label="Guida del DM" hidden>
+        <div class="section-card" aria-label="Guida del DM">
+          <h3 class="section-title" style="margin-top:0">Guida del DM <span class="hint">soldi, prezzi, regole, nomi: tutto a portata di mano</span></h3>
+          <div class="diary-tools">
+            <input type="search" class="diary-search" id="guidaSearch" placeholder="Cerca: monete, re, condizione, riposo, prezzo…" aria-label="Cerca nella guida del DM">
+            <select id="guidaCat" aria-label="Categoria della guida"><option value="">Tutte le categorie</option></select>
+            <span class="diary-count" id="guidaCount"></span>
+          </div>
+          <div class="guida-cats" id="guidaCats" role="group" aria-label="Categorie rapide"></div>
+          <div id="guidaList" class="guida-list"></div>
+          <p class="dice-hint">Contenuti originali e materiale SRD 5.1 (vedi attribuzione in Archivio). I prezzi sono riferimenti pratici da tavolo: il tuo mondo, le tue regole.</p>
+        </div>
+      </section>
+
+    </div>
+  </aside>
+</main>
+
+<div class="session-overlay" id="sessionOverlay" hidden role="dialog" aria-modal="true" aria-label="Sessione giocatori collegati">
+  <div class="session-overlay-box">
+    <div class="session-overlay-head"><b>Sessione giocatori</b>
+      <button type="button" class="btn small" id="sessionOverlayClose">Chiudi (Esc)</button></div>
+    <div id="sessionOverlaySlot"></div>
+  </div>
+</div>
+<div class="player-screen" id="playerPreview" hidden role="dialog" aria-modal="true" aria-label="Anteprima vista giocatori"></div>
+<div class="player-screen" id="playerWindow" hidden aria-label="Vista giocatori">
+  <!-- Stato d'attesa statico: visibile subito con #player, anche prima
+       (o senza) l'inizializzazione completa. buildPlayerScreen lo sostituisce. -->
+  <div class="player-head"><span class="ttl">Braciere — vista giocatori</span><span class="sub">Sola lettura</span></div>
+  <div class="player-waiting" role="status">
+    <div class="flame" aria-hidden="true">✦</div>
+    <h2>In attesa del tavolo del DM…</h2>
+    <p>Appena il DM apre Braciere, qui compaiono la mappa rivelata, le pedine visibili, l'iniziativa e gli ultimi tiri. Questa schermata si aggiorna da sola.</p>
+  </div>
+</div>
+
+<div id="v22CharPickPanel" hidden></div>
+
+<div class="join-screen" id="joinScreen" hidden aria-label="Entra nella sessione giocatori">
+  <div class="join-card">
+    <div class="flame" aria-hidden="true">✦</div>
+    <h2>Braciere — giocatori</h2>
+    <p>Entra nella sessione del tuo DM: vedrai la mappa rivelata, le pedine visibili, l'iniziativa e gli ultimi tiri, in tempo reale.</p>
+    <label for="joinNameInput">Il tuo nome</label>
+    <input id="joinNameInput" type="text" maxlength="40" autocomplete="name" placeholder="Es. Sara">
+    <label for="joinCodeInput">Codice sessione</label>
+    <input id="joinCodeInput" type="text" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX">
+    <button type="button" class="btn" id="joinBtn">Entra nella sessione</button>
+    <p class="join-status" id="joinStatus" role="status"></p>
+    <details class="session-diag" id="joinDiag">
+      <summary>Diagnostica collegamento</summary>
+      <p class="dice-hint">Se non riesci a entrare, qui vedi in che fase si blocca (servizio di incontro, ricerca del DM, rete NAT/relay, benvenuto). Copia il log e mandalo al DM: non contiene indirizzi IP.</p>
+      <div id="joinDiagSteps"></div>
+              <pre class="diag-log" id="joinDiagLog">Nessun tentativo ancora.</pre>
+      <div class="diag-actions">
+        <button type="button" class="btn small" id="joinDiagCopy">Copia log diagnostica</button>
+      </div>
+      <p class="dice-hint" style="margin-top:12px">Relay TURN dedicato (solo se il DM te lo ha dato): incolla l'indirizzo HTTPS del servizio credenziali.</p>
+      <div class="diag-actions">
+        <input type="url" id="joinTurnEndpointInput" placeholder="https://…/credenziali-turn" autocomplete="off" spellcheck="false" aria-label="Indirizzo servizio credenziali TURN (opzionale)">
+        <button type="button" class="btn small" id="joinTurnEndpointSave">Salva relay</button>
+      </div>
+      <p class="dice-hint" id="joinTurnEndpointNote"></p>
+    </details>
+  </div>
+</div>
+
+<div id="diceOverlay" hidden aria-label="Risultato del tiro">
+  <div id="diceOverlaySlot"></div>
+  <div class="cap">
+    <span class="n" id="diceOverlayN">–</span>
+    <span class="txt"><span id="diceOverlayLabel">Rotolano…</span><small id="diceOverlayDetail"></small></span>
+    <button type="button" id="diceOverlayClose" aria-label="Chiudi i dadi">×</button>
+  </div>
+</div>
+
+<div id="rollToast" role="status" hidden>
+  <span class="n" id="toastN">–</span>
+  <span class="txt"><span id="toastLabel"></span><small id="toastDetail"></small></span>
+  <button type="button" id="toastClose" aria-label="Chiudi risultato">×</button>
+</div>
+
+<div id="globalToast" role="status" aria-live="polite" hidden><span class="txt" id="globalToastText"></span><button type="button" id="globalToastClose" aria-label="Chiudi avviso">×</button></div>
+
+<div class="modal-back" id="modalBack" hidden>
+  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalText">
+    <h3 id="modalTitle"></h3>
+    <p id="modalText"></p>
+    <div class="row">
+      <button type="button" class="btn" id="modalCancel">Annulla</button>
+      <button type="button" class="btn" id="modalAlt" hidden></button>
+      <button type="button" class="btn primary" id="modalOk">Conferma</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/*@include js/vendor-peerjs.js */
+</script>
+<script>
+/*@include js/vendor-three.js */
+</script>
+<script>
+/*@include js/dice-engine.js */
+</script>
+<script>
+/*@include js/app-core.js */
+</script>
+
+<script>
+/*@include js/app-map.js */
+</script>
+
+<script>
+/*@include js/app-sheets.js */
+</script>
+
+<script>
+/*@include shared/session-core.js */
+</script>
+
+<script>
+/*@include js/app-session.js */
+</script>
+
+
+<script>
+/*@include js/app-ui-panels.js */
+</script>
+<script>
+/*@include js/app-diary.js */
+</script>
+<script>
+</script>
+<script>
+/*@include js/prep-recap.js */
+</script>
+<script>
+/*@include js/guide-visual.js */
+</script>
+<script>
+/*@include js/guide-bestiary.js */
+</script>
+<script>
+/*@include js/map-watchdog.js */
+</script>
+
+<script>
+/*@include js/npc-docs-clock.js */
+</script>
+
+<script>
+/*@include js/srd-identity.js */
+</script>
+
+<script>
+/*@include js/settings-factions.js */
+</script>
+
+<script>
+/*@include js/hero-wizard.js */
+</script>
+
+<script>
+/*@include js/undo.js */
+</script>
+<script>
+/*@include js/homebrew.js */
+</script>
+<script>
+/*@include js/light-mobile.js */
+</script>
+<script>
+/*@include js/update-window.js */
+</script>
+<script>
+/*@include js/campaign-manager.js */
+</script>
+<script>
+/*@include js/collapsed-sections.js */
+</script>
+<script>
+/*@include js/realtime-chat.js */
+</script>
+<script>
+/*@include js/mapgen-levels.js */
+</script>
+<script>
+/*@include js/slice-c.js */
+</script>
+<script>
+/*@include js/map3d.js */
+</script>
+<script>
+/*@include js/slice-f-misc.js */
+</script>
+<script>
+/*@include js/slice-g-invite.js */
+</script>
+<script>
+/*@include js/slice-h-turn.js */
+</script>
+<script>
+/*@include js/theme-sync.js */
+</script>
+<style id="braciere-mobile-permessi-css">
+/*@include styles/mobile-permessi.css */
+</style>
+<script>
+/*@include js/player-permissions.js */
+</script>
+<style id="braciere-31-ui">
+/*@include styles/ui31.css */
+</style>
+
+<!-- ============================================================
+     Braciere 3.2 — layer UI (filone UI, solo presentazione)
+     Unico blocco prima di </body>: vince a parità di specificità
+     su CSS principale, layer 3.0.1/3.1 e stili iniettati in <head>
+     dai moduli JS (b30/f30/g30/v30c/h30). Nessuna logica di gioco.
+     Sistema: controlli 40px desktop / 44px touch, card 14px,
+     gap 12px, scala z-index unica, safe-area coerente.
+     ============================================================ -->
+<style id="braciere-32-ui">
+/*@include styles/ui32.css */
+</style>
+<script>
+/*@include js/ui-fixes32.js */
+</script>
+
+<style id="braciere-32-giocatori-css">
+/*@include styles/giocatori32.css */
+</style>
+<script>
+/*@include js/giocatori-32.js */
+</script>
+<style id="braciere-guida-libro-css">
+/*@include styles/guida-libro.css */
+</style>
+<script id="braciere-guida-libro">
+/*@include js/guide-book.js */
+</script>
+<style id="braciere-32-uifix-css">
+/*@include styles/uifix32.css */
+</style>
+<script id="braciere-32-uifix">
+/*@include js/uifix32.js */
+</script>
+<style id="braciere-33-final-css">
+/*@include styles/final33.css */
+</style>
+<script id="braciere-33-final">
+/*@include js/final33.js */
+</script>
+<!-- Braciere 4.0 slice B: multiplayer/mobile/organizzazione.
+     Layer appendibile in stile codebase (come braciere-32-*/33-*):
+     nessuna modifica al core, solo wrap difensivi su globali esistenti.
+     Applicare con apply.py (inserisce prima di </body>, idempotente). -->
+<style id="braciere-40-multiplayer-css">
+/*@include styles/multiplayer40.css */
+</style>
+<script id="braciere-40-multiplayer">
+/*@include js/multiplayer40.js */
+</script>
+<style id="braciere-410-player-viewport">
+/*@include styles/player-viewport410.css */
+</style>
+<style id="ui410">
+/*@include styles/ui410.css */
+</style>
+<script>
+/*@include js/clock-toggle.js */
+</script>
+<style id="braciere-411-fixes">
+/*@include styles/fixes411.css */
+</style>
+<script>
+/*@include js/fixes411.js */
+</script>
+</body>
+</html>

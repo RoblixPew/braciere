@@ -1,1 +1,56 @@
-{"background_color":"#171310","description":"Tavolo da sessione D&D: mappa, schede personaggio e dadi 3D. Di RoblixPew.","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"icon-512.png","type":"image/png"},{"purpose":"maskable","sizes":"any","src":"icon.svg","type":"image/svg+xml"}],"id":"./","lang":"it","name":"Braciere — tavolo D&D","orientation":"any","scope":"./","short_name":"Braciere","start_url":"./","theme_color":"#171310"}
+{
+  "background_color": "#171310",
+  "description": "Tavolo da sessione D&D: mappa, schede personaggio e dadi 3D. Di RoblixPew.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "any",
+      "src": "icon.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "id": "./",
+  "lang": "it",
+  "name": "Braciere — tavolo D&D",
+  "orientation": "any",
+  "scope": "./",
+  "short_name": "Braciere",
+  "start_url": "./",
+  "theme_color": "#171310",
+  "screenshots": [
+    {
+      "src": "screenshot/pwa-mobile-home.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Braciere Sessioni — ingresso con codice"
+    },
+    {
+      "src": "screenshot/pwa-mobile-mappa.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Braciere Sessioni — mappa e scheda sul telefono"
+    },
+    {
+      "src": "screenshot/pwa-desktop-mappa.png",
+      "sizes": "1440x813",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Braciere — mappa del DM"
+    }
+  ]
+}

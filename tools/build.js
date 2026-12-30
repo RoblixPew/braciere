@@ -1,0 +1,84 @@
+#!/usr/bin/env node
+/* Braciere 4.2 — build dei sorgenti modulari.
+ *
+ * Sorgenti:
+ *   src/index.template.html  + src/styles/*.css + src/js/*.js  -> dist/braciere.html
+ *   src/index.template.html                                    -> docs/index.html (copia identica)
+ *   src/session/**                                             -> docs/sessione/**
+ *   src/session/index.html                                     -> docs/sessione/index.html
+ *
+ * I blocchi di codice restano nei file dedicati: per modificare il
+ * frontend si edita src/js/<modulo>.js o src/styles/<foglio>.css, poi
+ * `node tools/build.js && node tools/extract.js` rigenera dist/docs e
+ * i moduli puri testabili. Nessuna dipendenza npm.
+ */
+"use strict";
+const fs = require("fs");
+const path = require("path");
+
+const ROOT = path.join(__dirname, "..");
+const SRC = path.join(ROOT, "src");
+const INCLUDE_RE = /[ \t]*\/\*@include (styles|js|shared)\/([A-Za-z0-9._-]+) \*\/[ \t]*/g;
+
+function read(p) { return fs.readFileSync(p, "utf8"); }
+function write(p, text) {
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, text);
+}
+
+function buildMain() {
+  const template = read(path.join(SRC, "index.template.html"));
+  const missing = [];
+  const out = template.replace(INCLUDE_RE, (m, kind, name) => {
+    const file = path.join(SRC, kind, name);
+    if (!fs.existsSync(file)) { missing.push(kind + "/" + name); return m; }
+    return read(file).replace(/\s+$/, "");
+  });
+  if (missing.length) {
+    throw new Error("Include mancanti: " + missing.join(", "));
+  }
+  write(path.join(ROOT, "dist", "braciere.html"), out);
+  write(path.join(ROOT, "docs", "index.html"), out);
+  console.log("build: dist/braciere.html + docs/index.html (" + out.length + " byte)");
+}
+
+function copyDir(src, dst) {
+  if (!fs.existsSync(src)) return 0;
+  let count = 0;
+  for (const ent of fs.readdirSync(src, { withFileTypes: true })) {
+    if (ent.name === ".DS_Store") continue;
+    const s = path.join(src, ent.name);
+    const d = path.join(dst, ent.name);
+    if (ent.isDirectory()) count += copyDir(s, d);
+    else { write(d, read(s)); count++; }
+  }
+  return count;
+}
+
+function buildSession() {
+  const src = path.join(SRC, "session");
+  if (!fs.existsSync(src)) return;
+  const dst = path.join(ROOT, "docs", "sessione");
+  // Ricrea solo i file generati, senza toccare eventuali file manuali.
+  fs.rmSync(dst, { recursive: true, force: true });
+  const n = copyDir(src, dst);
+  // nucleo condiviso della sessione (stessa fonte inclusa nell'app DM)
+  const shared = path.join(SRC, "shared", "session-core.js");
+  if (fs.existsSync(shared)) {
+    write(path.join(dst, "js", "session-core.js"), read(shared));
+  }
+  // icone condivise con la pagina principale (PWA / manifest sessione)
+  for (const icon of ["icon-192.png", "icon-512.png", "icon.svg"]) {
+    const from = path.join(ROOT, "docs", icon);
+    if (fs.existsSync(from)) write(path.join(dst, icon), read(from));
+  }
+  console.log("build: docs/sessione (" + n + " file)");
+}
+
+function main() {
+  buildMain();
+  buildSession();
+}
+
+if (require.main === module) main();
+module.exports = { buildMain, buildSession };

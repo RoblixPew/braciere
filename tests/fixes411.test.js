@@ -32,7 +32,7 @@ test("frontend 4.1.1: fix interfaccia, 3D, player, mappa", () => {
     'projectWorld: projectWorld', 'data-player-zoom-in',
     'data-player-zoom-out', 'body[data-view="mappa"] #v22CampaignBar',
     '#mapViewport > .v22-ping-layer{z-index:9}', 'braciere-411-fixes',
-    'function refreshSessionHeartbeat', 'Date.now() - (+st.ts || 0) < 60000',
+    'function refreshSessionHeartbeat', 'Date.now() - (st.ts || 0) > 180000',
   ];
   for (const n of needles) assert.ok(html.includes(n), "manca: " + n);
   assert.ok(!html.includes(

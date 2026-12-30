@@ -5,6 +5,11 @@ versione **3.3.0** (README, `src-tauri/src/update.rs`, `src-tauri/src/lib.rs`,
 `docs/`, frontend `dist/braciere.html` ≡ `docs/index.html`). Nessun file di
 `braciere-publish` è stato modificato.
 
+**Aggiornamento 4.2.0 (2026-12-30)**: sorgenti modulari in `src/` con
+`tools/build.js`, pagina giocatori separata in `docs/sessione/` (APK
+«Braciere Sessioni»), preset mappa/3D/orologio e versioni allineate alla
+4.2.0. Restano valide le note 4.1.1.
+
 **Aggiornamento 4.1.1 (2026-12-28)**: i documenti sono stati riletti e
 riallineati allo stato della 4.1.1 — `architettura-tecnica.md` aggiornato
 (estrattore su `dist/braciere.html`, moduli, PWA/icone, versioni dinamiche

@@ -1,6 +1,6 @@
 # Piano firma aggiornamenti Ed25519 — predisposto, da attivare
 
-Stato al 2026-12-28 (4.1.1): aggiornamenti desktop **non firmati**
+Stato al 2026-12-30 (4.2.0): aggiornamenti desktop **non firmati**
 (fallback in `src-tauri/src/update.rs`: HTTPS verso GitHub + dimensione
 attesa, installazione silenziosa dal 2.2.0). La patch esatta è già scritta
 in `docs/aggiornamenti-firmati.md`; questo piano la rende

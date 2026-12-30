@@ -52,7 +52,7 @@ const MAX_RELAY_STORAGE_BYTES: usize = 60 * 1024 * 1024;
 const MAX_RELAY_MESSAGE_BYTES: usize = 1024 * 1024;
 /// Chiavi localStorage che il ponte può inoltrare tra finestre. Tutto il
 /// resto resta locale alla finestra che lo ha scritto.
-const RELAY_STORAGE_KEYS: [&str; 10] = [
+const RELAY_STORAGE_KEYS: [&str; 11] = [
     "braciere-tavolo-v1",
     "braciere-vista-giocatori-v1",
     "braciere-vista-giocatori-richiesta-v1",
@@ -69,6 +69,9 @@ const RELAY_STORAGE_KEYS: [&str; 10] = [
     // finestre staccate (mappa/sessione/invito) per leggere codice e
     // collegati senza avviarne una seconda. Mai alla vista giocatori.
     "braciere-sessione-stato-v1",
+    // Posizione/compressione del widget orologio (4.2): stessa UI tra
+    // finestre principali/staccate, mai inviata alla vista giocatori.
+    "braciere-orologio-ui-v1",
 ];
 /// Uniche chiavi che possono raggiungere la finestra giocatori: snapshot
 /// pubblicato dal DM, richiesta di sincronizzazione e aspetto
@@ -439,6 +442,8 @@ const INIT_SCRIPT: &str = r##"
     "braciere-30-slice-b-v1",
     // Stato/battito sessione per le finestre staccate (mai al player).
     "braciere-sessione-stato-v1",
+    // Posizione/compressione del widget orologio tra finestre DM.
+    "braciere-orologio-ui-v1",
   ]);
   // Errori di sincronizzazione mai silenziosi, ma una volta sola per
   // finestra: il canale di riserva (storage condiviso/polling) resta

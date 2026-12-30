@@ -1,6 +1,6 @@
 [package]
 name = "braciere"
-version = "4.1.1"
+version = "4.2.0"
 description = "Braciere — tavolo da sessione D&D: mappa, schede personaggio e dadi 3D"
 authors = ["RoblixPew"]
 edition = "2021"

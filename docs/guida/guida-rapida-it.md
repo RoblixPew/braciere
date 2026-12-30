@@ -3,7 +3,7 @@
 > Il tavolo della sessione D&D: mappa, schede, dadi 3D con fisica vera e
 > giocatori collegati dal telefono, senza account.
 > Web: <https://roblixpew.github.io/braciere/> ·
-> Giocatori: <https://roblixpew.github.io/braciere/#giocatori> ·
+> Giocatori: <https://roblixpew.github.io/braciere/sessione/> ·
 > App desktop: <https://github.com/RoblixPew/braciere/releases/latest>
 
 ## DM in 3 passi
@@ -15,7 +15,7 @@
 
 ## Giocatori in 3 passi
 
-1. Inquadra il QR del DM, oppure apri il link giocatori.
+1. Inquadra il QR del DM, oppure apri la pagina Sessione (anche come APK «Braciere Sessioni» su Android arm64).
 2. Inserisci **nome** e **codice** sessione.
 3. Scegli il tuo personaggio (con approvazione del DM o libera, a seconda
    dell'impostazione) e gioca dal telefono: muovi solo la tua pedina,

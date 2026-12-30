@@ -1,0 +1,18 @@
+
+/* 3.1: APK = solo giocatori; notch/safe-area; mobile semplice */
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+body{padding-top:var(--sat);padding-left:var(--sal);padding-right:var(--sar)}
+.topbar,.player-head,.join-screen,.modal-back{padding-top:calc(var(--sat) + 8px)!important}
+.player-screen{height:100dvh;max-height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.player-head{flex:0 0 auto;gap:8px;align-items:center}
+.player-map{flex:1 1 auto;min-height:0!important}
+.player-side{flex:0 1 46dvh;min-height:0;overflow-y:auto;padding-bottom:calc(var(--sab) + 12px);-webkit-overflow-scrolling:touch}
+.join-screen{height:100dvh;overflow-y:auto;padding-bottom:calc(var(--sab) + 16px)}
+.join-card{width:min(94vw,440px)}
+.join-card input,.join-card button{min-height:52px;font-size:17px}
+@media(max-width:1023px){
+ .player-head{flex-wrap:nowrap}.player-head h1,.player-head .ttl{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .player-rollbar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+ .player-rollbar button{min-height:52px}
+ .b301-target{display:flex;gap:8px;flex-wrap:wrap}.b301-target select{flex:1 1 180px}.b301-target button{min-height:48px}
+}

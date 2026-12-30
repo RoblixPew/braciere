@@ -295,6 +295,7 @@ function configure(deps) { if (deps && deps.state) state = deps.state; }
    opzionali. I moduli v22 opzionali (char-pick, map-ping) restano
    guardati da typeof come nel sorgente: assenti = feature spenta. */
 const _core = require("./core.js");
+const BraciereSessionCore = require("../src/shared/session-core.js");
 const _dice = require("./dice.js");
 const _state = require("./state.js");
 const _snapshot = require("./snapshot.js");
@@ -418,7 +419,16 @@ function main() {
       "   Shim CommonJS minimo: ogni modulo gira nella sua closure,\n" +
       "   require('./x.js') risolve nel registro. Sorgente sha256:" +
       sha + " */\n(function (global) {\n\"use strict\";\nvar _reg = {};\n" +
-      "function _require(p) { return _reg[p.replace(/^\\.\\//, \"\")].exports; }\n";
+      "function _require(p) { var k = String(p).replace(/^.*\\//, \"\"); return _reg[k].exports; }\n";
+    const sharedSrc = path.join(ROOT, "src", "shared", "session-core.js");
+    if (fs.existsSync(sharedSrc)) {
+      const sharedText = fs.readFileSync(sharedSrc, "utf8")
+        .replace(/^"use strict";\n/m, "");
+      out += "_reg[\"session-core.js\"] = { exports: {} };\n" +
+        "(function (module, exports, require) {\n" +
+        sharedText +
+        "\n})(_reg[\"session-core.js\"], _reg[\"session-core.js\"].exports, _require);\n";
+    }
     for (const file of names) {
       out += "_reg[" + JSON.stringify(file) + "] = { exports: {} };\n" +
         "(function (module, exports, require) {\n" +

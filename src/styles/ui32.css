@@ -1,0 +1,649 @@
+
+/* ---------- 0. token e base ---------- */
+:root{
+  --b32-ctl:40px; --b32-gap:12px; --b32-pad:14px; --b32-radius:14px;
+  --nav-h:calc(64px + env(safe-area-inset-bottom,0px));
+}
+html[data-density="compatta"]{--b32-ctl:36px;--b32-gap:8px;--b32-pad:11px}
+body{
+  line-height:1.45;
+  background:
+    radial-gradient(820px 380px at 16% -8%,rgba(217,108,44,.13),transparent 60%),
+    radial-gradient(640px 440px at 105% 0%,rgba(138,106,36,.10),transparent 55%),
+    linear-gradient(180deg,var(--bg),var(--bg2));
+  padding-top:0; /* safe-area-top gestita da topbar/layout, non doppia */
+}
+::selection{background:color-mix(in srgb,var(--ember) 38%,transparent)}
+a{color:var(--ember);text-underline-offset:2px}
+:focus-visible{outline:3px solid var(--ember);outline-offset:2px}
+.map-toolbar :focus-visible,.map-tools :focus-visible,.token-bar :focus-visible,
+.view-nav :focus-visible,.side-tabs :focus-visible{outline-offset:-3px}
+.tab-scroll,.map-toolbar,.map-tools,.token-bar,#mapPanel,.player-side,
+.bestiary-list,.history,.room-list,.diag-log,.update-banner .notes{
+  scrollbar-width:thin;scrollbar-color:var(--line2) transparent;
+  overscroll-behavior:contain}
+.tab-scroll{scroll-padding-top:12px}
+
+/* ---------- 1. topbar, navigazione, layout ---------- */
+.topbar{
+  padding:calc(8px + env(safe-area-inset-top,0px))
+          calc(14px + env(safe-area-inset-right,0px)) 8px
+          calc(14px + env(safe-area-inset-left,0px))!important;
+  gap:8px 10px;z-index:40}
+.brand .t1{font-size:16.5px}
+.brand .t2{font-size:11.5px}
+.campaign-chip{min-height:var(--b32-ctl);max-width:min(430px,38vw)}
+.campaign-chip .nm{min-width:0}
+.campaign-chip small{overflow:hidden;text-overflow:ellipsis}
+.autosave-lbl{max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.last-roll{min-height:var(--b32-ctl);max-width:min(320px,34vw)}
+.undo-pair .btn{min-height:var(--b32-ctl)}
+@media (max-width:1500px){.autosave-lbl{display:none}}
+@media (min-width:1024px) and (max-width:1400px){.view-nav button svg{display:none}}
+@media (max-width:1180px){.brand .t2{display:none}.f30-autosave-pill{display:none!important}}
+/* 11 sezioni: griglia che va a capo invece di troncare le etichette */
+.view-nav{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));
+  gap:4px;width:100%;overflow:visible;border-radius:14px;padding:4px}
+.view-nav button{
+  min-height:42px;min-width:0;padding:8px 6px;border-radius:10px;
+  font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.view-nav button svg{flex:none}
+.view-nav button:hover{color:var(--ink);
+  background:color-mix(in srgb,var(--ember) 10%,transparent)}
+.view-nav button[aria-pressed="true"]:hover{background:var(--ember);color:var(--ember-ink)}
+.layout{
+  grid-template-columns:minmax(0,1fr) 8px
+    clamp(300px,var(--side-w,400px),min(640px,52vw));
+  gap:6px;padding:10px}
+#mapPanel{gap:8px;min-width:0}
+#sidePanel{border-radius:var(--b32-radius);min-width:0}
+.tab-scroll{padding:14px;overflow-x:hidden}
+.tab-panel{display:flex;flex-direction:column;gap:var(--b32-gap);min-width:0}
+.tab-panel>.section-card,.tab-panel>.arch-card{margin:0}
+.tab-panel>.section-title{margin:8px 2px 0}
+#sheet>.section-title{margin:16px 2px 8px}
+@media (min-width:1024px){
+  body:not([data-view="mappa"]) .tab-scroll>.tab-panel{max-width:1020px}
+  body[data-view="archivio"] .tab-scroll>.tab-panel,
+  body[data-view="impostazioni"] .tab-scroll>.tab-panel,
+  body[data-view="diario"] .tab-scroll>.tab-panel,
+  body[data-view="guida"] .tab-scroll>.tab-panel{max-width:920px}
+  body[data-view="dadi"] .tab-scroll>.tab-panel{max-width:1280px}
+}
+/* pannello a sinistra: colonne esplicite (prima la mappa finiva
+   nella colonna da 8px dello splitter) */
+@media (min-width:1024px){
+  html[data-side="sinistra"] body[data-view="mappa"] .layout{
+    grid-template-columns:clamp(300px,var(--side-w,400px),min(640px,52vw))
+      8px minmax(0,1fr)!important}
+  html[data-side="sinistra"] body[data-view="mappa"] #sidePanel{grid-column:1;order:0}
+  html[data-side="sinistra"] body[data-view="mappa"] #sideSplitter{grid-column:2}
+  html[data-side="sinistra"] body[data-view="mappa"] #mapPanel{grid-column:3}
+  html[data-side="sinistra"] body.side-collapsed[data-view="mappa"] .layout{
+    grid-template-columns:0 0 minmax(0,1fr)!important}
+  body.side-collapsed[data-view="mappa"] .layout{
+    grid-template-columns:minmax(0,1fr) 0 0}
+}
+#sideSplitter{width:8px}
+#sideSplitter::before{content:"";position:absolute;inset:0 -7px}
+.side-tabs button{min-height:44px}
+.side-tabs .side-tools button{width:40px;height:40px;min-height:40px}
+@container (max-width:380px){
+  .side-tabs button svg{display:none}
+  .side-tabs button{font-size:12.5px;padding:9px 2px}
+}
+.v22-campaign-bar{padding:7px 12px;gap:8px}
+.v22-campaign-name{min-height:var(--b32-ctl)}
+.v22-recents-panel{margin:0 10px}
+
+/* ---------- 2. controlli ---------- */
+.btn,.tool-btn{min-height:var(--b32-ctl);border-radius:10px;line-height:1.2}
+.btn.small{min-height:var(--b32-ctl);padding:7px 11px}
+.btn:hover,.tool-btn:hover{border-color:var(--ember)}
+.btn.primary:hover,.btn[aria-pressed="true"]:hover,.tool-btn[aria-pressed="true"]:hover{
+  background:color-mix(in srgb,var(--ember) 86%,#000);border-color:transparent}
+.btn.danger:hover{background:color-mix(in srgb,var(--bad) 12%,var(--panel2));
+  border-color:var(--bad)}
+.btn:disabled,button:disabled{opacity:.55}
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"])
+  :not([type="color"]):not([type="file"]),select,textarea{
+  min-height:var(--b32-ctl);border-radius:10px}
+input,select,textarea{accent-color:var(--ember)}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:.85}
+input[type="checkbox"],input[type="radio"]{
+  width:20px;height:20px;flex:none;margin:0;vertical-align:middle}
+input[type="range"]{min-height:var(--b32-ctl);accent-color:var(--ember)}
+input[type="color"]{height:var(--b32-ctl);padding:3px;border:1px solid var(--line2);
+  border-radius:10px;background:var(--panel2);cursor:pointer}
+/* select: chevron coerente ovunque (le regole di sezione con
+   background shorthand lo cancellavano; qui serve !important) */
+select{
+  appearance:none!important;-webkit-appearance:none!important;
+  background-color:var(--panel2);color:var(--ink);
+  border:1px solid var(--line2);padding:8px 34px 8px 11px;font-weight:700;
+  max-width:100%;text-overflow:ellipsis;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),
+    linear-gradient(135deg,currentColor 50%,transparent 50%)!important;
+  background-position:calc(100% - 18px) 55%,calc(100% - 12px) 55%!important;
+  background-size:6px 6px!important;background-repeat:no-repeat!important}
+select[multiple],select[size]:not([size="1"]){
+  appearance:auto!important;background-image:none!important;padding-right:11px}
+select:disabled{opacity:.55;cursor:not-allowed}
+.section-card select,.field select{background-color:var(--panel)}
+label.check-row,.check-row{display:flex;gap:9px;align-items:flex-start;
+  line-height:1.45;cursor:pointer;padding:6px 0}
+.check-row input{margin-top:2px}
+.segmented{display:inline-flex;width:auto;max-width:100%}
+.segmented button{flex:1 1 0;min-height:var(--b32-ctl);min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet-id .segmented,.adv-row .segmented{flex:1 1 auto}
+.cond-chip,.preset,.set-btn,.guida-cats button,.v22-seg .btn{
+  min-height:var(--b32-ctl)}
+summary{cursor:pointer}
+details>summary{list-style:none}
+details>summary::-webkit-details-marker{display:none}
+.dice-help>summary::after,.session-diag>summary::after{
+  content:"▸";margin-left:auto;color:var(--muted)}
+.dice-help[open]>summary::after,.session-diag[open]>summary::after{
+  transform:rotate(90deg)}
+details>summary{min-height:var(--b32-ctl);display:flex;align-items:center;gap:8px}
+
+/* ---------- 3. card, titoli, prosa, tabelle, liste ---------- */
+.section-card,.arch-card{
+  border-radius:var(--b32-radius);padding:var(--b32-pad);
+  box-shadow:0 1px 4px rgba(74,52,20,.06)}
+.section-card .section-card,.section-card .arch-card{box-shadow:none}
+.section-title,.arch-card h3,.init-head h3{
+  font-size:16px;line-height:1.25;margin:0 0 10px}
+.section-card>.section-title:first-child{margin-top:0}
+.section-title .hint{font-size:12.5px;line-height:1.35}
+.dice-hint,.arch-card p,.kbd-hint,.session-hint,.b301-note,.v30c-hint{
+  font-size:.875em;line-height:1.55}
+.field label{margin-bottom:4px}
+.field input,.field select,.field textarea{width:100%;min-width:0}
+.v22-table,.guida-card table{font-size:13.5px;line-height:1.45}
+.v22-table th,.v22-table td,.guida-card th,.guida-card td{
+  padding:7px 9px;overflow-wrap:anywhere;vertical-align:top}
+.v22-table thead th{text-transform:uppercase;font-size:11.5px;
+  letter-spacing:.04em;color:var(--muted)}
+.history li{gap:10px;flex-wrap:wrap}
+.history .hm{min-width:140px}
+.history time{margin-left:auto}
+.bestiary-row,.spell-card,.diary-entry,.npc-row,.custom-row,
+.my-collection-item,.faction-item,.loot-item,.handout-item,.clock-timer{
+  border-radius:12px;min-width:0}
+.bestiary-row .acts .btn,.spell-card .row .btn{min-height:var(--b32-ctl)}
+.spell-card h4,.bestiary-row h4{overflow-wrap:anywhere;line-height:1.3}
+.v22-group-head{min-height:48px}
+.h30-card{border-radius:12px;background:var(--panel);margin:10px 0}
+.tab-panel>.v30c-card,.section-card>.v30c-card{margin:0}
+.f30-dice-bar{border-radius:12px}
+.b30-fab,.b30-btn{font:inherit;font-weight:700}
+.h30-pill.ok,.h30-result.ok{color:var(--good)}
+.h30-pill.warn,.h30-result.warn{color:var(--brass)}
+.h30-pill.err,.h30-result.err{color:var(--bad)}
+.b301-perm-card{border-color:var(--line);background:var(--panel);
+  border-radius:var(--b32-radius);margin:0}
+.b301-perm-row label{border-color:var(--line);min-height:44px}
+
+/* ---------- 4. mappa ---------- */
+.map-toolbar,.map-tools,.token-bar{
+  flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:thin;border-radius:var(--b32-radius)}
+.map-toolbar{position:static;padding:7px 8px;gap:6px}
+.map-toolbar>*,.map-tools .grp{flex:none}
+.map-toolbar .btn,.map-tools .btn{min-height:var(--b32-ctl);white-space:nowrap}
+.map-toolbar .zoom-ctl{
+  position:sticky;right:0;margin-left:auto;padding-left:8px;
+  background:var(--panel);box-shadow:-10px 0 10px -8px rgba(0,0,0,.35)}
+.grid-ctl input[type=range]{width:76px}
+#zoomLabel{min-width:46px}
+.map-tools-wrap summary{min-height:var(--b32-ctl);border-radius:var(--b32-radius)}
+.edit-bar,.pin-row,.template-row,.room-row{border-radius:var(--b32-radius)}
+.edit-row{gap:6px}
+.tool-btn{white-space:nowrap}
+#templateSize{width:76px;text-align:center;font-weight:700;
+  border:1px solid var(--line);background:var(--panel2);padding:7px}
+.pin-row input,.label-row input{flex:1 1 180px;min-width:0}
+.edit-name input{width:160px;max-width:52vw}
+#mapViewport{border-radius:16px;min-height:300px}
+.map-badge{max-width:calc(100% - 24px)}
+.map-badge #mapName{display:block;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+.map-hint{max-width:min(520px,calc(100% - 24px));white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.ruler-readout{max-width:calc(100% - 24px)}
+.token{border-radius:12px}
+.token .tname{max-width:140px}
+#mapViewport:focus-visible{outline-offset:-3px}
+#centerAllBtn{position:sticky;right:0;background:var(--panel2);box-shadow:-10px 0 10px -8px rgba(0,0,0,.35)}
+.token-bar{padding:7px 8px;gap:6px}
+#tokenChips{display:flex;flex-wrap:nowrap;gap:6px;min-width:0}
+.tchip{flex:none;min-height:var(--b32-ctl);max-width:240px}
+.tchip .chip-name{min-width:0;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;min-height:var(--b32-ctl)}
+.tchip .eye-btn,.tchip .center-btn{width:var(--b32-ctl);height:var(--b32-ctl)}
+.token-quick{flex-wrap:wrap;overflow:visible;border-radius:var(--b32-radius);
+  padding:8px;gap:6px;row-gap:6px}
+.token-quick .who{flex:1 1 130px;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.token-quick input{width:64px;text-align:center;font-weight:700}
+.token-quick select{flex:1 1 150px;min-width:0}
+.room-item .nm{min-width:0;overflow-wrap:anywhere}
+
+/* ---------- 5. schede e mostri ---------- */
+.char-head{margin-bottom:0;flex-wrap:wrap}
+#charChips{min-width:0}
+.sheet-top{gap:12px;flex-wrap:wrap}
+.portrait-wrap{flex:none}
+.sheet-id{flex:1 1 220px;min-width:0}
+.id-grid,.id-grid2,.monster-grid,.attack-grid,.atk-row,.npc-grid,.npc-atk,
+.diary-form,.dice-editor .grid{min-width:0}
+.vital label,.stat .sn{font-size:10.5px;line-height:1.3}
+.vital input,.vital button{min-height:var(--b32-ctl)}
+.stat .mod{min-height:44px}
+.roll-row{min-height:44px}
+.roll-row .rname{min-height:42px;min-width:0}
+.prof-dot{min-width:var(--b32-ctl);min-height:var(--b32-ctl)}
+.bar-card{padding:11px 12px}
+.hp-actions input{flex:0 1 64px;min-width:52px;text-align:center}
+.hp-actions .btn{flex:1 1 0;min-width:0;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.atk-row .btn{min-height:var(--b32-ctl)}
+.slot-box .pip,.clock-pips .pip{width:26px;height:26px}
+.char-spell .nm{min-width:0}
+.monster-chips .tchip{max-width:100%}
+.enc-row .nm,.gen-row .nm{min-width:0;overflow-wrap:anywhere}
+.party-grid{grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr))}
+.library-grid{grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr))}
+.map-card .row .btn{min-height:var(--b32-ctl);min-width:0;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+@container (max-width:520px){
+  .npc-form{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .npc-form #npcName{grid-column:1/-1}
+  .spell-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .roll-list{grid-template-columns:minmax(0,1fr)}
+  .bars{grid-template-columns:minmax(0,1fr)}
+  .diary-form{grid-template-columns:minmax(0,1fr)}
+  .id-grid2,.npc-grid{grid-template-columns:minmax(0,1fr)}
+}
+@container (max-width:420px){
+  .dice-editor .grid{grid-template-columns:minmax(0,1fr)}
+  .vitals,.monster-vitals{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sheet-top{flex-direction:column}
+  .portrait-wrap{align-self:center;text-align:center}
+}
+
+/* ---------- 6. magie e guida ---------- */
+.spell-filters select{min-width:0}
+.diary-tools{gap:8px}
+.diary-tools .diary-search{flex:1 1 190px;min-width:0}
+#tab-guida .diary-tools{
+  position:sticky;top:-14px;z-index:3;
+  background:color-mix(in srgb,var(--panel2) 62%,var(--panel));
+  padding:8px 0;margin-top:-8px}
+.guida-list{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.guida-cats button{min-height:var(--b32-ctl)}
+.v22-guida-more>summary{min-height:44px}
+
+/* ---------- 7. dadi ---------- */
+#diceStageCard{padding:10px}
+.dice-stage{border-radius:14px;padding:10px 12px 14px}
+.dice-grid{grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px;
+  margin:0}
+.die-btn{min-height:58px;border-radius:12px}
+.adv-row{gap:8px;margin-top:12px}
+.formula-row{gap:8px}
+.formula-row input{min-width:0}
+.formula-row .btn{flex:none;padding-inline:22px}
+.presets{gap:6px}
+.dice-toggle-row{gap:8px;margin:0}
+.dice-toggle-row .btn{flex:1 1 180px}
+.dice-controls{gap:12px}
+#diceSets{gap:6px}
+.set-btn{min-height:var(--b32-ctl)}
+.dice-editor{border-radius:12px}
+.custom-row .btn{min-height:var(--b32-ctl)}
+.history-head{gap:8px;flex-wrap:wrap}
+.history-head .section-title{margin:0;flex:1 1 140px}
+.history .hbtn,.history .reroll{width:var(--b32-ctl);height:var(--b32-ctl)}
+#diceOverlay{
+  left:16px;bottom:16px;width:min(430px,calc(100vw - 32px));
+  border-radius:16px;z-index:110}
+#diceOverlaySlot{height:min(42vh,360px);min-height:220px}
+#diceOverlay .cap{gap:10px;padding:10px 12px}
+#diceOverlay .cap button{width:44px;height:44px;flex:none}
+
+/* ---------- 8. sessione, partita, giocatori ---------- */
+.init-actions{gap:8px}
+.init-actions .btn{flex:1 1 150px}
+.init-row{gap:9px;padding:9px 10px;border-radius:12px}
+.init-row .mini{min-width:var(--b32-ctl);min-height:var(--b32-ctl)}
+.init-counters{flex-wrap:wrap}
+.session-code{font-size:clamp(22px,6vw,30px);padding:14px 10px}
+.session-players li{flex-wrap:wrap}
+.session-players li .who{min-width:0}
+.session-assign select{flex:1 1 150px;min-width:0}
+.session-diag summary{min-height:44px}
+.session-diag .diag-log{max-height:min(32dvh,240px)}
+#sessionNotes{min-height:120px}
+.player-head{
+  padding:calc(9px + env(safe-area-inset-top,0px))
+          calc(14px + env(safe-area-inset-right,0px)) 9px
+          calc(14px + env(safe-area-inset-left,0px))!important;gap:8px}
+.player-head .ttl{min-width:0;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+.player-body{grid-template-columns:minmax(0,1fr) minmax(260px,320px)}
+.player-side{padding:14px;
+  padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+.player-init li,.player-rolls li{border-radius:12px}
+.player-rollbar{gap:7px}
+.player-rollbar .btn{min-height:46px}
+.player-rollbar input{min-height:46px;min-width:0}
+.join-screen{
+  padding:calc(16px + env(safe-area-inset-top,0px))
+          calc(14px + env(safe-area-inset-right,0px))
+          calc(16px + env(safe-area-inset-bottom,0px))
+          calc(14px + env(safe-area-inset-left,0px))!important;
+  align-items:flex-start}
+.join-card{margin:auto;width:min(94vw,440px);padding:24px 22px}
+.join-card input{font-size:16px}
+.v22-charpick-card{width:min(94vw,560px)}
+.v22-charpick-char{min-height:44px}
+
+/* ---------- 9. diario, archivio, campagne, impostazioni ---------- */
+.diary-actions{gap:8px}
+.diary-actions .btn{flex:1 1 150px}
+.recap-row{gap:8px}
+.recap-row select{flex:1 1 200px;min-width:0}
+.gen-types{gap:6px}
+.gen-types .btn{flex:1 1 96px}
+.gen-opts{gap:8px}
+.gen-actions{gap:8px}
+.gen-actions .btn{flex:1 1 140px}
+.arch-actions{gap:8px}
+.arch-actions .btn{flex:0 1 auto}
+.campaign-name-row input{flex:1 1 200px;min-width:0}
+.recent-list button{min-height:46px;gap:10px}
+.recent-list button small{flex:none}
+.detach-grid{gap:8px}
+.detach-grid .btn{flex:1 1 150px}
+.settings-search{min-height:48px;font-size:16px;margin:0}
+.setting-row{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;gap:8px 12px;margin-top:12px}
+.setting-row label{min-width:0;font-weight:700;line-height:1.35}
+.setting-row select{width:min(250px,44vw)}
+.setting-row input[type="checkbox"]{justify-self:end}
+.setting-row:has(input[type="range"]){
+  grid-template-columns:minmax(0,1fr) minmax(130px,220px) auto}
+.setting-row:has(input[type="range"]) b{min-width:54px;text-align:right}
+.setting-row .btn{grid-column:2;justify-self:end}
+.section-order-row{gap:8px}
+.section-order-row .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+@media (max-width:560px){
+  .setting-row{grid-template-columns:minmax(0,1fr)}
+  .setting-row select{width:100%}
+  .setting-row input[type="checkbox"]{justify-self:start}
+  .setting-row .btn{grid-column:1;justify-self:start}
+  .setting-row:has(input[type="range"]){
+    grid-template-columns:minmax(0,1fr) auto}
+  .setting-row:has(input[type="range"]) label{grid-column:1/-1}
+}
+
+/* ---------- 10. modali, toast, palette, flottanti: scala z unica ----------
+   nav mobile 90 · dadi overlay 110 · vista giocatori 120 ·
+   sessione 180 · chat/strumenti b30 185 · palette/ricerca 220 ·
+   modale 230 · update 240 · toast 250 */
+.view-nav{z-index:90!important}
+.player-screen{z-index:120}
+#v22CharPickPanel{z-index:150}
+.join-screen{z-index:160}
+.b30-fab,.b30-panel,.b30-tools,.b30-dice,#b30Panel{z-index:185!important}
+.b30-panel{max-height:min(72dvh,580px);border-radius:16px}
+.b30-x{width:44px;height:44px;flex:none}
+.b30-form input,.b30-form select,.b30-btn{min-height:44px}
+.b30-dice{max-width:calc(100vw - 24px)}
+.f30-clock-full{z-index:175}
+.session-overlay{
+  z-index:180;align-items:flex-start;
+  padding:calc(14px + env(safe-area-inset-top,0px))
+          calc(12px + env(safe-area-inset-right,0px))
+          calc(14px + env(safe-area-inset-bottom,0px))
+          calc(12px + env(safe-area-inset-left,0px))}
+.session-overlay-box{width:min(760px,100%);gap:10px}
+.session-overlay-head{
+  position:sticky;top:0;z-index:2;padding:8px 10px;border-radius:12px;
+  background:color-mix(in srgb,var(--panel) 92%,transparent);
+  color:var(--ink);border:1px solid var(--line)}
+.palette-back,.f30-search-back{
+  z-index:220;padding:calc(6vh + env(safe-area-inset-top,0px)) 14px 14px}
+.palette,.f30-search{width:min(660px,100%);max-height:calc(100dvh - 12vh);
+  overflow-y:auto;border-radius:16px}
+.palette-item,.f30-search .res{min-height:48px}
+.modal-back{
+  z-index:230;
+  padding:calc(16px + env(safe-area-inset-top,0px))
+          calc(14px + env(safe-area-inset-right,0px))
+          calc(16px + env(safe-area-inset-bottom,0px))
+          calc(14px + env(safe-area-inset-left,0px))!important}
+.modal{width:min(94vw,480px);max-height:calc(100dvh - 32px);overflow-y:auto;
+  border-radius:16px;padding:20px}
+.modal .row{gap:8px}
+.modal .row .btn{flex:1 1 120px;min-height:46px}
+.v22-update-back{z-index:240}
+#rollToast,#globalToast,.v30c-toast{z-index:250!important}
+#rollToast{max-width:min(92vw,560px);border-radius:16px;padding:8px}
+#rollToast .txt{min-width:0}
+#rollToast button,#globalToast button{width:44px;height:44px;flex:none}
+#globalToast{width:min(560px,calc(100vw - 24px));border-radius:14px}
+
+/* ---------- 11. finestre staccate #panel= ---------- */
+html.panel-mode-boot body{padding:0!important}
+html.panel-mode-boot .layout{
+  padding:calc(8px + env(safe-area-inset-top,0px))
+          calc(8px + env(safe-area-inset-right,0px))
+          calc(8px + env(safe-area-inset-bottom,0px))
+          calc(8px + env(safe-area-inset-left,0px));gap:0}
+html.panel-mode-boot .panel-head{
+  display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+  padding:2px 4px 10px}
+html.panel-mode-boot .panel-head .ttl{font-size:16px}
+html.panel-mode-boot .panel-head .sub{min-width:0}
+html.panel-mode-boot #sidePanel{border-radius:var(--b32-radius)}
+html.panel-mode-boot .tab-scroll{padding:12px}
+html.panel-mode-boot .view-nav{display:none!important}
+html.panel-mode-boot #diceOverlay{left:12px;bottom:12px}
+
+/* ---------- 12. mobile e touch ---------- */
+@media (max-width:1023px){
+  :root{--b32-ctl:44px}
+  /* riserva per la nav fissa in basso (3.1 l'aveva azzerata:
+     contenuto e barra pedine finivano sotto la navigazione) */
+  body{padding-bottom:var(--nav-h)}
+  html.panel-mode-boot body,body.player-mode{padding-bottom:0}
+  .topbar{position:sticky;top:0;z-index:40;gap:6px 8px}
+  .brand .mark{width:32px;height:32px}
+  .undo-pair{margin-left:auto}
+  .undo-pair .btn{padding:7px 8px;font-size:12.5px}
+  .campaign-chip,.autosave-lbl,.last-roll,#sideToggleBtn{display:none!important}
+  .view-nav{
+    position:fixed!important;left:0;right:0;bottom:0;top:auto;
+    display:flex!important;width:auto;overflow-x:auto;overflow-y:hidden;
+    gap:4px;border-radius:0;border:0;border-top:1px solid var(--line);
+    background:var(--panel);
+    padding:6px calc(8px + env(safe-area-inset-right,0px))
+            calc(6px + env(safe-area-inset-bottom,0px))
+            calc(8px + env(safe-area-inset-left,0px));
+    scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .view-nav::-webkit-scrollbar{display:none}
+  .view-nav button{
+    flex:0 0 66px;min-width:66px;min-height:52px;padding:6px 2px;
+    border-radius:12px;font-size:11px;line-height:1.15;
+    display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:3px;color:var(--muted)}
+  .view-nav button svg{display:block;width:19px;height:19px}
+  .view-nav button[aria-pressed="true"]{
+    background:var(--ember);color:var(--ember-ink)}
+  .layout{display:flex;flex-direction:column;gap:8px;padding:8px;min-height:0}
+  #sideSplitter{display:none!important}
+  #mapPanel{flex:1 1 auto;min-height:0;overflow-y:auto}
+  #mapViewport{flex:1 0 auto;height:46dvh;min-height:260px}
+  body[data-view="mappa"] #sidePanel{display:none!important}
+  body:not([data-view="mappa"]) #mapPanel{display:none!important}
+  #sidePanel{flex:1 1 auto;min-height:0;width:100%}
+  .side-tabs{display:none!important}
+  .tab-scroll{padding:12px}
+  .map-toolbar .btn,.map-tools .btn{padding:8px 10px;font-size:13px}
+  .token-bar{flex-wrap:nowrap;overflow-x:auto}
+  #tokenChips{flex-wrap:nowrap}
+  .tchip{flex:none}
+  input,select,textarea{font-size:16px}
+  .field input,.field select,.formula-row input{font-size:16px}
+  #diceOverlay{
+    left:8px;right:8px;width:auto;transform:none;
+    bottom:calc(var(--nav-h) + 8px)!important;
+    max-height:calc(100dvh - var(--nav-h) - 90px);overflow-y:auto}
+  #rollToast,#globalToast,.v30c-toast{
+    bottom:calc(var(--nav-h) + 10px)!important}
+  .b30-fab,.b30-tools{bottom:calc(var(--nav-h) + 10px)!important}
+  .b30-panel{
+    left:8px;right:8px;width:auto;
+    bottom:calc(var(--nav-h) + 66px)!important;
+    max-height:calc(100dvh - var(--nav-h) - 110px)}
+  .b30-tools{max-width:calc(100vw - 120px)}
+  .player-body{display:flex!important;flex-direction:column;min-height:0}
+  .player-map{flex:1 1 54%;min-height:240px}
+  .player-side{flex:1 1 46%;min-height:170px;overflow-y:auto;
+    border-left:0;border-top:1px solid var(--line)}
+  .player-head .sub{display:none}
+  .conn-pill{max-width:42vw;overflow:hidden;text-overflow:ellipsis}
+  .v22-campaign-bar{padding:7px 10px}
+  .modal,[role="dialog"]{max-width:calc(100vw - 20px)}
+  .player-screen,.session-overlay,.join-screen{width:auto;max-width:none}
+  .session-overlay-box{width:100%}
+}
+@media (max-width:560px){
+  .section-card,.arch-card{padding:12px}
+  .dice-grid{grid-template-columns:repeat(auto-fit,minmax(64px,1fr))}
+  .init-actions .btn{flex:1 1 130px}
+  .arch-actions .btn{flex:1 1 140px}
+  .history time{display:none}
+  .join-card{padding:20px 16px}
+  .v22-charpick-grid{grid-template-columns:1fr}
+}
+@media (pointer:coarse){
+  :root{--b32-ctl:44px}
+  html[data-density="compatta"]{--b32-ctl:44px}
+  .btn,.btn.small,.tool-btn,button,select,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]){
+    min-height:44px}
+  .side-tabs .side-tools button{width:44px;height:44px}
+  .tchip .eye-btn,.tchip .center-btn,.history .hbtn,.history .reroll,
+  .spell-card h4 .fav,.init-counters .mini{min-width:44px;min-height:44px}
+  .slot-box .pip,.clock-pips .pip{position:relative;width:28px;height:28px}
+  .slot-box .pip::after,.clock-pips .pip::after{
+    content:"";position:absolute;inset:-8px}
+  input[type="checkbox"],input[type="radio"]{width:22px;height:22px}
+  .map-tools-wrap summary,.dice-help summary,.session-diag summary{
+    min-height:48px}
+}
+
+/* ---------- 13. temi, skin, OLED, contrasto, movimento, stampa ---------- */
+/* primario leggibile anche con skin/sfondo scuro (modulo D copriva
+   solo tema sistema/scuro: ember-ink su ember era 2,8:1) */
+html[data-b30-skin="braciere"] .btn.primary,
+html[data-b30-skin="braciere"] .btn[aria-pressed="true"],
+html[data-b30-skin="oled"] .btn.primary,
+html[data-b30-skin="oled"] .btn[aria-pressed="true"],
+html[data-v22-bg="scuro"] .btn.primary,
+html[data-v22-bg="scuro"] .btn[aria-pressed="true"],
+html[data-v22-bg="oled"] .btn.primary,
+html[data-v22-bg="oled"] .btn[aria-pressed="true"],
+html[data-b30-skin="braciere"] .view-nav button[aria-pressed="true"],
+html[data-b30-skin="oled"] .view-nav button[aria-pressed="true"],
+html[data-v22-bg="scuro"] .view-nav button[aria-pressed="true"],
+html[data-v22-bg="oled"] .view-nav button[aria-pressed="true"]{
+  background:color-mix(in srgb,var(--ember) 64%,#000);
+  border-color:color-mix(in srgb,var(--ember) 64%,#000)}
+/* skin fredde/viola: via il bagliore arancio del body */
+html[data-b30-skin] body{
+  background:linear-gradient(180deg,var(--bg),var(--bg2))}
+/* tema chiaro/pergamena: vista giocatori e join seguono il tema
+   invece del marrone fisso */
+html[data-theme="chiaro"] .player-screen,
+html[data-b30-skin="pergamena"] .player-screen,
+html[data-theme="chiaro"] .join-screen,
+html[data-b30-skin="pergamena"] .join-screen{
+  background:var(--bg);color:var(--ink)}
+html[data-theme="chiaro"] .player-head,
+html[data-b30-skin="pergamena"] .player-head,
+html[data-theme="chiaro"] .player-side,
+html[data-b30-skin="pergamena"] .player-side{
+  background:var(--panel);border-color:var(--line);color:var(--ink)}
+html[data-theme="chiaro"] .player-side h3,
+html[data-b30-skin="pergamena"] .player-side h3{color:var(--ink)}
+html[data-theme="chiaro"] .player-head .sub,
+html[data-b30-skin="pergamena"] .player-head .sub,
+html[data-theme="chiaro"] .player-empty,
+html[data-b30-skin="pergamena"] .player-empty{color:var(--muted)}
+html[data-theme="chiaro"] .player-init li,
+html[data-b30-skin="pergamena"] .player-init li,
+html[data-theme="chiaro"] .player-rolls li,
+html[data-b30-skin="pergamena"] .player-rolls li,
+html[data-theme="chiaro"] .player-handouts article,
+html[data-b30-skin="pergamena"] .player-handouts article{
+  background:var(--panel2);border-color:var(--line)}
+html[data-theme="chiaro"] .player-head .btn,
+html[data-b30-skin="pergamena"] .player-head .btn,
+html[data-theme="chiaro"] .player-rollbar .btn,
+html[data-b30-skin="pergamena"] .player-rollbar .btn{
+  background:var(--panel2);border-color:var(--line2);color:var(--ink)}
+html[data-theme="chiaro"] .join-card,
+html[data-b30-skin="pergamena"] .join-card{
+  background:var(--panel);border-color:var(--line2);color:var(--ink)}
+html[data-theme="chiaro"] .join-card h2,
+html[data-b30-skin="pergamena"] .join-card h2,
+html[data-theme="chiaro"] .join-card label,
+html[data-b30-skin="pergamena"] .join-card label{color:var(--ink)}
+html[data-theme="chiaro"] .join-card p,
+html[data-b30-skin="pergamena"] .join-card p,
+html[data-theme="chiaro"] .join-status,
+html[data-b30-skin="pergamena"] .join-status{color:var(--muted)}
+html[data-theme="chiaro"] .join-card input,
+html[data-b30-skin="pergamena"] .join-card input{
+  background:var(--panel2);border-color:var(--line2);color:var(--ink)}
+/* OLED vero: nero piatto anche su barre e modali */
+html[data-v22-bg="oled"] body,html[data-b30-skin="oled"] body{background:#000}
+html[data-v22-bg="oled"] .topbar,html[data-b30-skin="oled"] .topbar,
+html[data-v22-bg="oled"] .view-nav,html[data-b30-skin="oled"] .view-nav{
+  background:#000;border-color:#2c2c2c;backdrop-filter:none}
+html[data-v22-bg="oled"] .section-card,html[data-b30-skin="oled"] .section-card,
+html[data-v22-bg="oled"] .arch-card,html[data-b30-skin="oled"] .arch-card{
+  background:#0d0d0d;border-color:#333;box-shadow:none}
+html[data-v22-bg="oled"] #mapViewport,html[data-b30-skin="oled"] #mapViewport{
+  background:#050505}
+html[data-v22-bg="oled"] .modal,html[data-b30-skin="oled"] .modal,
+html[data-v22-bg="oled"] .palette,html[data-b30-skin="oled"] .palette{
+  background:#101010;border-color:#3a3a3a}
+html[data-v22-bg="oled"] .dice-stage,html[data-b30-skin="oled"] .dice-stage{
+  background:radial-gradient(380px 230px at 50% -10%,rgba(255,138,60,.14),transparent 70%),
+    linear-gradient(180deg,#100b07,#050403 72%,#000);border-color:#33261a}
+@media (forced-colors:active){
+  .btn,.tool-btn,.section-card,.arch-card,.view-nav,.side-tabs,
+  .map-toolbar,.token-bar{border:1px solid CanvasText}
+  .view-nav button[aria-pressed="true"],.side-tabs button[aria-selected="true"]{
+    outline:2px solid Highlight;outline-offset:-2px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001s!important;
+    animation-iteration-count:1!important;transition-duration:.001s!important;
+    scroll-behavior:auto!important}
+}
+@media print{
+  .view-nav,.b30-fab,.b30-tools,.b30-panel,#rollToast,#globalToast,
+  #diceOverlay,.undo-pair{display:none!important}
+}

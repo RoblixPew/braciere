@@ -1,7 +1,7 @@
-# Braciere — documentazione tecnica (stato 4.1.1)
+# Braciere — documentazione tecnica (stato 4.2.0)
 
-Fonte: esame statico del 2026-12-27 sulla 3.3.0, aggiornato il 2026-12-28
-alla 4.1.1. I numeri di riga sono indicativi: verificare sul file corrente.
+Fonte: esame statico del 2026-12-27 sulla 3.3.0, aggiornato il 2026-12-30
+alla 4.2.0. I numeri di riga sono indicativi: verificare sul file corrente.
 
 ## 1. Forma del prodotto
 
@@ -14,16 +14,28 @@ TURN configurabile.
 
 ```
 braciere/
+├── src/                  SORGENTE modulare del frontend (4.2.0)
+│   ├── index.template.html   HTML con marker /*@include styles|js/x */
+│   ├── styles/*.css          13 fogli di stile divisi
+│   ├── js/*.js               43 script divisi per area (core, mappa, schede,
+│   │                         sessione, dadi, 3D, preset, UI, slice storiche)
+│   ├── shared/session-core.js  protocollo/codici/peer-id/ICE-TURN condivisi
+│   └── session/              pagina Sessione autonoma (giocatori): HTML,
+│                             styles.css, js/protocol|net|map|app, sw, manifest
 ├── dist/
 │   ├── index.html        guscio iframe desktop (viewport-fit/100dvh)
-│   └── braciere.html     frontend unico autocontenuto (3,7 MB, ~57.400 righe)
-├── modules/              moduli puri generati (core, dice, state, combat,
-│                         snapshot, sync) + migrations.js scritto a mano
-├── tools/extract.js      estrattore/verificatore (sorgente: dist/braciere.html)
+│   └── braciere.html     frontend ricomposto da tools/build.js
+├── modules/              moduli puri generati da dist/braciere.html
+│                         (core, dice, state, combat, snapshot, sync)
+├── tools/
+│   ├── build.js          src/ -> dist/braciere.html + docs/index.html +
+│   │                     docs/sessione/ (pagina giocatori)
+│   └── extract.js        estrattore/verificatore moduli puri
 ├── tests/                test node:test (dadi, combattimento, migrazioni,
-│                         snapshot, sync, realtime 4.0.1/4.1.1, release)
+│                         snapshot, sync, realtime, release, 4.2.0)
 ├── docs/                 GitHub Pages + PWA
 │   ├── index.html        identico byte-per-byte a dist/braciere.html
+│   ├── sessione/         pagina giocatori pubblicata (generata da src/session)
 │   ├── manifest.webmanifest, sw.js, icon-192/512.png, icon.svg
 │   ├── setup-cloudflare-it.md, worker-cloudflare.js   relay TURN + sync KV
 │   ├── aggiornamenti-firmati.md   patch updater Ed25519 predisposta
@@ -31,6 +43,7 @@ braciere/
 │   └── guida/            architettura, audit UI, guida rapida, firma
 ├── src-tauri/
 │   ├── tauri.conf.json   identifier local.mauro.braciere, CSP, bundle, file assoc. .braciere
+│   ├── tauri.sessions.conf.json   override APK «Braciere Sessioni» (docs/sessione)
 │   ├── capabilities/default.json   permessi finestre DM (core:default)
 │   └── src/
 │       ├── main.rs       entry point
@@ -38,8 +51,9 @@ braciere/
 │       │                 relay tra finestre, export, link esterni, test (35)
 │       └── update.rs     ~1.620 righe: aggiornamenti GitHub Releases, test (15)
 └── .github/workflows/
-    ├── build.yml         verify JS + installer macOS/Windows/Linux + Release
-    └── android.yml       APK Android arm64, versione dinamica
+    ├── build.yml         build src/ + verify + installer macOS/Windows/Linux + Release
+    ├── android.yml       APK Android arm64 completo (DM), versione dinamica
+    └── android-session.yml  APK Android arm64 «Braciere Sessioni» (solo giocatori)
 ```
 
 ## 2. Perché il guscio iframe
@@ -53,13 +67,25 @@ messaggi e comandi nativi. Conseguenza da ricordare: ogni API
 nativa passa dal ponte, non da import npm (il frontend non ha dipendenze
 npm; PeerJS e Three.js sono incorporati nel file unico).
 
-## 3. Moduli frontend (file unico, strati per versione)
+## 3. Moduli frontend (sorgenti modulari + build)
 
-Il monolite è cresciuto per slice numerate (moduli A–L 3.0, slice a/b,
-strati 3.1 giocatori, 3.2 UI, 3.3 dock mappa, 4.0 dock statico, 4.1 UI e
-collegamento): ~10 blocchi `<style>` reali e ~41 blocchi `<script>`.
-La 4.1.1 aggiunge `braciere-410-player-viewport` (modulo di ingresso
-giocatore su schermi piccoli) e `ui410` (nav desktop, toolbar, orologio).
+Dalla 4.2.0 il monolite è diviso in `src/`: `styles/` (13 file) e
+`js/` (43 file) sono inclusi in `src/index.template.html` con marker
+`/*@include styles|x.css */` / `/*@include js|x.js */`; `node tools/build.js`
+ricompone `dist/braciere.html`, `docs/index.html` e copia `src/session/`
+in `docs/sessione/`. I file `dist/*`, `docs/index.html` e `docs/sessione/`
+sono generati: si modificano i sorgenti in `src/` e si ricompila.
+La pagina **Sessione** (`src/session/`, pubblicata su
+`https://roblixpew.github.io/braciere/sessione/`) è un'app leggera
+progettata da zero per i giocatori: protocollo e sanitizzazione in
+`js/protocol.js`, connessione PeerJS in `js/net.js`, mappa/pedine/nebbia
+in `js/map.js`, interfaccia in `js/app.js`; QR e link d'invito puntano lì
+(la vista legacy `#giocatori` nel frontend principale resta supportata).
+Dal 4.2 il nucleo di sessione (protocollo v1, codici, peer-id derivato,
+STUN/TURN e strategie ICE) vive in `src/shared/session-core.js`: il build
+lo include nel frontend principale e lo copia in `docs/sessione/js/`,
+mentre i moduli puri lo usano via `require`; niente più copie divergenti
+di peer-id/ICE tra DM e giocatori.
 Aree funzionali: mappa 2D/3D ed editor, pedine (rotazione e dimensione
 sincronizzate), nebbia, schede, mostri/magie SRD (325/335), dadi 3D con
 fisica (Three.js), iniziativa, sessione giocatori (snapshot sanificato,
@@ -156,11 +182,11 @@ README promette aggiornamento rpm con password; sostituzione AppImage con
 `fs::copy` non atomica e senza rollback; uscita dopo 1,2 s dall'avvio
 installer Windows senza attenderne l'esito.
 
-## 7. PWA e relay
+## 7. PWA, pagina Sessione e relay
 
 `docs/sw.js`: shell cache-first + stale-while-revalidate, navigazioni
 network-first con fallback offline, mai intercettato traffico di sessione.
-`VERSION` è allineata alla versione dell'app (4.1.1) e la shell elenca
+`VERSION` è allineata alla versione dell'app (4.2.0) e la shell elenca
 solo file presenti in `docs/` (`index.html`, manifest, `icon-192.png`,
 `icon-512.png`). `manifest.webmanifest` dichiara le icone PNG 192/512
 (`any`) più l'SVG `maskable`; nessuno screenshot (installabilità come PWA
@@ -170,17 +196,21 @@ Worker, origini consentite configurabili, KV opzionale per sync.
 
 ## 8. Build, release, versioni
 
-- La versione di riferimento è `src-tauri/tauri.conf.json` (4.1.1);
+- La versione di riferimento è `src-tauri/tauri.conf.json` (4.2.0);
   `Cargo.toml` e `Cargo.lock` (pacchetto `braciere`), titolo/topbar
   frontend, `APP_VERSION`/`V22_VERSION`, README, `sw.js` e doc APK sono
   allineati. Un test Rust presidia Cargo↔tauri.conf e `tests/release.test.js`
   presidia il resto (incluso `docs/index.html` identico a
   `dist/braciere.html` e la coerenza di workflow Android e asset PWA).
-- CI: `.github/workflows/build.yml` ha un job `verify` (test JS, drift
-  moduli, frontend≡docs, controllo tag) prima di compilare i tre OS e
-  pubblicare la Release `v<versione>`; workflow Android separato per
-  l'APK arm64 (minSdk 24), con versione letta da `tauri.conf.json` e
-  pubblicazione su `v<versione>`. Nessun `createUpdaterArtifacts`, nessun
+- CI: `.github/workflows/build.yml` ha un job `verify` (ricompila da
+  `src/` con `tools/build.js`, verifica frontend generato aggiornato,
+  drift moduli, frontend≡docs, test JS, controllo tag) prima di compilare
+  i tre OS e pubblicare la Release `v<versione>`; workflow Android
+  separato per l'APK arm64 completo (minSdk 24) e workflow
+  `android-session.yml` per l'APK arm64 «Braciere Sessioni» che usa
+  `src-tauri/tauri.sessions.conf.json` e carica i file da
+  `docs/sessione`; versione letta da `tauri.conf.json`, pubblicazione
+  su `v<versione>`. Nessun `createUpdaterArtifacts`, nessun
   secret di firma updater presente in config/Cargo/workflow locale:
   conferma che l'updater firmato è solo predisposto su carta.
 - Test: 35 in `lib.rs` + 15 in `update.rs` (logica pura; 2 di rete reali
