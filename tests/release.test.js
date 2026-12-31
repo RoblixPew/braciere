@@ -66,7 +66,7 @@ test("manifest, icone e service worker PWA coerenti", () => {
 test("workflow: test JS/verify in CI e versione dinamica per Android", () => {
   const build = read(".github/workflows/build.yml");
   assert.ok(build.includes("node tools/extract.js --check"));
-  assert.ok(build.includes("node --test tests/*.test.js"));
+  assert.match(build, /node --test\b.*tests\/\*\.test\.js/);
   assert.ok(build.includes("cmp dist/braciere.html docs/index.html"));
 
   const android = read(".github/workflows/android.yml");
