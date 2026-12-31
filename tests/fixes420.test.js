@@ -9,6 +9,9 @@ const path = require("node:path");
 
 const ROOT = path.join(__dirname, "..");
 const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
+const readDir = (d) => fs.readdirSync(path.join(ROOT, d))
+  .filter((f) => f.endsWith(".js")).sort()
+  .map((f) => read(path.join(d, f))).join("\n");
 const exists = (p) => fs.existsSync(path.join(ROOT, p));
 const state = require("../modules/state.js");
 const sync = require("../modules/sync.js");
@@ -18,7 +21,7 @@ const html = read("dist/braciere.html");
 const version = JSON.parse(read("src-tauri/tauri.conf.json")).version;
 
 test("4.2.0: sorgenti modulari ricomposti e pagina Sessione pubblicata", () => {
-  assert.equal(version, "4.2.0");
+  assert.equal(version, "4.2.1");
   assert.ok(exists("tools/build.js"));
   assert.ok(exists("src/index.template.html"));
   assert.ok(exists("src/session/index.html"));
@@ -30,8 +33,8 @@ test("4.2.0: sorgenti modulari ricomposti e pagina Sessione pubblicata", () => {
   assert.equal(read("docs/sessione/peerjs.min.js"), read("src/session/peerjs.min.js"));
   assert.equal(read("docs/sessione/js/session-core.js"), read("src/shared/session-core.js"));
   assert.ok(read("docs/sessione/index.html").includes('src="js/session-core.js"'));
-  assert.match(read("src/session/sw.js"), /var VERSION = "4.2.0";/);
-  assert.match(read("docs/sessione/sw.js"), /var VERSION = "4.2.0";/);
+  assert.match(read("src/session/sw.js"), /var VERSION = "4.2.1";/);
+  assert.match(read("docs/sessione/sw.js"), /var VERSION = "4.2.1";/);
   assert.ok(read("docs/sessione/index.html").includes('src="js/app.js"'));
   assert.ok(read("docs/sessione/index.html").includes('href="styles.css"'));
   assert.ok(!read("docs/sessione/index.html").includes("braciere.html"));
@@ -40,7 +43,7 @@ test("4.2.0: sorgenti modulari ricomposti e pagina Sessione pubblicata", () => {
 test("nucleo sessione condiviso: nessuna duplicazione di peer-id/ICE", () => {
   const core = require("../src/shared/session-core.js");
   const sp = require("../src/session/js/protocol.js");
-  const main = read("src/js/app-session.js");
+  const main = readDir("src/js/session");
   const sessionProto = read("src/session/js/protocol.js");
   const shared = read("src/shared/session-core.js");
   assert.ok(shared.includes("0xdeadbeef"));
@@ -93,7 +96,7 @@ test("personalizzazione nuovo eroe: griglia e azioni allineate", () => {
 });
 
 test("dadi: agitazione robusta, sincronizzata con impostazioni e dado preparato", () => {
-  const sheets = read("src/js/app-sheets.js");
+  const sheets = readDir("src/js/sheets");
   assert.ok(sheets.includes("SHAKE_THRESHOLD = 10.5"));
   assert.ok(sheets.includes("SHAKE_COOLDOWN_MS = 1200"));
   assert.ok(sheets.includes("window.removeEventListener(\"devicemotion\", onDeviceMotion)"));
@@ -154,7 +157,7 @@ test("scale e tokenPositions sopravvivono a sanificazione e mappe", () => {
     tokenPositions: { c1: { x: 10, y: 20 }, bad: { x: "no", y: 1 } }
   });
   assert.deepEqual(e.tokenPositions, { c1: { x: 10, y: 20 } });
-  const ses = read("src/js/app-session.js");
+  const ses = readDir("src/js/session");
   assert.ok(ses.includes("window.__braciereUseStairs"));
   assert.ok(ses.includes("entry.tokenPositions"));
 });

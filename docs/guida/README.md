@@ -5,6 +5,8 @@ versione **3.3.0** (README, `src-tauri/src/update.rs`, `src-tauri/src/lib.rs`,
 `docs/`, frontend `dist/braciere.html` ≡ `docs/index.html`). Nessun file di
 `braciere-publish` è stato modificato.
 
+**Aggiornamento 4.2.1 (2026-12-31)**: moduli `core/map/sheets/session/prep` separati, dadi pronti al clic, pedine cercabili, signori oscuri e magie homebrew extra, autoverifica sessione e APK rigenerati da zero.
+
 **Aggiornamento 4.2.0 (2026-12-30)**: sorgenti modulari in `src/` con
 `tools/build.js`, pagina giocatori separata in `docs/sessione/` (APK
 «Braciere Sessioni»), preset mappa/3D/orologio e versioni allineate alla

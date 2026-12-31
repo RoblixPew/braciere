@@ -1,0 +1,51 @@
+/* Braciere 4.3 — rifinitura UX: dadi, pedine, comandi mappa */
+
+/* 1) Dadi: la card della formula non deve più restare appiccicata sopra
+   il vassoio quando la finestra viene rimpicciolita. Prima, con
+   position:sticky in fondo, il formulario copriva il palco 3D e, se
+   riducevi la finestra, restavano visibili solo le impostazioni. */
+#tab-dadi #diceFormulaCard{position:static!important;box-shadow:none!important}
+body[data-view="dadi"] #tab-dadi,
+html.panel-dadi #tab-dadi{height:auto!important;min-height:100%!important}
+body[data-view="dadi"] #diceStageCard,
+html.panel-dadi #diceStageCard{flex:none!important;min-height:0!important}
+body[data-view="dadi"] #diceStage3d{height:clamp(220px,38dvh,400px)!important}
+body[data-view="dadi"][data-dice-essential="1"] #diceStage3d{height:clamp(250px,46dvh,520px)!important}
+html.panel-dadi #diceStage3d{height:clamp(220px,40dvh,400px)!important}
+html.panel-dadi body[data-dice-essential="1"] #diceStage3d{height:clamp(250px,48dvh,520px)!important}
+@media (max-width:760px){
+  body[data-view="dadi"] #diceStage3d{height:clamp(200px,34dvh,340px)!important}
+  body[data-view="dadi"][data-dice-essential="1"] #diceStage3d{height:clamp(230px,40dvh,420px)!important}
+}
+
+/* 2) Pedine: con molte pedine la barra non deve più nasconderle in uno
+   scorrimento orizzontale senza cursore. Va a capo e scorre in verticale,
+   così tutte restano raggiungibili; il filtro aiuta a trovarle. */
+.token-bar{flex-wrap:wrap!important;overflow:visible!important;align-items:center}
+.token-filter{flex:0 1 190px;min-width:130px}
+.token-filter input{width:100%;min-width:0;min-height:38px;padding:6px 10px;
+  border:1px solid var(--line);border-radius:10px;background:var(--panel2);
+  color:var(--ink);font-weight:600;font-size:13px}
+#tokenChips{display:flex!important;flex-wrap:wrap!important;flex:1 1 100%;
+  min-width:0;max-height:132px;overflow-y:auto;overflow-x:hidden;
+  padding:2px 4px 2px 0;scrollbar-width:thin;align-content:flex-start}
+#tokenChips .tchip{flex:0 1 auto;max-width:100%}
+@media (max-width:1023px){
+  #tokenChips{display:flex!important;flex-wrap:wrap!important;max-height:148px}
+  .token-filter{flex:1 1 100%}
+}
+
+/* 3) Guida rapida ai comandi mappa, in parole semplici */
+.map-help-wrap{flex:none;background:var(--panel);border:1px solid var(--line);
+  border-radius:var(--radius);box-shadow:var(--shadow)}
+.map-help-wrap summary{cursor:pointer;list-style:none;font-weight:800;font-size:12.5px;
+  color:var(--muted);padding:7px 12px;min-height:38px;display:flex;align-items:center;
+  gap:8px}
+.map-help-wrap summary::-webkit-details-marker{display:none}
+.map-help-wrap summary::after{content:"▸";margin-left:auto;font-size:14px}
+.map-help-wrap[open] summary::after{content:"▾"}
+.map-help-wrap[open] summary{color:var(--ink);border-bottom:1px solid var(--line)}
+.map-help-body{padding:8px 12px 11px;font-size:12.8px;line-height:1.55;color:var(--muted);
+  display:grid;gap:7px}
+.map-help-body p{margin:0}
+.map-help-body b{color:var(--ink)}

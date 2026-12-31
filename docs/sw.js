@@ -3,7 +3,7 @@
    aggiornamento in background (stale-while-revalidate): offline
    immediato, nuova versione alla riapertura successiva.
    BUMP a ogni release: cambiare VERSION invalida la cache vecchia. */
-var VERSION = "4.2.0";
+var VERSION = "4.2.1";
 var CACHE = "braciere-pwa-" + VERSION;
 var SHELL = ["./", "./index.html", "./manifest.webmanifest",
              "./icon-192.png", "./icon-512.png"];

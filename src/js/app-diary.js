@@ -7,7 +7,7 @@
    costruito per elenco esplicito di campi. */
 (function(){
   if(window.__BRACIERE_PLAYER_MODE__) return;
-  var APP_VERSION = "4.2.0";
+  var APP_VERSION = "4.2.1";
 
   /* ---------- utilità ---------- */
   function pad2(n){ return (n < 10 ? "0" : "") + n; }

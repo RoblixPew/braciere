@@ -18,7 +18,7 @@ const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
 const SRC = path.join(ROOT, "src");
-const INCLUDE_RE = /[ \t]*\/\*@include (styles|js|shared)\/([A-Za-z0-9._-]+) \*\/[ \t]*/g;
+const INCLUDE_RE = /[ \t]*\/\*@include (styles|js|shared)\/([A-Za-z0-9._/-]+) \*\/[ \t]*/g;
 
 function read(p) { return fs.readFileSync(p, "utf8"); }
 function write(p, text) {

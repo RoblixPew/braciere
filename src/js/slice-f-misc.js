@@ -143,7 +143,7 @@
   }
 
   /* ---------- 4) dadi: preparazione ---------- */
-  var DICE_MODES = ["prepara", "immediato", "solo-lancia"];
+  var DICE_MODES = ["prepara", "solo-lancia"];
   function prepareDie(current, sides) {
     sides = Math.round(clamp(sides, 2, 1000));
     if (current && current.sides === sides && !current.formula)
@@ -971,11 +971,9 @@
         "<div class=\"setting-row\"><label for=\"f30DiceMode\">" +
         "Comportamento tasti dado</label>" +
         "<select id=\"f30DiceMode\">" +
-        "<option value=\"prepara\">Prepara, poi Lancia / tieni premuto " +
-        "e agita</option>" +
-        "<option value=\"immediato\">Lancia subito al click (classico)" +
+        "<option value=\"prepara\">Metti nel vassoio, poi agita o Lancia" +
         "</option>" +
-        "<option value=\"solo-lancia\">Prepara, lancia solo col " +
+        "<option value=\"solo-lancia\">Metti nel vassoio, lancia solo col " +
         "pulsante Lancia</option></select></div>" +
         "<div class=\"attack-actions\">" +
         "<button type=\"button\" class=\"btn small\" id=\"f30OpenCampagne\">" +
@@ -1027,6 +1025,37 @@
     if (sel2) sel2.value = prefs.diceMode;
     syncDiceBar();
   }
+  /* Click su un dado: il dado compare subito nel vassoio, già pronto
+     ma NON lanciato. Resta lì finché non lo agiti o premi Lancia:
+     niente attesa che parta da solo. */
+  function previewPrepared() {
+    if (playerMode) return false;
+    var formula = preparedFormula(prepared);
+    var D = G.Dice3D;
+    if (!formula || !D || typeof D.holdStart !== "function") return false;
+    if (typeof D.rolling === "function" && D.rolling()) return false;
+    try {
+      if (typeof D.ensure === "function" && !D.available()) D.ensure();
+      if (typeof D.available === "function" && !D.available()) return false;
+      if (typeof G.planRoll !== "function" ||
+          typeof G.physicalSpecsFor !== "function") return false;
+      var plan = G.planRoll(formula, formula);
+      if (!plan) return false;
+      var specs = G.physicalSpecsFor(plan.logical).slice(0, 18);
+      if (!specs.length) return false;
+      var shown = D.holdStart(specs, { x: 0, z: 0 });
+      if (shown && typeof D.holdMove === "function")
+        D.holdMove({ x: 0, z: 0 }, 0.16);
+      return !!shown;
+    } catch (e) { return false; }
+  }
+  function clearPreparedPreview() {
+    var D = G.Dice3D;
+    if (D && typeof D.holdCancel === "function" &&
+        typeof D.rolling === "function" && !D.rolling()) {
+      try { D.holdCancel(null); } catch (e) {}
+    }
+  }
   function syncDiceBar() {
     if (!diceBar) return;
     var formula = preparedFormula(prepared);
@@ -1034,18 +1063,19 @@
     var launchBtn = $("#f30LaunchBtn", diceBar);
     var clearBtn = $("#f30ClearPrepBtn", diceBar);
     if (prepEl) prepEl.textContent = formula
-      ? "Preparato: " + formula : "Nessun dado preparato";
+      ? "Pronto: " + formula + " (non ancora lanciato)"
+      : "Nessun dado preparato";
     if (launchBtn) launchBtn.disabled = !formula;
     if (clearBtn) clearBtn.disabled = !formula;
     $$("#diceGrid .die-btn").forEach(function (b) {
       var d = b.getAttribute("data-die");
       b.classList.toggle("f30-prepared",
         !!prepared && !prepared.formula && String(prepared.sides) === d);
-      b.title = prefs.diceMode === "immediato"
-        ? "Lancia 1d" + d
-        : "Prepara d" + d + " (click di nuovo per aggiungerne uno) · " +
-          "tieni premuto, agita e rilascia per lanciare";
+      b.title = "Metti d" + d + " nel vassoio senza lanciarlo (clic di nuovo " +
+        "per aggiungerne uno) · poi tienilo premuto, agita e rilascia, " +
+        "oppure premi Lancia";
     });
+    if (formula) previewPrepared();
   }
   function launchPrepared(throwOpts) {
     var formula = preparedFormula(prepared);
@@ -1090,14 +1120,13 @@
       "disabled>Lancia</button>" +
       "<button type=\"button\" class=\"btn small\" id=\"f30ClearPrepBtn\" " +
       "disabled>Annulla</button>" +
-      "<span class=\"hint\">Tocca un dado per prepararlo senza lanciare " +
-      "(di nuovo = un dado in più). Poi <b>Lancia</b>, oppure tieni " +
-      "premuto il dado, il vassoio o Lancia: i dadi restano in mano, " +
-      "seguono mouse/dito mentre agiti e partono quando rilasci.</span>" +
+      "<span class=\"hint\">Tocca un dado: compare nel vassoio, già pronto " +
+      "ma <b>non lanciato</b>. Agitalo quando vuoi tenendolo premuto e " +
+      "muovendo il mouse/dito, poi rilascia; oppure premi <b>Lancia</b>. " +
+      "Un clic in più aggiunge un dado uguale.</span>" +
       "<label style=\"font-weight:700;font-size:13px\">Comportamento " +
       "<select id=\"f30DiceModeBar\" aria-label=\"Comportamento tasti dado\">" +
-      "<option value=\"prepara\">Prepara + agita</option>" +
-      "<option value=\"immediato\">Lancia subito</option>" +
+      "<option value=\"prepara\">Metti nel vassoio + agita</option>" +
       "<option value=\"solo-lancia\">Solo pulsante Lancia</option>" +
       "</select></label>";
     grid.parentNode.insertBefore(diceBar, grid);
@@ -1105,7 +1134,7 @@
     modeSel.value = prefs.diceMode;
     on(modeSel, "change", function () { setDiceMode(modeSel.value); });
     on($("#f30ClearPrepBtn", diceBar), "click", function () {
-      prepared = null; syncDiceBar();
+      prepared = null; clearPreparedPreview(); syncDiceBar();
     });
 
     /* intercetta i click rapidi PRIMA del listener esistente
@@ -1114,7 +1143,6 @@
     var suppressClickUntil = 0;
     document.addEventListener("click", function (e) {
       if (e.button != null && e.button !== 0) return;
-      if (prefs.diceMode === "immediato") return;
       var dieBtn = e.target.closest && e.target.closest("#diceGrid [data-die]");
       var presetBtn = e.target.closest &&
         e.target.closest("#formulaPresets [data-preset]");

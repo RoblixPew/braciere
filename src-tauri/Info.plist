@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- macOS chiede il permesso di rete locale per le connessioni dirette
+       tra dispositivi sulla stessa Wi-Fi (WebRTC): senza questa chiave
+       la sessione giocatori dall'app desktop può non trovare i telefoni
+       sulla stessa rete. -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Braciere usa la rete locale per collegare la sessione di gioco tra computer e telefoni sulla stessa Wi-Fi.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Braciere usa il microfono solo se attivi la chat vocale della sessione.</string>
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsLocalNetworking</key>
+    <true/>
+  </dict>
+</dict>
+</plist>

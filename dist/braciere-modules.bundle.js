@@ -1,6 +1,6 @@
 /* Braciere 4.0 — moduli reinseriti in un unico file.
    Shim CommonJS minimo: ogni modulo gira nella sua closure,
-   require('./x.js') risolve nel registro. Sorgente sha256:37880bfda103 */
+   require('./x.js') risolve nel registro. Sorgente sha256:84128abee290 */
 (function (global) {
 "use strict";
 var _reg = {};
@@ -253,31 +253,31 @@ _reg["core.js"] = { exports: {} };
    dist/braciere.html; header/footer sono il confine del modulo. */
 /* core: costanti e helper puri condivisi (nessuna dipendenza). */
 
-/* [verbatim] clamp — index.html:9740 */
+/* [verbatim] clamp — index.html:9758 */
 var clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
 
-/* [verbatim] numOr — index.html:9743 */
+/* [verbatim] numOr — index.html:9761 */
 var numOr = function(v, d){ var n = parseFloat(String(v).replace(",", ".")); return isFinite(n) ? n : d; };
 
-/* [verbatim] intOr — index.html:9744 */
+/* [verbatim] intOr — index.html:9762 */
 var intOr = function(v, d){ var n = parseInt(v, 10); return isFinite(n) ? n : d; };
 
-/* [verbatim] uid — index.html:9745 */
+/* [verbatim] uid — index.html:9763 */
 var uid = function(){ return "id" + Date.now().toString(36) + Math.random().toString(36).slice(2,8); };
 
-/* [verbatim] fmtMod — index.html:9746 */
+/* [verbatim] fmtMod — index.html:9764 */
 var fmtMod = function(n){ return (n>=0?"+":"") + n; };
 
-/* [verbatim] esc — index.html:9747 */
+/* [verbatim] esc — index.html:9765 */
 var esc = function(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
 
-/* [verbatim] STATS — index.html:9749 */
+/* [verbatim] STATS — index.html:9767 */
 var STATS = [
   {k:"FOR", name:"Forza"}, {k:"DES", name:"Destrezza"}, {k:"COS", name:"Costituzione"},
   {k:"INT", name:"Intelligenza"}, {k:"SAG", name:"Saggezza"}, {k:"CAR", name:"Carisma"}
 ];
 
-/* [verbatim] SKILLS — index.html:9753 */
+/* [verbatim] SKILLS — index.html:9771 */
 var SKILLS = [
   ["Acrobazia","DES"],["Addestrare Animali","SAG"],["Arcano","INT"],["Atletica","FOR"],
   ["Furtività","DES"],["Indagare","INT"],["Inganno","CAR"],["Intimidire","CAR"],
@@ -286,24 +286,24 @@ var SKILLS = [
   ["Sopravvivenza","SAG"],["Storia","INT"]
 ];
 
-/* [verbatim] XP_TABLE — index.html:9760 */
+/* [verbatim] XP_TABLE — index.html:9778 */
 var XP_TABLE = [0,300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000,120000,140000,165000,195000,225000,265000,305000,355000];
 
-/* [verbatim] PALETTE — index.html:9761 */
+/* [verbatim] PALETTE — index.html:9779 */
 var PALETTE = ["#c14e12","#4d7c3a","#38618c","#7a4a8c","#a03a5c","#2f7d74","#8a6a24","#5c5c8a"];
 
-/* [verbatim] CONDITION_ICONS — index.html:9762 */
+/* [verbatim] CONDITION_ICONS — index.html:9780 */
 var CONDITION_ICONS = { "Accecato":"🕶", "Affascinato":"💗", "Afferrato":"✊",
   "Assordato":"🔇", "Avvelenato":"☠", "Esausto":"🥱", "Incapacitato":"💫",
   "Incosciente":"💤", "Invisibile":"👻", "Paralizzato":"⚡", "Pietrificato":"🗿",
   "Prono":"⬇", "Spaventato":"😱", "Stordito":"✦", "Trattenuto":"⛓" };
 
-/* [verbatim] CONDITIONS — index.html:9766 */
+/* [verbatim] CONDITIONS — index.html:9784 */
 var CONDITIONS = ["Accecato","Affascinato","Afferrato","Assordato","Avvelenato","Esausto",
   "Incapacitato","Incosciente","Invisibile","Paralizzato","Pietrificato","Prono",
   "Spaventato","Stordito","Trattenuto"];
 
-/* [verbatim] DICE_SETS — index.html:9769 */
+/* [verbatim] DICE_SETS — index.html:9787 */
 var DICE_SETS = [
   { id:"ossidiana", label:"Ossidiana e oro", css:"radial-gradient(circle at 32% 28%,#57497d,#171126 62%,#070510)" },
   { id:"smeraldo", label:"Smeraldo", css:"radial-gradient(circle at 32% 28%,#35b585,#0e6244 62%,#03241a)" },
@@ -313,33 +313,33 @@ var DICE_SETS = [
   { id:"avorio", label:"Avorio", css:"radial-gradient(circle at 32% 28%,#fffaf0,#efe2c4 62%,#c9ae7d)" }
 ];
 
-/* [verbatim] WORLD — index.html:9777 */
+/* [verbatim] WORLD — index.html:9795 */
 var WORLD = { w:1600, h:1100 };
 
-/* [verbatim] DATA_IMG_RE — index.html:9778 */
+/* [verbatim] DATA_IMG_RE — index.html:9796 */
 var DATA_IMG_RE = /^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=]+$/;
 
-/* [verbatim] STORE_KEY — index.html:9856 */
+/* [verbatim] STORE_KEY — index.html:9873 */
 var STORE_KEY = "braciere-tavolo-v1";
 
-/* [verbatim] CAPS — index.html:9875 */
+/* [verbatim] CAPS — index.html:9892 */
 var CAPS = { characters:24, monsters:200, npcs:200, maps:40, templates:60, dmPins:200,
              drawing:600, diceCustom:40, initiative:144, attacks:12, diary:500, handouts:60 , tables:60, homebrewSpells:200 };
 
-/* [verbatim] DRAW_TYPES — index.html:9989 */
+/* [verbatim] DRAW_TYPES — index.html:10006 */
 var DRAW_TYPES = ["stanza","corridoio","muro","porta","oggetto","etichetta"];
 
-/* [verbatim] OBJECT_KINDS — index.html:9990 */
+/* [verbatim] OBJECT_KINDS — index.html:10007 */
 var OBJECT_KINDS = ["torcia","tavolo","cassa","scala","trappola","altare",
   /* 3.2: oggetti costruzione 3D (vecchie versioni li leggono come "cassa") */
   "baule","barile","sedia","albero","roccia","colonna","tetto","muro",
   /* 3.2 libreria espansa: vecchie versioni li leggono come "cassa" */
   "finestra","cancello","ponte","tenda","camino","pozzo","fontana","trono","letto","libreria","tappeto","sacco","pentolone","gabbia","carro","barca","braciere","lampione","statua","sarcofago","lapide","stele","cristallo","incudine","rastrelliera","bersaglio","pino","palma","albero-morto","cespuglio","fungo","fuoco"];
 
-/* [verbatim] STANDARD_DICE — index.html:10700 */
+/* [verbatim] STANDARD_DICE — index.html:10715 */
 var STANDARD_DICE = [4,6,8,10,12,20];
 
-/* [verbatim] deepClone — index.html:16912 */
+/* [verbatim] deepClone — index.html:16950 */
 function deepClone(o){ return JSON.parse(JSON.stringify(o)); }
 
 module.exports = { clamp: clamp, numOr: numOr, intOr: intOr, uid: uid, fmtMod: fmtMod, esc: esc, STATS: STATS, SKILLS: SKILLS, XP_TABLE: XP_TABLE, PALETTE: PALETTE, CONDITION_ICONS: CONDITION_ICONS, CONDITIONS: CONDITIONS, DICE_SETS: DICE_SETS, WORLD: WORLD, DATA_IMG_RE: DATA_IMG_RE, STORE_KEY: STORE_KEY, CAPS: CAPS, DRAW_TYPES: DRAW_TYPES, OBJECT_KINDS: OBJECT_KINDS, STANDARD_DICE: STANDARD_DICE, deepClone: deepClone };
@@ -373,10 +373,10 @@ function configure(deps) {
   if (deps.DiceEngine) DiceEngine = deps.DiceEngine;
 }
 
-/* [verbatim] rollDie — index.html:10659 */
+/* [verbatim] rollDie — index.html:10674 */
 function rollDie(sides){ return 1 + Math.floor(Math.random()*sides); }
 
-/* [verbatim] parseFormula — index.html:10660 */
+/* [verbatim] parseFormula — index.html:10675 */
 function parseFormula(str){
   var s = String(str||"").toLowerCase().replace(/\s+/g,"").replace(/d%/g,"d100");
   if(!s) return null;
@@ -411,14 +411,14 @@ function parseFormula(str){
   return out;
 }
 
-/* [verbatim] isSingleD20 — index.html:10693 */
+/* [verbatim] isSingleD20 — index.html:10708 */
 function isSingleD20(terms){
   var dice = terms.filter(function(t){ return t.sides; });
   return dice.length === 1 && dice[0].n === 1 && dice[0].sides === 20 &&
          dice[0].sign === 1 && !dice[0].keepMode;
 }
 
-/* [verbatim] planRoll — index.html:10703 */
+/* [verbatim] planRoll — index.html:10718 */
 function planRoll(formula, label){
   var terms = parseFormula(formula);
   if(!terms) return null;
@@ -437,7 +437,7 @@ function planRoll(formula, label){
            formula:String(formula).replace(/\s+/g,""), label:label || formula };
 }
 
-/* [verbatim] physicalSpecsFor — index.html:10723 */
+/* [verbatim] physicalSpecsFor — index.html:10738 */
 function physicalSpecsFor(logical){
   var specs = [];
   logical.forEach(function(d, li){
@@ -477,7 +477,7 @@ function physicalSpecsFor(logical){
   return specs;
 }
 
-/* [verbatim] combineReadings — index.html:10764 */
+/* [verbatim] combineReadings — index.html:10779 */
 function combineReadings(plan, specs, readings){
   var values = plan.logical.map(function(){ return null; });
   var reject = [];
@@ -510,7 +510,7 @@ function combineReadings(plan, specs, readings){
   return { values:values, reject:reject };
 }
 
-/* [verbatim] entryFromValues — index.html:10795 */
+/* [verbatim] entryFromValues — index.html:10810 */
 function entryFromValues(plan, values){
   var total = 0, parts = [], nat = null, visual = [];
   var logicalState = plan.logical.map(function(){ return ""; });
@@ -567,7 +567,7 @@ function entryFromValues(plan, values){
   return { entry:entry, logicalState:logicalState };
 }
 
-/* [verbatim] specStatesFor — index.html:10850 */
+/* [verbatim] specStatesFor — index.html:10865 */
 function specStatesFor(plan, specs, values, logicalState){
   return specs.map(function(sp){
     var d = plan.logical[sp.logical];
@@ -580,7 +580,7 @@ function specStatesFor(plan, specs, values, logicalState){
   });
 }
 
-/* [verbatim] cleanRollName — index.html:10866 */
+/* [verbatim] cleanRollName — index.html:10881 */
 function cleanRollName(v){
   return String(v == null ? "" : v)
     .replace(/<[^>]*>/g, " ")
@@ -588,7 +588,7 @@ function cleanRollName(v){
     .replace(/\s+/g, " ").trim().slice(0, 80);
 }
 
-/* [verbatim] rollTitle — index.html:10872 */
+/* [verbatim] rollTitle — index.html:10887 */
 function rollTitle(entry){
   return (entry && entry.name) ? entry.name : (entry ? entry.label : "");
 }
@@ -619,7 +619,7 @@ function configure(deps) {
   if (deps && deps.showGlobalToast) showGlobalToast = deps.showGlobalToast;
 }
 
-/* [verbatim] V22_LIGHT_PRESETS — index.html:34155 */
+/* [verbatim] V22_LIGHT_PRESETS — index.html:34291 */
 var V22_LIGHT_PRESETS = {
   none:       { label:"Nessuna luce", radius:0, minutes:null },
   torcia:     { label:"Torcia",       radius:4, minutes:60 },
@@ -628,20 +628,20 @@ var V22_LIGHT_PRESETS = {
   buio:       { label:"Buio magico",  radius:3, minutes:10 }
 };
 
-/* [verbatim] V22_LIGHT_KINDS — index.html:34162 */
+/* [verbatim] V22_LIGHT_KINDS — index.html:34298 */
 var V22_LIGHT_KINDS = Object.keys(V22_LIGHT_PRESETS);
 
-/* [verbatim] V22_ELEV_MIN — index.html:34164 */
+/* [verbatim] V22_ELEV_MIN — index.html:34300 */
 var V22_ELEV_MIN = -30, V22_ELEV_MAX = 60;
 
-/* [verbatim] v22Clamp — index.html:34166 */
+/* [verbatim] v22Clamp — index.html:34302 */
 function v22Clamp(v, lo, hi){
   v = +v;
   if(!isFinite(v)) v = lo;
   return Math.min(hi, Math.max(lo, v));
 }
 
-/* [verbatim] v22SanitizeLight — index.html:34173 */
+/* [verbatim] v22SanitizeLight — index.html:34309 */
 function v22SanitizeLight(raw){
   raw = (raw && typeof raw === "object") ? raw : {};
   var kind = V22_LIGHT_KINDS.indexOf(raw.kind) >= 0 ? raw.kind : "none";
@@ -662,19 +662,19 @@ function v22SanitizeLight(raw){
   };
 }
 
-/* [verbatim] v22SanitizeElev — index.html:34192 */
+/* [verbatim] v22SanitizeElev — index.html:34328 */
 function v22SanitizeElev(raw){
   if(!isFinite(raw)) return 0;
   return Math.round(v22Clamp(+raw, V22_ELEV_MIN, V22_ELEV_MAX) * 2) / 2;
 }
 
-/* [verbatim] profBonus — index.html:9780 */
+/* [verbatim] profBonus — index.html:9798 */
 function profBonus(level){ return 2 + Math.floor((clamp(level,1,20)-1)/4); }
 
-/* [verbatim] statMod — index.html:9781 */
+/* [verbatim] statMod — index.html:9799 */
 function statMod(score){ return Math.floor((score-10)/2); }
 
-/* [verbatim] defaultCharacters — index.html:9783 */
+/* [verbatim] defaultCharacters — index.html:9801 */
 function defaultCharacters(){
   return [
     { id:uid(), name:"Kael Brumafosca", cls:"Ranger mezzelfo", level:3, color:PALETTE[2],
@@ -704,7 +704,7 @@ function defaultCharacters(){
   ];
 }
 
-/* [verbatim] defaultState — index.html:9811 */
+/* [verbatim] defaultState — index.html:9829 */
 function defaultState(){
   return {
     v:1,
@@ -749,14 +749,14 @@ function defaultState(){
   };
 }
 
-/* [verbatim] numField — index.html:9860 */
+/* [verbatim] numField — index.html:9877 */
 function numField(v, d){
   if(typeof v === "number" && isFinite(v)) return v;
   if(typeof v === "string" && v.trim() !== "" && isFinite(+v)) return +v;
   return d;
 }
 
-/* [verbatim] sliceText — index.html:9866 */
+/* [verbatim] sliceText — index.html:9883 */
 function sliceText(v, n){
   var t = String(v == null ? "" : v);
   if(t.length <= n) return t;
@@ -766,7 +766,7 @@ function sliceText(v, n){
   return t;
 }
 
-/* [verbatim] capReached — index.html:9877 */
+/* [verbatim] capReached — index.html:9894 */
 function capReached(list, cap, what){
   if(list.length < cap) return false;
   if(typeof showGlobalToast === "function")
@@ -775,7 +775,7 @@ function capReached(list, cap, what){
   return true;
 }
 
-/* [verbatim] sanitizeLook3d — index.html:9887 */
+/* [verbatim] sanitizeLook3d — index.html:9904 */
 function sanitizeLook3d(raw){
   if(!raw || typeof raw !== "object") return undefined;
   var id = function(v){
@@ -801,7 +801,7 @@ function sanitizeLook3d(raw){
   return Object.keys(out).length ? out : undefined;
 }
 
-/* [verbatim] sanitizeCharacter — index.html:9911 */
+/* [verbatim] sanitizeCharacter — index.html:9928 */
 function sanitizeCharacter(c, i){
   var d = defaultCharacters()[0];
   c = (c && typeof c === "object") ? c : {};
@@ -881,7 +881,7 @@ function sanitizeCharacter(c, i){
   return out;
 }
 
-/* [verbatim] sanitizeDrawing — index.html:9995 */
+/* [verbatim] sanitizeDrawing — index.html:10012 */
 function sanitizeDrawing(raw){
   var out = { objects: [] };
   if(!raw || !Array.isArray(raw.objects)) return out;
@@ -941,7 +941,7 @@ function sanitizeDrawing(raw){
   return out;
 }
 
-/* [verbatim] sanitizeMap — index.html:10053 */
+/* [verbatim] sanitizeMap — index.html:10070 */
 function sanitizeMap(raw, fallback){
   if(!raw || typeof raw !== "object") return fallback;
   var type = raw.type === "image" && typeof raw.image === "string" &&
@@ -960,7 +960,7 @@ function sanitizeMap(raw, fallback){
   return m;
 }
 
-/* [verbatim] sanitizeInitiative — index.html:10070 */
+/* [verbatim] sanitizeInitiative — index.html:10087 */
 function sanitizeInitiative(raw, characters, creatures){
   var out = { entries: [], activeId: null, round: 1 };
   if(!raw || typeof raw !== "object") return out;
@@ -1014,7 +1014,7 @@ function sanitizeInitiative(raw, characters, creatures){
   return out;
 }
 
-/* [verbatim] presetMonsters — index.html:10124 */
+/* [verbatim] presetMonsters — index.html:10140 */
 function presetMonsters(){
   function mon(name, type, cr, ac, hp, speed, color, stats, saves, attacks, traits, prof){
     var saveProf = {};
@@ -1076,7 +1076,7 @@ function presetMonsters(){
   ];
 }
 
-/* [verbatim] v22ProvenanceFields — index.html:10184 */
+/* [verbatim] v22ProvenanceFields — index.html:10200 */
 function v22ProvenanceFields(raw){
   if(!raw || raw.homebrew !== true) return {};
   return { homebrew:true,
@@ -1084,7 +1084,7 @@ function v22ProvenanceFields(raw){
     license:String(raw.license || "Licenza non dichiarata").slice(0,120) };
 }
 
-/* [verbatim] sanitizeMonster — index.html:10190 */
+/* [verbatim] sanitizeMonster — index.html:10206 */
 function sanitizeMonster(m, i){
   m = (m && typeof m === "object") ? m : {};
   var out = {
@@ -1122,7 +1122,7 @@ function sanitizeMonster(m, i){
   return out;
 }
 
-/* [verbatim] sanitizeCreature — index.html:10226 */
+/* [verbatim] sanitizeCreature — index.html:10242 */
 function sanitizeCreature(c, i){
   c = (c && typeof c === "object") ? c : {};
   var out = {
@@ -1152,7 +1152,7 @@ function sanitizeCreature(c, i){
   return out;
 }
 
-/* [verbatim] sanitizeNpc — index.html:10254 */
+/* [verbatim] sanitizeNpc — index.html:10270 */
 function sanitizeNpc(n, i){
   n = (n && typeof n === "object") ? n : {};
   var numOpt = function(v, lo, hi){
@@ -1186,7 +1186,7 @@ function sanitizeNpc(n, i){
   };
 }
 
-/* [verbatim] sanitizeFog — index.html:10286 */
+/* [verbatim] sanitizeFog — index.html:10302 */
 function sanitizeFog(raw){
   var out = { mode:"none", ops:[] };
   if(!raw || raw.mode !== "fog" || !Array.isArray(raw.ops)) return out;
@@ -1218,7 +1218,7 @@ function sanitizeFog(raw){
   return out;
 }
 
-/* [verbatim] sanitizeTemplates — index.html:10316 */
+/* [verbatim] sanitizeTemplates — index.html:10332 */
 function sanitizeTemplates(raw){
   if(!Array.isArray(raw)) return [];
   return raw.slice(0,60).filter(function(t){
@@ -1233,7 +1233,7 @@ function sanitizeTemplates(raw){
   });
 }
 
-/* [verbatim] sanitizePins — index.html:10329 */
+/* [verbatim] sanitizePins — index.html:10345 */
 function sanitizePins(raw){
   if(!Array.isArray(raw)) return [];
   return raw.slice(0,200).filter(function(p){ return p && String(p.text||"").trim(); })
@@ -1245,7 +1245,7 @@ function sanitizePins(raw){
     });
 }
 
-/* [verbatim] sanitizeMapEntry — index.html:10339 */
+/* [verbatim] sanitizeMapEntry — index.html:10355 */
 function sanitizeMapEntry(raw, i){
   raw = (raw && typeof raw === "object") ? raw : {};
   var map = sanitizeMap(raw.map, { type:"sketch", seed:20261225,
@@ -1278,7 +1278,7 @@ function sanitizeMapEntry(raw, i){
   return entry;
 }
 
-/* [verbatim] sanitizeDiceCustom — index.html:10371 */
+/* [verbatim] sanitizeDiceCustom — index.html:10387 */
 function sanitizeDiceCustom(raw){
   if(!Array.isArray(raw)) return [];
   var hex = function(v, d){ return /^#[0-9a-f]{6}$/i.test(v || "") ? v : d; };
@@ -1297,7 +1297,7 @@ function sanitizeDiceCustom(raw){
   });
 }
 
-/* [verbatim] sanitizeDiary — index.html:10392 */
+/* [verbatim] sanitizeDiary — index.html:10408 */
 function sanitizeDiary(raw){
   if(!Array.isArray(raw)) return [];
   return raw.filter(function(e){
@@ -1319,7 +1319,7 @@ function sanitizeDiary(raw){
   });
 }
 
-/* [verbatim] sanitizeState — index.html:10412 */
+/* [verbatim] sanitizeState — index.html:10428 */
 function sanitizeState(raw){
   var s = defaultState();
   if(!raw || typeof raw !== "object") return s;
@@ -1506,7 +1506,7 @@ function sanitizeState(raw){
   return s;
 }
 
-/* [verbatim] parseCampaignText — index.html:17142 */
+/* [verbatim] parseCampaignText — index.html:17179 */
 function parseCampaignText(text){
   var data;
   try{ data = JSON.parse(text); }
@@ -1576,7 +1576,7 @@ function configure(deps) {
   if ("selectedTokenRef" in deps) selectedTokenRef = deps.selectedTokenRef;
 }
 
-/* [verbatim] sortedInitiative — index.html:14953 */
+/* [verbatim] sortedInitiative — index.html:14986 */
 function sortedInitiative(){
   var entries = (state.initiative && Array.isArray(state.initiative.entries))
     ? state.initiative.entries : [];
@@ -1586,7 +1586,7 @@ function sortedInitiative(){
   });
 }
 
-/* [verbatim] removeInitiativeEntries — index.html:14964 */
+/* [verbatim] removeInitiativeEntries — index.html:14997 */
 function removeInitiativeEntries(pred){
   var order = sortedInitiative();
   var activeIdx = order.map(function(e){ return e.id; })
@@ -1614,7 +1614,7 @@ function removeInitiativeEntries(pred){
   }
 }
 
-/* [verbatim] upsertInitiative — index.html:14990 */
+/* [verbatim] upsertInitiative — index.html:15023 */
 function upsertInitiative(c, total){
   var e = state.initiative.entries.filter(function(x){ return x.charId === c.id; })[0];
   if(e){ e.init = total; e.name = c.name; }
@@ -1629,7 +1629,7 @@ function upsertInitiative(c, total){
   return e;
 }
 
-/* [verbatim] nextTurn — index.html:15149 */
+/* [verbatim] nextTurn — index.html:15182 */
 function nextTurn(){
   var order = sortedInitiative();
   if(!order.length){
@@ -1697,7 +1697,7 @@ function nextTurn(){
   }
 }
 
-/* [verbatim] applyHp — index.html:16934 */
+/* [verbatim] applyHp — index.html:16972 */
 function applyHp(kind, obj, delta){
   if(!isFinite(delta)) return;
   var hpBefore = numField(obj.hp, 0);
@@ -1730,7 +1730,7 @@ function applyHp(kind, obj, delta){
   renderTokenQuick();
 }
 
-/* [verbatim] lastDamageRoll — index.html:16965 */
+/* [verbatim] lastDamageRoll — index.html:17003 */
 function lastDamageRoll(){
   var found = (state.history || []).filter(function(h){
     return h && h.kind !== "iniziativa" &&
@@ -1739,19 +1739,19 @@ function lastDamageRoll(){
   return found || null;
 }
 
-/* [verbatim] lastRollTotal — index.html:16972 */
+/* [verbatim] lastRollTotal — index.html:17010 */
 function lastRollTotal(){
   var h = lastDamageRoll();
   return h ? h.total : null;
 }
 
-/* [verbatim] skillTotal — index.html:13821 */
+/* [verbatim] skillTotal — index.html:13860 */
 function skillTotal(c, name){
   var sk = SKILLS.filter(function(s){ return s[0] === name; })[0];
   return statMod(c.stats[sk[1]]) + (c.skillProf[name] ? profBonus(c.level) : 0);
 }
 
-/* [verbatim] saveTotal — index.html:13825 */
+/* [verbatim] saveTotal — index.html:13864 */
 function saveTotal(c, k){
   return statMod(c.stats[k]) + (c.saveProf[k] ? profBonus(c.level) : 0);
 }
@@ -1778,14 +1778,14 @@ var sortedInitiative = _combat.sortedInitiative;
 var state = null;
 function configure(deps) { if (deps && deps.state) state = deps.state; }
 
-/* [verbatim] findEntity — index.html:16915 */
+/* [verbatim] findEntity — index.html:16953 */
 function findEntity(kind, id){
   var list = kind === "creature" ? state.creatures : state.characters;
   if(!Array.isArray(list)) return null;
   return list.filter(function(x){ return x && x.id === id; })[0] || null;
 }
 
-/* [verbatim] allEntities — index.html:16920 */
+/* [verbatim] allEntities — index.html:16958 */
 function allEntities(){
   var chars = Array.isArray(state.characters) ? state.characters : [];
   var creatures = Array.isArray(state.creatures) ? state.creatures : [];
@@ -1793,7 +1793,7 @@ function allEntities(){
     .concat(creatures.map(function(c){ return { kind:"creature", obj:c }; }));
 }
 
-/* [verbatim] pointInShape — index.html:17563 */
+/* [verbatim] pointInShape — index.html:17599 */
 function pointInShape(p, shape){
   if(shape.type === "cells"){
     var cell = shape.cell || 25;
@@ -1808,7 +1808,7 @@ function pointInShape(p, shape){
   return Math.hypot(p.x - shape.x, p.y - shape.y) <= shape.r;
 }
 
-/* [verbatim] pointFogged — index.html:17576 */
+/* [verbatim] pointFogged — index.html:17612 */
 function pointFogged(p, fog){
   fog = fog || state.fog;
   if(!fog || fog.mode !== "fog") return false;
@@ -1819,7 +1819,7 @@ function pointFogged(p, fog){
   return fogged;
 }
 
-/* [verbatim] buildPlayerSnapshot — index.html:18826 */
+/* [verbatim] buildPlayerSnapshot — index.html:18860 */
 function buildPlayerSnapshot(){
   var map = state.map || {};
   var grid = state.grid || {};
@@ -1993,7 +1993,7 @@ function buildPlayerSnapshot(){
   };
 }
 
-/* [verbatim] snapshotFingerprint — index.html:19004 */
+/* [verbatim] snapshotFingerprint — index.html:19038 */
 function snapshotFingerprint(snap){
   try{
     var light = {
@@ -2021,10 +2021,10 @@ function snapshotFingerprint(snap){
   }catch(e){ return null; }
 }
 
-/* [verbatim] CODE_RE — index.html:57011 */
+/* [verbatim] CODE_RE — index.html:57175 */
 var CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$/;
 
-/* [verbatim] parseInvite — index.html:57012 */
+/* [verbatim] parseInvite — index.html:57176 */
 function parseInvite(text){
   var raw = String(text == null ? "" : text).trim();
   if(!raw) return "";
@@ -2044,13 +2044,13 @@ function parseInvite(text){
   return "";
 }
 
-/* [verbatim] formatCode — index.html:57030 */
+/* [verbatim] formatCode — index.html:57194 */
 function formatCode(code){
   code = String(code || "");
   return code.length > 5 ? code.slice(0,5) + "-" + code.slice(5) : code;
 }
 
-/* [verbatim] permissionsOf — index.html:57034 */
+/* [verbatim] permissionsOf — index.html:57198 */
 function permissionsOf(snap){
   var p = (snap && ((snap.you && snap.you.permissions) ||
                     snap.permissions)) || {};
@@ -2058,7 +2058,7 @@ function permissionsOf(snap){
            target: p.target === true };
 }
 
-/* [verbatim] formulaFromPrep — index.html:57040 */
+/* [verbatim] formulaFromPrep — index.html:57204 */
 function formulaFromPrep(prep, mod){
   var parts = [], total = 0;
   [100,20,12,10,8,6,4].forEach(function(s){
@@ -2072,7 +2072,7 @@ function formulaFromPrep(prep, mod){
   return f;
 }
 
-/* [verbatim] phaseOf — index.html:57052 */
+/* [verbatim] phaseOf — index.html:57216 */
 function phaseOf(statusText, welcomed, connecting){
   if(welcomed) return 4;
   var m = /Fase\s*(\d)\s*\/\s*4/i.exec(String(statusText || ""));
@@ -2080,19 +2080,19 @@ function phaseOf(statusText, welcomed, connecting){
   return connecting ? 1 : 0;
 }
 
-/* [verbatim] num — index.html:57058 */
+/* [verbatim] num — index.html:57222 */
 function num(v, d){ v = +v; return isFinite(v) ? v : (d || 0); }
 
-/* [verbatim] str — index.html:57059 */
+/* [verbatim] str — index.html:57223 */
 function str(v, n){ return String(v == null ? "" : v).slice(0, n || 200); }
 
-/* [verbatim] dataImg — index.html:57060 */
+/* [verbatim] dataImg — index.html:57224 */
 function dataImg(v){
   return (typeof v === "string" &&
     /^data:image\/(png|jpe?g|gif|webp);base64,/i.test(v)) ? v : "";
 }
 
-/* [verbatim] cleanPoints — index.html:57064 */
+/* [verbatim] cleanPoints — index.html:57228 */
 function cleanPoints(points){
   if(!Array.isArray(points)) return [];
   return points.slice(0, 400).map(function(p){
@@ -2100,7 +2100,7 @@ function cleanPoints(points){
   });
 }
 
-/* [verbatim] cleanDrawingObject — index.html:57070 */
+/* [verbatim] cleanDrawingObject — index.html:57234 */
 function cleanDrawingObject(o){
   if(!o || typeof o !== "object") return null;
   if(o.secret) return null;
@@ -2116,7 +2116,7 @@ function cleanDrawingObject(o){
     width:num(o.width), seed:num(o.seed) };
 }
 
-/* [verbatim] cleanFog — index.html:57084 */
+/* [verbatim] cleanFog — index.html:57248 */
 function cleanFog(fog){
   if(!fog || fog.mode !== "fog" || !Array.isArray(fog.ops))
     return { mode:"none", ops:[] };
@@ -2132,7 +2132,7 @@ function cleanFog(fog){
   }) };
 }
 
-/* [verbatim] cleanLook3d — index.html:57098 */
+/* [verbatim] cleanLook3d — index.html:57262 */
 function cleanLook3d(raw){
   if(!raw || typeof raw !== "object") return undefined;
   var id=function(v){ return typeof v==="string" && /^[a-z0-9-]{1,40}$/.test(v) ? v : ""; };
@@ -2150,7 +2150,7 @@ function cleanLook3d(raw){
   return Object.keys(out).length ? out : undefined;
 }
 
-/* [verbatim] sanitizeSnapshot — index.html:57114 */
+/* [verbatim] sanitizeSnapshot — index.html:57278 */
 function sanitizeSnapshot(snap){
   if(!snap || typeof snap !== "object" || !snap.map ||
      typeof snap.map !== "object") return null;
@@ -2318,36 +2318,36 @@ function configure(deps) {
   if (deps.hooks) _hooks = deps.hooks;
 }
 
-/* [verbatim] SESSION_PROTO — index.html:19879 */
+/* [verbatim] SESSION_PROTO — index.html:19912 */
 var SESSION_PROTO = BraciereSessionCore.PROTO;
 
-/* [verbatim] SESSION_CODE_ALPHABET — index.html:19880 */
+/* [verbatim] SESSION_CODE_ALPHABET — index.html:19913 */
 var SESSION_CODE_ALPHABET = BraciereSessionCore.CODE_ALPHABET;
 
-/* [verbatim] SESSION_MAX_PLAYERS — index.html:19881 */
+/* [verbatim] SESSION_MAX_PLAYERS — index.html:19914 */
 var SESSION_MAX_PLAYERS = 12;
 
-/* [verbatim] sessionFormatCode — index.html:19894 */
+/* [verbatim] sessionFormatCode — index.html:19927 */
 function sessionFormatCode(code){
   return BraciereSessionCore.formatCode(code);
 }
 
-/* [verbatim] sessionNormalizeCode — index.html:19897 */
+/* [verbatim] sessionNormalizeCode — index.html:19930 */
 function sessionNormalizeCode(text){
   return BraciereSessionCore.normalizeCode(text);
 }
 
-/* [verbatim] sessionCodeValid — index.html:19900 */
+/* [verbatim] sessionCodeValid — index.html:19933 */
 function sessionCodeValid(code){
   return BraciereSessionCore.codeValid(code);
 }
 
-/* [verbatim] sessionPeerId — index.html:19911 */
+/* [verbatim] sessionPeerId — index.html:19944 */
 function sessionPeerId(code){
   return BraciereSessionCore.peerId(code);
 }
 
-/* [verbatim] sessionNetSnapshot — index.html:22233 */
+/* [verbatim] sessionNetSnapshot — index.html:22263 */
 function sessionNetSnapshot(player, snap){
   var net = snap;
   var image = snap.map && snap.map.image ? snap.map.image : "";
@@ -2375,7 +2375,7 @@ function sessionNetSnapshot(player, snap){
   return net;
 }
 
-/* [verbatim] sessionPersonalize — index.html:22262 */
+/* [verbatim] sessionPersonalize — index.html:22292 */
 function sessionPersonalize(player, snap){
   var out = snap;
   var c = player.charId ? (state.characters || []).filter(function(x){
@@ -2409,7 +2409,7 @@ function sessionPersonalize(player, snap){
   return out;
 }
 
-/* [verbatim] sessionSendSnapshotTo — index.html:22312 */
+/* [verbatim] sessionSendSnapshotTo — index.html:22342 */
 function sessionSendSnapshotTo(player){
   var snap = dmSession.lastSnap;
   if(!snap){
@@ -2422,7 +2422,7 @@ function sessionSendSnapshotTo(player){
     seq: dmSession.seq, snap: sessionNetSnapshot(player, sessionPersonalize(player, snap)) });
 }
 
-/* [verbatim] sessionHandleRoll — index.html:22324 */
+/* [verbatim] sessionHandleRoll — index.html:22354 */
 function sessionHandleRoll(player, msg){
   var now = Date.now();
   var reject = function(text){
@@ -2492,7 +2492,7 @@ function sessionHandleRoll(player, msg){
   publishPlayerSnapshot(true);
 }
 
-/* [verbatim] sessionHandleMove — index.html:22395 */
+/* [verbatim] sessionHandleMove — index.html:22425 */
 function sessionHandleMove(player, data){
   var now = Date.now();
   /* il rilascio finale non si perde mai per il rate limit */
@@ -2558,7 +2558,7 @@ function sessionHandleMove(player, data){
   publishPlayerSnapshot(!!data.final);
 }
 
-/* [verbatim] sessionHandlePlayerData — index.html:22459 */
+/* [verbatim] sessionHandlePlayerData — index.html:22489 */
 function sessionHandlePlayerData(player, data){
   var now = Date.now();
   /* limiti dimensione/frequenza: un giocatore ostile o guasto non deve
@@ -2643,37 +2643,37 @@ function sessionHandlePlayerData(player, data){
   /* qualsiasi altro messaggio viene ignorato: sola lettura */
 }
 
-/* [verbatim] V22_ICE_MODE_NAMES — index.html:20211 */
+/* [verbatim] V22_ICE_MODE_NAMES — index.html:20243 */
 var V22_ICE_MODE_NAMES = ["normale", "relay forzato", "predefinita PeerJS"];
 
-/* [verbatim] V22_MODE_SEQUENCE — index.html:20216 */
+/* [verbatim] V22_MODE_SEQUENCE — index.html:20248 */
 var V22_MODE_SEQUENCE = [0, 1, 2, 1, 2, 1, 2, 1, 2];
 
-/* [verbatim] V22_MAX_ATTEMPTS — index.html:20217 */
+/* [verbatim] V22_MAX_ATTEMPTS — index.html:20249 */
 var V22_MAX_ATTEMPTS = { DM: 6, giocatore: 9 };
 
-/* [verbatim] V22_PING_RATE_MS — index.html:20218 */
+/* [verbatim] V22_PING_RATE_MS — index.html:20250 */
 var V22_PING_RATE_MS = 2000;
 
-/* [verbatim] V22_PING_TTL_MS — index.html:20220 */
+/* [verbatim] V22_PING_TTL_MS — index.html:20252 */
 var V22_PING_TTL_MS = 3000;
 
-/* [verbatim] V22_PING_MAX_ACTIVE — index.html:20221 */
+/* [verbatim] V22_PING_MAX_ACTIVE — index.html:20253 */
 var V22_PING_MAX_ACTIVE = 12;
 
-/* [verbatim] V22_PING_MAX_MAP — index.html:20222 */
+/* [verbatim] V22_PING_MAX_MAP — index.html:20254 */
 var V22_PING_MAX_MAP = 30000;
 
-/* [verbatim] V22_FATAL_ERRORS — index.html:20566 */
+/* [verbatim] V22_FATAL_ERRORS — index.html:20598 */
 var V22_FATAL_ERRORS = { codice: 1, pieno: 1, kicked: 1,
                          "browser-incompatible": 1, "codice-non-valido": 1 };
 
-/* [verbatim] v22Now — index.html:20247 */
+/* [verbatim] v22Now — index.html:20279 */
 function v22Now(opts) {
   return (opts && typeof opts.now === "number") ? opts.now : Date.now();
 }
 
-/* [verbatim] v22BackoffMs — index.html:20555 */
+/* [verbatim] v22BackoffMs — index.html:20587 */
 function v22BackoffMs(retryNumber, rand) {
   var n = Math.max(1, Math.floor(retryNumber) || 1);
   var base = Math.min(30000, 1500 * Math.pow(2, n - 1));
@@ -2682,13 +2682,13 @@ function v22BackoffMs(retryNumber, rand) {
   return Math.round(base + r * Math.min(1000, base * 0.25));
 }
 
-/* [verbatim] v22ModeForAttempt — index.html:20562 */
+/* [verbatim] v22ModeForAttempt — index.html:20594 */
 function v22ModeForAttempt(attempt) {
   var i = Math.max(1, Math.floor(attempt) || 1) - 1;
   return V22_MODE_SEQUENCE[Math.min(i, V22_MODE_SEQUENCE.length - 1)];
 }
 
-/* [verbatim] v22RetryPlan — index.html:20578 */
+/* [verbatim] v22RetryPlan — index.html:20610 */
 function v22RetryPlan(opts) {
   opts = opts || {};
   var side = (opts.side === "DM") ? "DM" : "giocatore";
@@ -2741,20 +2741,20 @@ function v22RetryPlan(opts) {
         : " (tentativo " + nextAttempt + " di " + max + ").") };
 }
 
-/* [verbatim] v22PingCleanName — index.html:20638 */
+/* [verbatim] v22PingCleanName — index.html:20670 */
 function v22PingCleanName(name) {
   return String(name == null ? "" : name)
     .replace(/[\u0000-\u001f\u007f<>]/g, " ")
     .replace(/\s+/g, " ").trim().slice(0, 40) || "Giocatore";
 }
 
-/* [verbatim] v22PingCleanColor — index.html:20643 */
+/* [verbatim] v22PingCleanColor — index.html:20675 */
 function v22PingCleanColor(color, fallback) {
   return /^#[0-9a-f]{6}$/i.test(String(color || ""))
     ? String(color).toLowerCase() : (fallback || "#b44d18");
 }
 
-/* [verbatim] v22PingValidate — index.html:20653 */
+/* [verbatim] v22PingValidate — index.html:20685 */
 function v22PingValidate(msg, ctx) {
   ctx = ctx || {};
   var now = v22Now(ctx);
@@ -2786,7 +2786,7 @@ function v22PingValidate(msg, ctx) {
              : "Segnale mostrato a tutti sulla mappa." };
 }
 
-/* [verbatim] v22PingValidateIncoming — index.html:20685 */
+/* [verbatim] v22PingValidateIncoming — index.html:20717 */
 function v22PingValidateIncoming(msg, ctx) {
   ctx = ctx || {};
   if (!msg || typeof msg !== "object" || msg.t !== "map-ping")
@@ -2809,10 +2809,10 @@ function v22PingValidateIncoming(msg, ctx) {
             at: v22Now(ctx) } };
 }
 
-/* [verbatim] v22PingStoreNew — index.html:20708 */
+/* [verbatim] v22PingStoreNew — index.html:20740 */
 function v22PingStoreNew() { return { items: [] }; }
 
-/* [verbatim] v22PingStoreAdd — index.html:20709 */
+/* [verbatim] v22PingStoreAdd — index.html:20741 */
 function v22PingStoreAdd(store, ping, now) {
   if (!store || !ping) return null;
   now = (typeof now === "number" ? now : Date.now());
@@ -2833,7 +2833,7 @@ function v22PingStoreAdd(store, ping, now) {
   return item;
 }
 
-/* [verbatim] v22PingStorePrune — index.html:20728 */
+/* [verbatim] v22PingStorePrune — index.html:20760 */
 function v22PingStorePrune(store, now) {
   if (!store) return [];
   now = (typeof now === "number" ? now : Date.now());
@@ -2841,12 +2841,12 @@ function v22PingStorePrune(store, now) {
   return store.items.slice();
 }
 
-/* [verbatim] v22PingThrottleNew — index.html:20736 */
+/* [verbatim] v22PingThrottleNew — index.html:20768 */
 function v22PingThrottleNew(rateMs) {
   return { rateMs: rateMs || V22_PING_RATE_MS, lastAt: 0 };
 }
 
-/* [verbatim] v22PingThrottleTry — index.html:20739 */
+/* [verbatim] v22PingThrottleTry — index.html:20771 */
 function v22PingThrottleTry(throttle, now) {
   now = (typeof now === "number" ? now : Date.now());
   if (throttle.lastAt && now - throttle.lastAt < throttle.rateMs)

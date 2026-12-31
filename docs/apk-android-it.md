@@ -1,15 +1,15 @@
 # Braciere Android — APK
 
-Gli APK Android di Braciere (versione corrente **4.2.0**) stanno nella
-**Release v4.2.0** di GitHub, accanto agli installer desktop:
-https://github.com/RoblixPew/braciere/releases/tag/v4.2.0
+Gli APK Android di Braciere (versione corrente **4.2.1**) stanno nella
+**Release v4.2.1** di GitHub, accanto agli installer desktop:
+https://github.com/RoblixPew/braciere/releases/tag/v4.2.1
 
 Sono due file separati, entrambi solo per dispositivi arm64/aarch64:
 
 | File | A chi serve | Contenuto |
 | --- | --- | --- |
-| `Braciere_4.2.0_android-arm64.apk` | **DM / storico** | APK Android di Braciere (su Android apre la vista giocatori integrata) |
-| `Braciere_Sessioni_4.2.0_android-arm64.apk` | **Giocatori** | Solo Sessione: ingresso con codice, mappa, pedina, scheda, dadi, chat |
+| `Braciere_4.2.1_android-arm64.apk` | **DM / storico** | APK Android di Braciere (su Android apre la vista giocatori integrata) |
+| `Braciere_Sessioni_4.2.1_android-arm64.apk` | **Giocatori** | Solo Sessione: ingresso con codice, mappa, pedina, scheda, dadi, chat |
 
 L'APK **Braciere Sessioni** è la versione leggera per chi si collega al
 tavolo del DM: frontend autonomo in `docs/sessione`, senza il pannello
@@ -20,8 +20,8 @@ installare nulla, su
 ## Installazione sul telefono
 
 1. Dal telefono apri la Release e scarica
-   `Braciere_4.2.0_android-arm64.apk` (DM) oppure
-   `Braciere_Sessioni_4.2.0_android-arm64.apk` (giocatore).
+   `Braciere_4.2.1_android-arm64.apk` (DM) oppure
+   `Braciere_Sessioni_4.2.1_android-arm64.apk` (giocatore).
 2. Tocca il file scaricato: Android chiede di consentire
    l'installazione da questa origine (browser/file manager) — accetta
    solo per questa installazione.

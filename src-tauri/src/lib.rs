@@ -4405,6 +4405,13 @@ mod tests {
             "turns://openrelay.metered.ca:443",
             "turn://eu-0.turn.peerjs.com:3478",
             "turn://us-0.turn.peerjs.com:3478",
+            "turn://turn.cloudflare.com:3478",
+            "turn://turn.cloudflare.com:80",
+            "turn://turn.cloudflare.com:443",
+            "turns://turn.cloudflare.com:443",
+            "turn://*.metered.live:80",
+            "turn://*.metered.live:443",
+            "turns://*.metered.live:443",
         ] {
             assert!(
                 connect.split_whitespace().any(|t| t == allowed),

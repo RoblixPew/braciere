@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Versione 4.2.0</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA/APK) · 🌐 Web<br>
+  <b>Versione 4.2.1</b> · 🖥️ macOS · Windows · Linux · 📱 Android (PWA/APK) · 🌐 Web<br>
   Codice sotto licenza <a href="LICENSE">MIT</a> © 2026 RoblixPew
 </p>
 
@@ -46,9 +46,11 @@ altri scatti sono in [`docs/screenshot/`](docs/screenshot/).
   formule `kh`/`kl`, vantaggio/svantaggio, cronologia con nomi e stelle.
 - ⚔️ **Combattimento**: tracker iniziativa/turni/round, condizioni,
   timer effetti, barre HP sulle pedine, incontri anche casuali.
-- 👹 **Contenuti SRD cercabili**: **325 mostri**, **335 incantesimi** e
-  **Guida del DM con 100 voci** (prezzi, CD, condizioni, nomi, tabelle),
-  più homebrew import/export e tabelle casuali pesate.
+- 👹 **Contenuti SRD cercabili**: **325 mostri SRD** più **6 signori
+  oscuri extra** (GS 8–30, filtro «Solo boss»), **335 incantesimi SRD**
+  più **6 magie homebrew**, e **Guida del DM con 100 voci** (prezzi, CD,
+  condizioni, nomi, tabelle), più homebrew import/export e tabelle
+  casuali pesate.
 - 📱 **Sessione giocatori collegati**: QR o codice, scelta del
   personaggio, pedina propria muovibile dal telefono, scheda propria in
   sola lettura, chat e sussurri, contrassegni sulla mappa, tempo reale
@@ -134,6 +136,14 @@ Braciere, in Sessione.
 
 Dettaglio completo (passi, cosa vedono i giocatori, limiti onesti) più
 sotto, in «Sessione giocatori collegati».
+
+## 🆕 Novità della 4.2.1 — moduli, dadi pronti, mappa e contenuti
+- **Sorgenti ancora più modulari**: i monoliti `app-core`, `app-map`, `app-sheets`, `app-session` e `prep-recap` sono divisi in 30 moduli in `src/js/{core,map,sheets,session,prep}/`; il build li ricompone in `dist/braciere.html` e `docs/index.html`.
+- **Dadi**: clic su un dado lo mostra subito nel vassoio, fermo e non lanciato; si agita quando si vuole (tieni premuto/muovi) o si lancia con «Lancia». La card formula non copre più il vassoio quando si ridimensiona la finestra.
+- **Mappa**: barra pedine che va a capo e scorre in verticale con campo «Cerca pedina…»; comandi rinominati in italiano naturale e guida rapida «Come si usa la mappa».
+- **Signori oscuri e magie extra**: 6 boss homebrew originali con filtro «Solo boss (GS 15+)» e 6 magie homebrew originali nel compendio, marcati Homebrew con provenienza e licenza.
+- **Sessione**: pulsante «Verifica collegamento» nella diagnostica, configurazione del relay TURN più evidente, CSP desktop aggiornata per i relay Cloudflare/Metered, permesso rete locale macOS in `Info.plist`.
+- **APK rigenerati da zero** per macOS/desktop e Android arm64 (Braciere e Braciere Sessioni) con progetto Android ricreato e firma verificata.
 
 ## 🆕 Novità della 4.2.0 — Sessione dedicata, mappa 3D e preset
 - **Pagina Sessione separata** su GitHub Pages: [braciere/sessione/](https://roblixpew.github.io/braciere/sessione/) è un'app leggera progettata da zero per i giocatori (ingresso con codice, mappa, pedina, scheda, dadi, chat, segni); QR e link d'invito ora puntano lì. La pagina principale resta il tavolo del DM.
@@ -772,7 +782,7 @@ campagna oltre i 50 MB vengono rifiutati con un errore esplicito.
 braciere/
 ├── LICENSE                 # licenza MIT del codice Braciere
 ├── README.md
-├── src/                    # SORGENTI modulari del frontend (4.2.0)
+├── src/                    # SORGENTI modulari del frontend (4.2.1)
 │   ├── index.template.html # HTML + marker /*@include styles|js|shared */
 │   ├── styles/             # 13 fogli CSS divisi per area
 │   ├── js/                 # 43 script divisi (core, mappa, schede, dadi,
@@ -901,7 +911,7 @@ tutti i test JavaScript passino:
 1. Crea un repository GitHub e carica il contenuto di questa cartella
    (la cartella `.github/` deve stare alla radice del repository).
 2. Vai su **Actions → Build Braciere → Run workflow**
-   (oppure crea un tag `v4.2.0` e fai push: parte da sola; il tag deve
+   (oppure crea un tag `v4.2.1` e fai push: parte da sola; il tag deve
    corrispondere alla versione in `src-tauri/tauri.conf.json`).
 3. A fine run, scarica gli artifact `Braciere-macOS universal`,
    `Braciere-Windows` e `Braciere-Linux`: dentro trovi `.dmg`, `.msi` /
