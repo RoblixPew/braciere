@@ -1,0 +1,74 @@
+[package]
+name = "braciere-net"
+# Blocco net del pivot 5.0 (docs/pivot/blocco-net.md): crate riusato da
+# braciere-5.0/crates/braciere-net, sorgenti vendorizzati verbatim come
+# il core (blocco ponte); qui solo manifest e lib.rs sono adattati.
+# Versione unica dell'app: 4.3.0 finche' la parita' 5.0 non e' chiusa.
+version = "5.0.0"
+edition = "2021"
+license = "MIT"
+authors = ["RoblixPew"]
+description = "Braciere: sessione a strati (protocollo v5, crypto E2E, vista sanificata, motore DM sincrono) separata dal trasporto."
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+braciere-core = { path = "../braciere-core" }
+# Pin esatti come nel workspace 5.0.
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = { version = "=1.0.158", features = ["preserve_order"] }
+# AEAD auditata (RustCrypto), pinnata esatta: XChaCha20-Poly1305.
+chacha20poly1305 = "=0.11.0"
+# Derivazione chiave da codice manuale + hash token (RustCrypto), pinnate.
+hkdf = "=0.13.0"
+sha2 = "=0.11.3"
+# Entropia di piattaforma per chiavi/codici/token.
+getrandom = "=0.4.4"
+# QR generato in Rust (matrice moduli per la UI): feature `qr`,
+# spenta nel WASM del ponte (la UI 4.3 genera il QR in JS; misurato
+# ~29 KB grezzi di bundle, docs/pivot/blocco-net.md).
+qrcode = { version = "=0.15.0", default-features = false, optional = true }
+# Trasporto WebSocket nativo: solo feature `trasporto`/`relay`, mai nel
+# percorso WASM (audit pivot §7: motore != trasporto).
+tokio = { version = "=1.55.1", default-features = false, features = ["rt-multi-thread", "net", "time", "sync", "macros"], optional = true }
+tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["rustls-tls-webpki-roots", "handshake", "connect"], optional = true }
+futures-util = { version = "=0.3.34", default-features = false, features = ["sink", "std"], optional = true }
+
+# Dichiarata nel crate, non ereditata per unificazione feature (audit
+# pivot §1): senza `wasm_js` getrandom non compila su
+# wasm32-unknown-unknown. La glue JS del ponte fornisce gli import
+# wasm-bindgen grezzi (crypto.getRandomValues) senza CLI wasm-bindgen.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "=0.4.4", features = ["wasm_js"] }
+
+[features]
+# Default = strati puri + motore sincrono: e' cio' che entra nel WASM
+# del ponte (web/telefono/webview Tauri). Nessun tokio, nessun socket.
+default = ["motore", "qr"]
+# Motore sessione DM sincrono e senza I/O (gestisci -> Vec<Uscita>,
+# tempo iniettato): separato dal trasporto, compilabile in WASM.
+motore = []
+# Matrice QR in Rust: nativa/app complete; fuori dal WASM del ponte.
+qr = ["dep:qrcode"]
+# Client WebSocket nativo (tokio/rustls) verso il relay: solo desktop/
+# server. Sul web il trasporto e' il WebSocket del browser guidato
+# dalla colla JS, che passa frame opachi al canale E2E nel WASM.
+trasporto = ["dep:tokio", "dep:tokio-tungstenite", "dep:futures-util"]
+# Server relay WebSocket (stanze effimere, byte opachi): self-host o
+# Worker Cloudflare equivalente. NON deployato: richiede l'account
+# del proprietario (docs/pivot/blocco-net.md).
+relay = ["trasporto"]
+# Alias compatibilita' col crate 5.0 d'origine (dm = motore+relay):
+# le app giocatore usano default-features = false e non compilano
+# motore DM ne' relay server.
+dm = ["motore", "relay"]
+
+[[test]]
+name = "integrazione"
+required-features = ["dm"]
+
+[dev-dependencies]
+# I test di integrazione due-peer su localhost guidano relay+client
+# veri: tokio anche come dev-dependency per il runtime dei test.
+tokio = { version = "=1.55.1", default-features = false, features = ["rt-multi-thread", "net", "time", "sync", "macros"] }

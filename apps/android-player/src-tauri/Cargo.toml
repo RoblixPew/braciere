@@ -1,6 +1,6 @@
 [package]
 name = "braciere-sessioni"
-version = "4.3.0"
+version = "5.0.0"
 description = "Braciere Sessioni — app Android per i giocatori: entra nella sessione del DM con il codice"
 authors = ["RoblixPew"]
 edition = "2021"

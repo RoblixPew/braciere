@@ -34,6 +34,14 @@ e riportata nel report: la quota Rust deve salire, quella JS scendere.
   base64 nel frontend unico (`tools/build-wasm.js` →
   `src/js/rust-core-wasm.js`, glue `src/js/rust-core-glue.js` con fallback
   minimo dichiarato se il WASM non parte).
+- **Pivot 5.0, blocco ponte+core (2027-01-02)**: UI 4.3 identica, Rust
+  sotto. Il core 5.0 (4.250 righe, 45 test) sostituisce il piccolo core
+  4.3 in `crates/braciere-core/`; nuovo `crates/braciere-bridge`
+  (cdylib+rlib) espone una superficie JSON-in/JSON-out (`bc_call`) sopra
+  l'ABI `bc_*` 4.3 invariata. Glue `src/js/rust-bridge-glue.js` con flag
+  e fallback JS per operazione; primo consumatore reale: CD
+  concentrazione in `applyHp`, golden JS↔Rust esaustivo. WASM ponte
+  106.954 byte (42.615 gzip). Dettaglio: `docs/pivot/blocco-ponte-core.md`.
 
 ## Cosa resta JS e perché (per ora)
 

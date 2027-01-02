@@ -1,0 +1,56 @@
+[package]
+name = "braciere-renderer"
+# Crate renderer del pivot 5.0 (docs/pivot/blocco-renderer.md):
+# renderer wgpu estratto dal prototipo 5.0 (renderer/scena/edifici/
+# editor/materiali/pedine3d + modello, loro dipendenza), senza egui
+# e senza dadi. Vista 3D alternativa dietro flag nella Mappa 4.3;
+# fallback Three.js invariato a flag spento.
+# Versione unica dell'app: 4.3.0 finche' la parita' 5.0 non e' chiusa.
+version = "5.0.0"
+edition = "2021"
+license = "MIT"
+authors = ["RoblixPew"]
+description = "Braciere: renderer wgpu HDR (PBR/riflessi/bloom/nebbia volumetrica/grading), scena editor/edifici/pedine 5.0, WASM per la vista mappa alternativa."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Stessa major del prototipo 5.0. webgl = fallback WebGL2 dove
+# WebGPU non c'e' (Safari/telefoni); percorso base senza compute/
+# storage buffer, dichiarato nel prototipo.
+wgpu = { version = "24", features = ["webgl"] }
+bytemuck = { version = "1", features = ["derive"] }
+# DTO/JSON vivono qui (conversione mappa 4.3 -> scena), pin come
+# workspace 5.0 / crate ponte.
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.158"
+
+# Import texture utente da file PNG: solo nativo. In WASM decodifica
+# il browser e passa pixel RGBA (materiali::set_pbr_da_rgba).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+png = "0.17"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+pollster = "0.4"
+
+# Superficie browser (src/web.rs): glue generata da wasm-bindgen-cli
+# 0.2.132, incorporata base64+glue in src/js/renderer50-wasm.js da
+# tools/build-renderer-wasm.js. Pin esatti allineati al lock 5.0.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.132"
+wasm-bindgen-futures = "=0.4.82"
+web-sys = { version = "=0.3.109", features = ["HtmlCanvasElement"] }
+
+[profile.release]
+# opt-level "s" misurato contro 3: WASM gzip 756 KB contro 892 KB
+# (-15%); il frame e' shader-bound, la generazione geometria CPU
+# resta millisecondi (bench esempio).
+# LTO+strip per il bundle WASM dietro flag.
+opt-level = "s"
+lto = true
+codegen-units = 1
+# strip: -0,7 MB sul WASM; wasm-bindgen avvisa sulla sezione
+# target_features assente ma la glue generata istanzia (test Node).
+strip = true
+panic = "abort"

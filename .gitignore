@@ -16,4 +16,10 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
-crates/braciere-core/target/
+crates/*/target/
+apps/android-player/src-tauri/target/
+apps/android-player/src-tauri/gen/android/app/build/
+# Firma Android: keystore e proprieta' SOLO da secret CI / locale, mai nel repo
+**/keystore.jks
+**/keystore.properties
+*.keystore

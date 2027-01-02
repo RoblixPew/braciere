@@ -1,0 +1,57 @@
+[package]
+name = "braciere-bridge"
+# Crate ponte del pivot 5.0 (docs/pivot/blocco-ponte-core.md): unica
+# superficie JSON-in/JSON-out sopra l'ABI bc_* 4.3, UI 4.3 identica.
+# Versione unica dell'app: 4.3.0 finche' la parita' 5.0 non e' chiusa.
+version = "5.0.0"
+edition = "2021"
+license = "MIT"
+authors = ["RoblixPew"]
+description = "Braciere: ponte JSON tra UI 4.3 e core Rust 5.0 (WASM in pagina, rlib nativo per Tauri)."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+braciere-core = { path = "../braciere-core" }
+# Lettore/scrittore .braciere tollerante (blocco data): parse e
+# migrazione in lettura via WASM, salvataggio ancora formato 4.x.
+braciere-data = { path = "../braciere-data" }
+# Sessione a strati (blocco net): protocollo/crypto/vista/legacy +
+# motore sincrono (feature `motore`, default del crate). Trasporto e
+# relay restano fuori dal ponte/WASM: feature `trasporto`/`relay` del
+# crate net, mai accese qui.
+braciere-net = { path = "../braciere-net", default-features = false, features = ["motore"] }
+# DTO/JSON vivono qui, mai in core (audit pivot §3/§10). Pin esatto come
+# nel workspace 5.0.
+serde_json = "=1.0.158"
+
+# Dichiarata esplicitamente per il target WASM (audit pivot §1/§10):
+# braciere-net (blocco net) richiede getrandom/wasm_js per
+# chiavi/token/codici; la dichiara anche il crate net stesso, qui
+# resta contrattuale nel ponte. Gli import wasm-bindgen grezzi che ne
+# risultano (crypto.getRandomValues) li fornisce la glue JS
+# (rust-bridge-glue.js) senza CLI wasm-bindgen; senza WebCrypto le
+# sole operazioni net che chiedono entropia falliscono come valori,
+# core/data restano attivi.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "=0.4.4", features = ["wasm_js"] }
+
+[profile.release]
+# opt-level "z" dal blocco net: con motore/crypto/vista nel modulo
+# risparmia ~75 KB grezzi / ~14 KB gzip rispetto a "s" (misurato,
+# docs/pivot/blocco-net.md); le operazioni del ponte non sono hot
+# loop (niente fisica dadi qui) e il parse campagna resta veloce.
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[dev-dependencies]
+serde_json = "=1.0.158"
+
+# getrandom e' dichiarata per contratto (blocco net) e chiamata da
+# braciere-net, non direttamente dal ponte: warning atteso, vedi sopra.
+[lints.cargo]
+unused_dependencies = "allow"

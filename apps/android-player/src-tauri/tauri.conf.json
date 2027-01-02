@@ -21,7 +21,7 @@
     "active": true,
     "android": {
       "minSdkVersion": 24,
-      "versionCode": 40300
+      "versionCode": 50000
     },
     "category": "Game",
     "icon": [
@@ -47,5 +47,5 @@
     }
   },
   "productName": "Braciere Sessioni",
-  "version": "4.3.0"
+  "version": "5.0.0"
 }

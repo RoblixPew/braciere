@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Versione 4.3.0</b> · 🖥️ macOS · Windows · Linux · 📱 Android (APK/PWA) · 🌐 Web<br>
+  <b>Versione 5.0.0</b> · 🖥️ macOS · Windows · Linux · 📱 Android (APK/PWA) · 🌐 Web<br>
   Codice sotto licenza <a href="LICENSE">MIT</a> © 2026 RoblixPew
 </p>
 
@@ -110,12 +110,23 @@ e vanno catturati sulla build finale, non inventati).
   automatici da GitHub Releases. Offline sul desktop; la sessione
   collegati richiede internet.
 
-## 🆕 Novità della 4.3.0 (in preparazione) — 3D unificato, scena viva, nucleo Rust
+## 🆕 Novità della 5.0.0 — UI come prima, Rust sotto
 
-> La 4.3.0 è in preparazione: questa sezione la descrive, il numero di
-> versione in testa al README resta quello dell'ultima release finché il
-> coordinatore non fa il bump a fine gate. Lo storico completo
-> (Novità della 4.2.1 e precedenti) è in [`CHANGELOG.md`](CHANGELOG.md).
+Braciere resta lei: stessa interfaccia, stessi colori e font, dadi
+perfetti intoccati. Sotto, il motore è Rust (nucleo, dati, sessione,
+renderer 3D wgpu): mappa e pedine nuove con edifici a piani, tetti e
+finestre veri, isole organiche, alberi ed erba veri, terreno
+dettagliato, texture PBR, riflessi planari, emissive+bloom, nebbia
+volumetrica e color grading con qualità scalabile per GPU modeste e
+monitor 5K. Più tutto: 379 mostri, 365 magie, 179 oggetti, 56 NPC,
+Guida ampliata (governi, divinità originali, allineamenti, lingue),
+personalizzazione ovunque e tema medievale-cyberpunk aggiuntivo.
+Mappa più grande con barre richiudibili, richieste d'ingresso in
+Sessione. APK giocatori firmato con chiave stabile. Build desktop non
+firmate (Mac: tasto destro → Apri; Windows: «Esegui comunque»).
+Storico in [`CHANGELOG.md`](CHANGELOG.md).
+
+### Novità della 4.3.0
 
 - **Mappa 3D unificata DM = giocatori**: gli stessi comandi ovunque —
   sinistro seleziona/muove pedine e oggetti, destro trascinato ruota la
@@ -290,7 +301,7 @@ braciere/
 ├── LICENSE                  # licenza MIT del codice Braciere
 ├── README.md                # questa pagina (novità versione corrente)
 ├── CHANGELOG.md             # storico versioni precedenti
-├── src/                     # SORGENTI modulari del frontend (4.3.0)
+├── src/                     # SORGENTI modulari del frontend (5.0.0)
 │   ├── index.template.html  # HTML + marker /*@include styles|js|shared */
 │   ├── styles/              # 15 fogli CSS divisi per area
 │   ├── js/                  # 70 script (core, map, sheets, session, prep,
@@ -366,7 +377,7 @@ con i Microsoft C++ Build Tools.
 
 **Pipeline GitHub Actions**: `.github/workflows/build.yml` verifica
 (build dai sorgenti, frontend desktop ≡ GitHub Pages, moduli, versione,
-test) e compila gli installer sui tre sistemi; su tag `v4.3.0` (o avvio
+test) e compila gli installer sui tre sistemi; su tag `v5.0.0` (o avvio
 manuale) pubblica la Release con gli asset attesi verificati uno a uno
 (`.dmg`, `.msi`, `-setup.exe`, `.deb`, `.AppImage`, `.rpm`) più
 `SHA256SUMS.txt`. `.github/workflows/android-player.yml` produce l'APK

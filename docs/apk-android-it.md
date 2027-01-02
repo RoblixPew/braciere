@@ -1,6 +1,6 @@
 # Braciere Android — APK giocatori
 
-Dalla **4.3.0** esiste **un solo APK Android**, quello per i
+Dalla **5.0.0** esiste **un solo APK Android**, quello per i
 giocatori: **Braciere Sessioni**. I due vecchi APK (guscio DM
 completo e Sessioni) sono stati rimossi: il DM usa l'app desktop o
 il browser, sul telefono dei giocatori non girano campagne né
@@ -8,18 +8,18 @@ strumenti del DM.
 
 | File | A chi serve | Contenuto |
 | --- | --- | --- |
-| `Braciere_Sessioni_4.3.0_android-arm64.apk` | **Giocatori** | Solo Sessione: ingresso con codice, mappa rivelata, pedina, scheda, dadi, chat |
+| `Braciere_Sessioni_5.0.0_android-arm64.apk` | **Giocatori** | Solo Sessione: ingresso con codice, mappa rivelata, pedina, scheda, dadi, chat |
 
-> Nota di transizione: la release **v4.3.0** contiene ancora i due
+> Nota di transizione: la release **v5.0.0** contiene ancora i due
 > APK vecchi. Il nuovo APK unico arriva con la prima release dal
 > crate `apps/android-player` e ha un **nuovo identifier**
 > (`io.github.roblixpew.braciere.sessioni`): la prima volta va
 > **disinstallata una tantum** la vecchia app Sessioni, poi gli
 > aggiornamenti si installano sopra (firma stabile, vedi sotto).
 
-Release: https://github.com/RoblixPew/braciere/releases/tag/v4.3.0
-(versione corrente **4.3.0**; dalla prossima, asset
-`Braciere_Sessioni_4.3.0_android-arm64.apk` con la versione nuova).
+Release: https://github.com/RoblixPew/braciere/releases/tag/v5.0.0
+(versione corrente **5.0.0**; dalla prossima, asset
+`Braciere_Sessioni_5.0.0_android-arm64.apk` con la versione nuova).
 
 Senza installare nulla, la stessa sessione funziona dal browser:
 [braciere/sessione](https://roblixpew.github.io/braciere/sessione/).
@@ -29,7 +29,7 @@ L'invito del DM può aprire direttamente l'app con il link
 ## Installazione sul telefono
 
 1. Dal telefono apri la Release e scarica
-   `Braciere_Sessioni_4.3.0_android-arm64.apk`.
+   `Braciere_Sessioni_5.0.0_android-arm64.apk`.
 2. Se hai la vecchia app Sessioni, disinstallala (una tantum:
    identifier cambiato).
 3. Tocca il file scaricato: Android chiede di consentire
@@ -78,11 +78,7 @@ menu **⋮ → Installa app**).
 - **Prova manuale**: `workflow_dispatch` con
   `ephemeral_signing=true` produce un APK firmato con keystore
   effimero (warning esplicito, nome `-effimero`, mai in release);
-  per aggiornare può servire disinstallare. Con
-  `ephemeral_signing=false` usa invece la firma stabile dai secret
-  (tutti e 4 obbligatori, senza il workflow fallisce): serve a
-  verificare i secret senza creare tag o release, l'APK firmato
-  resta solo come artifact e la pubblicazione resta solo da tag.
+  per aggiornare può servire disinstallare.
 - **Push/PR**: APK non firmato, solo verifica di compilazione.
 
 Per generare la chiave definitiva (una tantum, sul proprio PC):
@@ -96,3 +92,25 @@ base64 -w0 braciere.keystore   # valore del secret ANDROID_KEYSTORE_BASE64
 Conservare `braciere.keystore` e le password in un posto sicuro:
 senza, non si potranno pubblicare aggiornamenti installabili sopra
 le versioni precedenti.
+
+### Predisposizione secret (checklist, senza valori)
+
+I valori li inserisce solo il proprietario in GitHub:
+**Settings → Secrets and variables → Actions → New repository
+secret**. Nel repository, nei workflow e in questa guida stanno
+solo i **nomi**: nessun valore, nessuna password, nessun keystore
+committato (`.gitignore` blocca `keystore.jks`,
+`keystore.properties` e `*.keystore`).
+
+| Secret | Contenuto (da inserire solo in GitHub) | Se manca |
+| --- | --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | keystore definitivo codificato base64 su una riga | tag: workflow fallisce, niente release |
+| `ANDROID_KEYSTORE_PASSWORD` | password dello store | tag: workflow fallisce |
+| `ANDROID_KEY_ALIAS` | alias della chiave nel keystore | tag: workflow fallisce |
+| `ANDROID_KEY_PASSWORD` | password della chiave | tag: workflow fallisce |
+
+Push/PR senza secret: solo build di verifica non firmata, nessuna
+pubblicazione. Firma effimera: solo `workflow_dispatch` esplicito
+con `ephemeral_signing=true`, mai in release. Ruotare la chiave
+significa firma diversa: gli utenti dovrebbero disinstallare, va
+fatto solo se la chiave è compromessa.

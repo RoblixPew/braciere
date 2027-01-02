@@ -1,16 +1,19 @@
 [package]
 name = "braciere-core"
-version = "4.3.0"
+# Versione unica dell'app (baseline 4.3.0): il pivot 5.0 non bumpa finche'
+# la parita' non e' chiusa. Sorgenti: core 5.0 vendorizzato verbatim da
+# braciere-5.0/crates/braciere-core (blocco ponte, docs/pivot/
+# blocco-ponte-core.md); sostituisce il piccolo core 4.3, stessi algoritmi.
+# Qui solo il manifest e' adattato (niente workspace inheritance).
+version = "5.0.0"
 edition = "2021"
 license = "MIT"
-description = "Nucleo logico condiviso di Braciere: regole, sessione, generatori. Nativo e WASM."
+authors = ["RoblixPew"]
+description = "Braciere: regole pure (dadi, combattimento, permessi, snapshot sanificato, generatori). Zero I/O, zero dipendenze."
+
+# Nessuna dipendenza: il nucleo gira identico su desktop, web (WASM via
+# braciere-bridge), Android e nei test. Serde/JSON vivono nel ponte.
+[dependencies]
 
 [lib]
-crate-type = ["rlib", "cdylib"]
-
-[profile.release]
-opt-level = "s"
-lto = true
-codegen-units = 1
-strip = true
-panic = "abort"
+crate-type = ["rlib"]

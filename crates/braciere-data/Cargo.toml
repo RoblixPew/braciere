@@ -1,0 +1,28 @@
+[package]
+name = "braciere-data"
+# Crate dati del pivot 5.0 (docs/pivot/blocco-data-ui.md): vendorizzato
+# da ~/workspace/braciere-5.0/crates/braciere-data e adattato al formato
+# .braciere REALE della 4.3 ({app, formatVersion:1, name, savedAt,
+# state}), che il lettore a monte non riconosceva. Versione unica
+# dell'app: 4.3.0 finche' la parita' 5.0 non e' chiusa.
+version = "5.0.0"
+edition = "2021"
+license = "MIT"
+authors = ["RoblixPew"]
+description = "Braciere: lettore .braciere tollerante (4.3/legacy/envelope), campi sconosciuti preservati, salvataggio ancora in formato 4.x."
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+braciere-core = { path = "../braciere-core" }
+# Solo serde_json: il modello e' Value tollerante, niente derive qui.
+# Pin esatto come nel workspace 5.0 e nel crate ponte.
+serde_json = "=1.0.158"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
