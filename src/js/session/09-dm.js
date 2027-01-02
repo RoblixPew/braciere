@@ -10,7 +10,8 @@ var dmSession = {
   broadcastTimer: null, heartbeatTimer: null, startRetries: 0,
   brokerRetries: 0, iceFailures: 0, reregisterTimer: null,
   lastReregisterAt: 0, preserveBlocked: null,
-  gen: 0 /* generazione: invalida avvii superati */
+  gen: 0, /* generazione: invalida avvii superati */
+  epoch: 0, brokerDown: false, closing: false /* stato host unico */
 };
 function sessionStatus(msg, kind){
   var el = $("#sessionStatus");
@@ -26,78 +27,339 @@ function sessionPlayerList(){
     return dmSession.players[k];
   }).filter(function(p){ return p.hello; });
 }
-/* 2.1.0: la sessione vive in UNA finestra; le altre (mappa staccata
-   inclusa) vedono contatore e codice e non ne avviano una seconda.
-   Stato leggero in localStorage con battito della finestra proprietaria. */
+/* Stato sessione unico derivato da host vivo (ack/età), macchina a
+   stati Rust via ponte (net.host.deriva) con fallback JS identico in
+   session-core: Chiusa/Avvio/Attiva/Degradata/Chiusura/Recupero,
+   epoch di generazione, scadenza dura battito stale -> Chiusa con
+   pulizia, codice/QR/link solo con host vivo (Attiva/Degradata con
+   avviso), «Avvia sessione» sempre raggiungibile da Partita.
+   Un record persistito da solo NON prova un host vivo (kill del
+   processo con sessione attiva): all'avvio la finestra vista sonda
+   l'host via BroadcastChannel (canale già in allowlist Tauri,
+   solo DM); senza risposta -> Chiusa, Avvia abilitato, nessun
+   codice esposto. Le finestre sono viste, mai proprietarie. */
 var SESSION_STATUS_KEY = "braciere-sessione-stato-v1";
 var sessionWindowId = "s" + Math.random().toString(36).slice(2) +
   Date.now().toString(36);
 var sessionOwnedHere = false;
 var sessionRemoteSig = "";
+var sessionLastAck = null; /* ack canale verificato questa apertura */
+var sessionProbe = { key: "", inCorso: false, fallita: false,
+                     startedAt: 0, timer: null, callbacks: [] };
+var sessionAckChannel = null;
+var sessionLastAckRequestAt = 0;
+try{
+  if(typeof BroadcastChannel !== "undefined")
+    sessionAckChannel = new BroadcastChannel("braciere-slice-g-invito");
+}catch(e){}
+function sessionLocalHostState(){
+  if(dmSession.closing) return "chiusura";
+  if(dmSession.starting) return "avvio";
+  if(dmSession.active) return dmSession.brokerDown ? "degradata" : "attiva";
+  return null;
+}
+function sessionReadRecord(){
+  try{
+    var st = JSON.parse(window.localStorage.getItem(SESSION_STATUS_KEY) || "null");
+    if(!st || typeof st !== "object" || !st.owner) return null;
+    var stato = BraciereSessionCore.normalizzaStatoHost(st.state);
+    if(!stato) stato = st.active ? "attiva" : "avvio"; /* record 4.x */
+    return {
+      owner: String(st.owner), epoch: +st.epoch || 0, state: stato,
+      code: sessionNormalizeCode(st.code || ""),
+      count: +st.count || 0, ts: +st.ts || 0
+    };
+  }catch(e){ return null; }
+}
+function sessionCleanupRecord(owner, epoch, ts){
+  try{
+    var cur = sessionReadRecord();
+    if(cur && cur.owner === owner && cur.epoch === epoch &&
+       (ts == null || cur.ts <= ts))
+      window.localStorage.removeItem(SESSION_STATUS_KEY);
+  }catch(e){}
+}
+function sessionDerivaHost(input){
+  /* Cervello Rust via ponte dove possibile; fallback JS identico. */
+  try{
+    if(typeof window !== "undefined" && window.BraciereBridge &&
+       BraciereBridge.net && BraciereBridge.net.hostDeriva){
+      var d = BraciereBridge.net.hostDeriva(input);
+      if(d && d.stato) return {
+        stato: d.stato, invitoValido: !!d.invito_valido,
+        avviaAbilitato: !!d.avvia_abilitato, pulizia: !!d.pulizia,
+        etaMs: input.ackEtaMs
+      };
+    }
+  }catch(e){}
+  return BraciereSessionCore.derivaStatoHost(input);
+}
+function sessionAckPayload(){
+  var stato = sessionLocalHostState();
+  if(!stato) return null;
+  var invito = stato === "attiva" || stato === "degradata";
+  return {
+    owner: sessionWindowId, epoch: dmSession.epoch || 0, state: stato,
+    code: invito ? dmSession.code : "",
+    count: sessionPlayerList().length, ts: Date.now()
+  };
+}
 function publishSessionStatus(){
   try{
-    if(dmSession.active || dmSession.starting){
+    var payload = sessionAckPayload();
+    if(payload){
       sessionOwnedHere = true;
       window.localStorage.setItem(SESSION_STATUS_KEY, JSON.stringify({
-        owner: sessionWindowId, active: !!dmSession.active,
-        code: dmSession.code || "",
-        count: sessionPlayerList().length, ts: Date.now()
+        v: 2, owner: payload.owner, epoch: payload.epoch,
+        state: payload.state,
+        active: payload.state === "attiva" || payload.state === "degradata",
+        code: payload.code, count: payload.count, ts: payload.ts
       }));
     }else if(sessionOwnedHere){
       sessionOwnedHere = false;
-      var cur = null;
-      try{ cur = JSON.parse(window.localStorage.getItem(SESSION_STATUS_KEY) || "null"); }catch(e){}
+      var cur = sessionReadRecord();
       if(cur && cur.owner === sessionWindowId)
         window.localStorage.removeItem(SESSION_STATUS_KEY);
     }
   }catch(e){}
 }
-function remoteSessionStatus(){
+function sessionRequestAck(){
+  if(!sessionAckChannel || sessionLocalHostState()) return false;
+  var now = Date.now();
+  if(now - sessionLastAckRequestAt < 800) return false;
+  sessionLastAckRequestAt = now;
   try{
-    var st = JSON.parse(window.localStorage.getItem(SESSION_STATUS_KEY) || "null");
-    if(!st || st.owner === sessionWindowId || !st.active) return null;
-    if(Date.now() - (st.ts || 0) > 180000) return null; /* finestra chiusa o timer in background */
-    return st;
-  }catch(e){ return null; }
+    sessionAckChannel.postMessage({ type: "braciere-host-ack-richiesta",
+      from: sessionWindowId, ts: now });
+    return true;
+  }catch(e){ return false; }
+}
+function sessionProbeKey(ack){
+  return ack ? ack.owner + ":" + ack.epoch : "";
+}
+function sessionStartProbe(ack){
+  var key = sessionProbeKey(ack);
+  if(!key || !sessionAckChannel) return;
+  if(sessionProbe.key === key && (sessionProbe.inCorso ||
+     sessionProbe.fallita)) return;
+  sessionProbe.key = key;
+  sessionProbe.inCorso = true;
+  sessionProbe.fallita = false;
+  sessionProbe.startedAt = Date.now();
+  var probeTs = ack.ts;
+  sessionRequestAck();
+  if(sessionProbe.timer) clearTimeout(sessionProbe.timer);
+  sessionProbe.timer = setTimeout(function(){
+    sessionProbe.timer = null;
+    if(sessionProbe.key !== key || !sessionProbe.inCorso) return;
+    sessionProbe.inCorso = false;
+    /* Battito avanzato durante la sonda: l'host scrive, è vivo
+       anche se il pong BroadcastChannel non è arrivato. */
+    var cur = sessionReadRecord();
+    if(cur && cur.owner === ack.owner && cur.epoch === ack.epoch &&
+       cur.ts > probeTs){
+      sessionLastAck = { owner: cur.owner, epoch: cur.epoch,
+        state: cur.state, code: cur.code, count: cur.count,
+        ts: cur.ts, verified: true };
+    }else{
+      sessionProbe.fallita = true;
+      sessionCleanupRecord(ack.owner, ack.epoch, probeTs);
+      if(sessionLastAck && sessionProbeKey(sessionLastAck) === key &&
+         !sessionLastAck.verified) sessionLastAck = null;
+    }
+    var cbs = sessionProbe.callbacks;
+    sessionProbe.callbacks = [];
+    try{ renderDmSession(); }catch(e){}
+    cbs.forEach(function(cb){ try{ cb(sessionHostInfo()); }catch(e){} });
+  }, 1500);
+}
+/* Verifica esplicita prima di avviare sopra un host degradata/
+   recupero: pong fresco -> non partire; silenzio -> pulizia e via. */
+function sessionProbeHost(callback){
+  var info = sessionHostInfo();
+  if(!info.remote || info.state === "chiusa" || !sessionAckChannel){
+    callback(info);
+    return;
+  }
+  if(sessionProbe.inCorso){
+    sessionProbe.callbacks.push(callback);
+    return;
+  }
+  /* Nuova sonda anche se una precedente era fallita per un altro
+     record: la chiave corrente decide. */
+  sessionProbe.fallita = false;
+  sessionProbe.key = "";
+  var ack = sessionLastAck && sessionLastAck.verified
+    ? sessionLastAck : sessionReadRecord();
+  if(!ack){ callback(sessionHostInfo()); return; }
+  sessionProbe.callbacks.push(callback);
+  sessionStartProbe(ack);
+  if(!sessionProbe.inCorso){
+    sessionProbe.callbacks = [];
+    callback(sessionHostInfo());
+  }
+}
+if(sessionAckChannel){
+  sessionAckChannel.addEventListener("message", function(e){
+    var d = e.data || {};
+    if(d.type === "braciere-host-ack-richiesta" ||
+       d.type === "g30-stato-richiesta"){
+      var payload = sessionAckPayload();
+      if(payload && d.from !== sessionWindowId){
+        publishSessionStatus();
+        try{
+          sessionAckChannel.postMessage({
+            type: "braciere-host-ack", owner: payload.owner,
+            epoch: payload.epoch, state: payload.state,
+            code: payload.code, count: payload.count, ts: payload.ts
+          });
+        }catch(err){}
+      }
+      return;
+    }
+    if(d.type !== "braciere-host-ack" || !d.owner ||
+       d.owner === sessionWindowId) return;
+    var stato = BraciereSessionCore.normalizzaStatoHost(d.state);
+    if(!stato) return;
+    var ack = {
+      owner: String(d.owner), epoch: +d.epoch || 0, state: stato,
+      code: sessionNormalizeCode(d.code || ""),
+      count: +d.count || 0, ts: +d.ts || Date.now(), verified: true
+    };
+    /* Ack di generazione vecchia dello stesso host: ignorato. */
+    if(sessionLastAck && sessionLastAck.owner === ack.owner &&
+       ack.epoch < sessionLastAck.epoch) return;
+    sessionLastAck = ack;
+    if(sessionProbe.key === sessionProbeKey(ack)){
+      sessionProbe.inCorso = false;
+      sessionProbe.fallita = false;
+      if(sessionProbe.timer){
+        clearTimeout(sessionProbe.timer);
+        sessionProbe.timer = null;
+      }
+      var cbs = sessionProbe.callbacks;
+      sessionProbe.callbacks = [];
+      try{ renderDmSession(); }catch(err){}
+      cbs.forEach(function(cb){
+        try{ cb(sessionHostInfo()); }catch(err){}
+      });
+    }else{
+      try{ renderDmSession(); }catch(err){}
+    }
+  });
+}
+function sessionHostInfo(now){
+  now = (typeof now === "number") ? now : Date.now();
+  var locale = sessionLocalHostState();
+  if(locale){
+    var dLocale = sessionDerivaHost({ locale: locale });
+    return {
+      state: dLocale.stato,
+      code: dLocale.invitoValido ? dmSession.code : "",
+      count: sessionPlayerList().length,
+      here: true, remote: false, epoch: dmSession.epoch || 0,
+      etaMs: 0, invitoValido: dLocale.invitoValido,
+      avviaAbilitato: false, owner: sessionWindowId
+    };
+  }
+  var record = sessionReadRecord();
+  if(record && record.owner === sessionWindowId){
+    /* Residuo di questa finestra (chiusura/re-registrazione):
+       non è un host vivo, si pulisce. */
+    sessionCleanupRecord(record.owner, record.epoch, record.ts);
+    record = null;
+  }
+  var ack = null;
+  [record, sessionLastAck].forEach(function(cand){
+    if(cand && (!ack || cand.ts > ack.ts)) ack = cand;
+  });
+  if(!ack){
+    return { state: "chiusa", code: "", count: 0, here: false,
+             remote: false, epoch: 0, etaMs: null,
+             invitoValido: false, avviaAbilitato: true, owner: "" };
+  }
+  var verified = !!(sessionLastAck && sessionLastAck.verified &&
+    sessionLastAck.owner === ack.owner &&
+    sessionLastAck.epoch === ack.epoch);
+  var etaMs = Math.max(0, now - ack.ts);
+  var key = sessionProbeKey(ack);
+  if(!verified && sessionAckChannel &&
+     etaMs <= BraciereSessionCore.HOST_SCADENZA_MS &&
+     ack.state !== "chiusa" && ack.state !== "chiusura")
+    sessionStartProbe(ack);
+  else if(verified && etaMs > BraciereSessionCore.HOST_LIVE_MS &&
+          now - sessionLastAckRequestAt > 10000)
+    sessionRequestAck(); /* refresh ack host in background */
+  var d = sessionDerivaHost({
+    locale: null, ackStato: ack.state, ackEtaMs: etaMs,
+    sondaInCorso: sessionProbe.key === key && sessionProbe.inCorso,
+    sondaFallita: sessionProbe.key === key && sessionProbe.fallita
+  });
+  if(d.pulizia) sessionCleanupRecord(ack.owner, ack.epoch, ack.ts);
+  return {
+    state: d.stato,
+    code: d.invitoValido ? ack.code : "",
+    count: (d.stato === "attiva" || d.stato === "degradata")
+      ? ack.count : 0,
+    here: false, remote: d.stato !== "chiusa",
+    epoch: ack.epoch, etaMs: etaMs,
+    invitoValido: d.invitoValido,
+    avviaAbilitato: d.avviaAbilitato, owner: ack.owner
+  };
+}
+function remoteSessionStatus(){
+  var info = sessionHostInfo();
+  if(!info.remote || info.state === "recupero") return null;
+  return {
+    owner: info.owner, epoch: info.epoch, state: info.state,
+    active: info.state === "attiva" || info.state === "degradata",
+    code: info.code, count: info.count,
+    ts: Date.now() - (info.etaMs || 0)
+  };
 }
 function renderDmSession(){
   var off = $("#sessionOff"), on = $("#sessionOn");
   if(!off || !on) return;
-  off.hidden = dmSession.active || dmSession.starting;
+  publishSessionStatus();
+  var info = sessionHostInfo();
+  var list = sessionPlayerList();
+  off.hidden = info.here && (dmSession.active || dmSession.starting);
   on.hidden = !dmSession.active;
   if(dmSession.active){
-    $("#sessionCode").textContent = sessionFormatCode(dmSession.code);
+    $("#sessionCode").textContent = info.invitoValido
+      ? sessionFormatCode(info.code) : "";
     var hint = $("#sessionHint");
-    if(hint) hint.textContent =
-      "I giocatori inquadrano il QR o aprono il link invito: codice" +
-      (sessionHasDedicatedRelay()
-        ? " e relay per rete mobile sono già dentro il link."
-        : " già inserito. Senza relay dedicato, da rete dati " +
-          "possono non entrare (box «Relay per rete mobile»).");
+    if(hint) hint.textContent = info.state === "degradata"
+      ? "Collegamento al servizio di incontro perso: riprovo da " +
+        "solo, i già collegati restano dentro. Codice visibile con " +
+        "avviso finché l'host non torna Attiva."
+      : "I giocatori inquadrano il QR o aprono il link invito: " +
+        "codice già inserito, collegamento diretto senza account " +
+        "né impostazioni. Da rete dati può non passare se il NAT " +
+        "blocca la diretta: stessa Wi-Fi o hotspot del telefono.";
   }
-  var list = sessionPlayerList();
-  publishSessionStatus();
-  var remote = dmSession.active ? null : remoteSessionStatus();
-  var shownCount = dmSession.active ? list.length
-    : remote ? (remote.count || 0) : 0;
+  var shownCount = info.here ? list.length : info.count;
   var jumpCount = $("#sessionJumpCount");
   if(jumpCount){
-    jumpCount.hidden = !(dmSession.active || remote);
-    jumpCount.textContent = (dmSession.active || remote)
+    var showCount = info.state === "attiva" || info.state === "degradata";
+    jumpCount.hidden = !showCount;
+    jumpCount.textContent = showCount
       ? " · " + shownCount + (shownCount === 1 ? " collegato" : " collegati")
       : "";
   }
   var remoteNote = $("#sessionRemoteNote");
   if(remoteNote){
-    remoteNote.hidden = !remote;
-    if(remote) remoteNote.textContent =
-      "Sessione già attiva in un'altra finestra di Braciere" +
-      (remote.code ? " (codice " + sessionFormatCode(remote.code) + ")" : "") +
-      ": " + shownCount + (shownCount === 1 ? " giocatore collegato" : " giocatori collegati") +
-      ". Gestiscila da quella finestra; qui non ne parte una seconda.";
+    remoteNote.hidden = !info.remote;
+    if(info.remote) remoteNote.textContent =
+      BraciereSessionCore.statoHostTesto(info.state, info.etaMs) +
+      (info.code ? " Codice " + sessionFormatCode(info.code) + "." : "") +
+      (info.state === "attiva" || info.state === "avvio"
+        ? " Gestiscila dalla finestra del DM; qui non ne parte una seconda."
+        : " «Avvia sessione» resta raggiungibile qui e in Partita: " +
+          "prima verifico che l'host non risponda davvero.");
   }
   var startBtn = $("#sessionStartBtn");
-  if(startBtn) startBtn.disabled = !!remote;
+  if(startBtn) startBtn.disabled = !info.avviaAbilitato;
   $("#sessionCount").textContent = String(shownCount);
   $("#sessionNone").hidden = list.length > 0;
   $("#sessionPlayers").innerHTML = list.map(function(p){
@@ -251,6 +513,25 @@ function sessionPersonalize(player, snap){
   } : null;
   out = deepClone(snap);
   out.you = you;
+  /* Condizioni con effetto vero sulla vista (accecato, pietrificato,
+     svenuto: specchio core Rust vede=false): lo snapshot di QUESTO
+     giocatore si oscura alla fonte — niente disegno, sagome, altre
+     pedine o immagine mappa sul filo; resta la sua pedina (sa dove
+     è), la scheda e l'iniziativa (sente il tavolo). Gli altri
+     giocatori non sono toccati. */
+  var coreVista = typeof BraciereSessionCore !== "undefined"
+    ? BraciereSessionCore : null;
+  if(c && coreVista && coreVista.vistaOscurataGiocatori &&
+     coreVista.vistaOscurataGiocatori(out)){
+    out.fog = { mode:"fog", ops:[] };
+    out.drawing = { objects:[] };
+    out.templates = [];
+    out.tokens = (out.tokens || []).filter(function(t){
+      return t.id === c.id;
+    });
+    if(out.map) out.map.image = "";
+    delete out.scene;
+  }
   return out;
 }
 function sessionBroadcastSnapshot(snap, fp){
@@ -391,7 +672,9 @@ function sessionHandleMove(player, data){
     var dist = Math.hypot(x - player.moveAnchor.x, y - player.moveAnchor.y);
     if(dist > maxDist + .01){
       if(data.final){
-        c.token.x = player.moveAnchor.x; c.token.y = player.moveAnchor.y;
+        if(typeof setTokenPos43 === "function")
+          setTokenPos43(c, player.moveAnchor.x, player.moveAnchor.y, false);
+        else { c.token.x = player.moveAnchor.x; c.token.y = player.moveAnchor.y; }
         player.moveAnchor = null;
         reject("Troppo lontano: al massimo " + dmSession.moveLimit +
           " quadretti per mossa. Pedina riportata al punto di partenza.");
@@ -406,7 +689,8 @@ function sessionHandleMove(player, data){
       y = player.moveAnchor.y + (y - player.moveAnchor.y) * k;
     }
   }
-  c.token.x = x; c.token.y = y;
+  if(typeof setTokenPos43 === "function") setTokenPos43(c, x, y, false);
+  else { c.token.x = x; c.token.y = y; }
   /* il DM vede la pedina muoversi anche prima del rilascio */
   if(typeof positionTokens === "function") positionTokens();
   if(data.final){
@@ -434,7 +718,16 @@ function sessionHandlePlayerData(player, data){
   }
   player.msgTimes.push(now);
   player.lastSeen = now;
-  if(data.v !== SESSION_PROTO || typeof data.t !== "string") return;
+  if(data.v !== SESSION_PROTO || typeof data.t !== "string"){
+    /* Blocco net (flag netV5, spento di default): un messaggio v5
+     * ({tipo:…}) va al motore Rust sincrono; tutto il resto resta
+     * percorso legacy 4.3 invariato. UI identica. */
+    if(typeof window !== "undefined" && window.BraciereBridge &&
+       BraciereBridge.net)
+      BraciereBridge.net.gestisciDm(
+        dmSession, player, data, sessionSend, state);
+    return;
+  }
   if(!player.hello){
     if(data.t !== "hello") return;
     var code = sessionNormalizeCode(data.code);
@@ -517,16 +810,36 @@ function sessionDropPlayer(connId, silent){
     v22CharPickDmAfterDrop();
   renderDmSession();
 }
-function startDmSession(code, mode){
+function startDmSession(code, mode, internal){
   /* mode ignorato di proposito (compatibilità chiamate vecchie): il
-     DM resta SEMPRE in modalità 0 con lista ICE completa. */
+     DM resta SEMPRE strategia diretta completa. Avvia è sempre
+     raggiungibile: con host remoto Attiva/Avvio verificato non si
+     parte una seconda sessione; Degradata/Recupero si sonda prima
+     l'host e, senza risposta, si pulisce e si avvia da qui. */
   mode = 0;
   if(dmSession.active || dmSession.starting) return;
-  if(remoteSessionStatus()){
-    sessionStatus("Sessione già attiva in un'altra finestra di Braciere: " +
-      "gestiscila da lì, qui non ne parte una seconda.", "err");
-    renderDmSession();
-    return;
+  if(!internal){
+    var info = sessionHostInfo();
+    if(info.remote && (info.state === "attiva" || info.state === "avvio")){
+      sessionStatus("Sessione già attiva in un'altra finestra di " +
+        "Braciere: gestiscila da lì, qui non ne parte una seconda.", "err");
+      renderDmSession();
+      return;
+    }
+    if(info.remote){
+      sessionStatus("Verifico se l'host precedente risponde ancora…");
+      sessionProbeHost(function(info2){
+        if(info2.remote && (info2.state === "attiva" ||
+                            info2.state === "avvio")){
+          sessionStatus("L'host precedente è vivo in un'altra " +
+            "finestra: gestisci la sessione da lì.", "err");
+          renderDmSession();
+          return;
+        }
+        startDmSession(code, 0, true);
+      });
+      return;
+    }
   }
   if(!sessionPeerAvailable()){
     sessionStatus(sessionNoWebRtcMessage(), "err");
@@ -534,7 +847,12 @@ function startDmSession(code, mode){
   }
   dmSession.mode = 0;
   dmSession.starting = true;
+  dmSession.brokerDown = false;
+  dmSession.closing = false;
   if(!code){
+    var prevRecord = sessionReadRecord();
+    dmSession.epoch = Math.max(dmSession.epoch || 0,
+      prevRecord ? prevRecord.epoch || 0 : 0) + 1;
     dmSession.startRetries = 0;
     dmSession.brokerRetries = 0;
     dmSession.iceFailures = 0;
@@ -555,8 +873,9 @@ function startDmSession(code, mode){
   var gen = ++dmSession.gen;
   renderDmSession();
   sessionStatus("Avvio sessione: contatto il servizio di incontro…");
-  sessionDiagLog("DM", "Avvio sessione, strategia ICE «normale» " +
-    "(lista completa: il DM non restringe mai le strade).");
+  publishSessionStatus(); /* Avvio: nessun codice esposto */
+  sessionDiagLog("DM", "Avvio sessione diretta zero-config " +
+    "(PeerJS solo segnalazione, STUN solo scoperta indirizzi).");
   Promise.all([sessionPeerId(dmSession.code),
                sessionPeerOptions(0, "DM")])
   .then(function(res){
@@ -595,6 +914,7 @@ function startDmSession(code, mode){
       if(gen !== dmSession.gen) return;
       dmSession.starting = false;
       dmSession.active = true;
+      dmSession.brokerDown = false;
       dmSession.startRetries = 0;
       dmSession.brokerRetries = 0;
       renderDmSession();
@@ -665,8 +985,11 @@ function startDmSession(code, mode){
     });
     peer.on("disconnected", function(){
       if(!dmSession.active) return;
-      sessionDiagLog("DM", "Broker scollegato: riconnetto (i " +
-        "giocatori già dentro restano collegati).");
+      dmSession.brokerDown = true; /* Degradata, codice con avviso */
+      publishSessionStatus();
+      renderDmSession();
+      sessionDiagLog("DM", "Broker scollegato: stato Degradata, " +
+        "riconnetto (i giocatori già dentro restano collegati).");
       sessionStatus("Collegamento al servizio di incontro perso: " +
         "riprovo da solo. I giocatori già collegati restano connessi.", "err");
       try{ peer.reconnect(); }catch(e){}
@@ -688,7 +1011,7 @@ function startDmSession(code, mode){
           sessionDiagFail("DM", "id", "unavailable-id",
             "Codice ancora registrato: riprovo tra poco.");
           setTimeout(function(){
-            if(gen === dmSession.gen) startDmSession(retryCode, 0);
+            if(gen === dmSession.gen) startDmSession(retryCode, 0, true);
           }, 2500);
           sessionStatus("Il codice risulta ancora occupato: riprovo…");
           return;
@@ -709,6 +1032,9 @@ function startDmSession(code, mode){
         sessionDmRetryOrFail(gen, mode,
           "non riesco a raggiungere il servizio di collegamento");
       }else if(dmSession.active){
+        dmSession.brokerDown = true;
+        publishSessionStatus();
+        renderDmSession();
         sessionStatus("Problema di collegamento della sessione (" +
           (type || "rete") + "): i giocatori potrebbero dover " +
           "riconnettersi. Se persiste, chiudi e riavvia la sessione.", "err");
@@ -730,10 +1056,9 @@ function startDmSession(code, mode){
     }
   });
 }
-/* Avvio DM fallito lato broker: riprova in modalità 0 con attesa
-   crescente (mai solo-relay/predefinita: restringere l'ICE del DM
-   per un problema di broker rende la sessione irraggiungibile),
-   poi errore preciso con rimando alla diagnostica copiabile. */
+/* Avvio DM fallito lato broker: riprova diretta completa con
+   attesa crescente, poi errore preciso con diagnostica copiabile.
+   A esaurimento lo stato torna Chiusa: Avvia di nuovo abilitato. */
 function sessionDmRetryOrFail(gen, mode, why){
   if(gen !== dmSession.gen) return;
   dmSession.brokerRetries++;
@@ -742,37 +1067,36 @@ function sessionDmRetryOrFail(gen, mode, why){
   if(decision.shouldRetry){
     sessionDiagLog("DM", "Riprovo la registrazione tra " +
       Math.round(decision.delayMs / 1000) +
-      " s, stessa strategia «normale» (tentativo " +
+      " s, stessa strategia «diretta» (tentativo " +
       (dmSession.brokerRetries + 1) + " di 4)…");
     sessionStatus("Avvio non riuscito (" + why + "): riprovo tra " +
       Math.round(decision.delayMs / 1000) + " secondi…");
     var code = dmSession.code;
     setTimeout(function(){
-      if(gen === dmSession.gen) startDmSession(code, 0);
+      if(gen === dmSession.gen) startDmSession(code, 0, true);
     }, decision.delayMs);
     return;
   }
   sessionDiagLog("DM", "Avvio fallito dopo 4 tentativi: " + why + ".");
+  dmSession.starting = false;
+  dmSession.active = false;
+  dmSession.code = "";
+  publishSessionStatus();
   sessionStatus("Sessione non avviata: " + why + " (serve internet). " +
-    "Controlla la connessione, apri «Diagnostica collegamento» qui " +
-    "sotto e copia il log se ti serve aiuto.", "err");
+    "Stato Chiusa: puoi riprovare con «Avvia sessione». Apri " +
+    "«Diagnostica collegamento» e copia il log se ti serve aiuto.", "err");
   renderDmSession();
 }
 /* ICE fallito lato DM su un tentativo giocatore (evidenza ICE vera,
    non broker): chiudi quel tentativo; se nessun giocatore è dentro,
-   re-registrazione pulita con lo stesso codice e credenziali relay
-   fresche, sempre modalità 0. Con giocatori dentro non si tocca
-   nulla: la loro strada funziona già. */
+   re-registrazione pulita con lo stesso codice e raccolta diretta
+   fresca. Con giocatori dentro non si tocca nulla. */
 function sessionDmOnIceFail(player, why){
   if(!dmSession.active) return;
   dmSession.iceFailures++;
   sessionDiagLog("DM", "ICE fallito con un giocatore (" + why +
     ", fallimento n. " + dmSession.iceFailures + "): " +
-    (sessionHasDedicatedRelay()
-      ? "relay dedicato configurato qui; controlla che il telefono " +
-        "abbia lo stesso relay (il QR/link lo porta) o un'altra rete."
-      : "nessun relay dedicato: su reti diverse/CGNAT serve il box " +
-        "«Relay per rete mobile», i gratuiti sono inaffidabili."));
+    BraciereSessionCore.direttoFallitoTesto());
   if(player && !player.hello){
     try{ player.conn.close(); }catch(e){}
     sessionDropPlayer(player.connId, true);
@@ -782,11 +1106,9 @@ function sessionDmOnIceFail(player, why){
   var wait = Math.max(2500,
     20000 - (Date.now() - dmSession.lastReregisterAt));
   sessionStatus("Un giocatore non è riuscito a raggiungere questa " +
-    "rete (ICE): re-registro la sessione pulita tra pochi secondi, " +
-    "stesso codice. " + (sessionHasDedicatedRelay()
-      ? "Se si ripete, copia la diagnostica."
-      : "Senza relay dedicato, da rete dati può non entrare: " +
-        "configuralo nel box «Relay per rete mobile»."), "err");
+    "rete in diretta (NAT/CGNAT): re-registro la sessione pulita " +
+    "tra pochi secondi, stesso codice. Se si ripete: stessa Wi-Fi, " +
+    "hotspot del telefono, o copia la diagnostica.", "err");
   dmSession.reregisterTimer = setTimeout(function(){
     dmSession.reregisterTimer = null;
     if(!dmSession.active || sessionPlayerList().length > 0) return;
@@ -807,9 +1129,7 @@ function sessionDmOnIceFail(player, why){
     dmSession.preserveDiagOnce = true;
     dmSession.lastReregisterAt = Date.now();
     sessionDiagLog("DM", "Re-registrazione pulita dopo fallimento " +
-      "ICE: stesso codice, credenziali relay fresche, strategia " +
-      "«normale».");
-    sessionTurnCache = { at: 0, servers: null };
+      "ICE: stesso codice, raccolta diretta fresca.");
     dmSession.gen++;
     Object.keys(dmSession.players).forEach(function(k){
       try{ dmSession.players[k].conn.close(); }catch(e){}
@@ -822,11 +1142,19 @@ function sessionDmOnIceFail(player, why){
     dmSession.active = false;
     dmSession.starting = false;
     dmSession.brokerRetries = 0;
-    setTimeout(function(){ startDmSession(code, 0); }, 800);
+    setTimeout(function(){ startDmSession(code, 0, true); }, 800);
   }, wait);
 }
 function stopDmSession(reason, keepCode){
   var wasActive = dmSession.active || dmSession.starting;
+  if(wasActive){
+    dmSession.closing = true; /* Chiusura: codice subito non valido */
+    publishSessionStatus();
+  }
+  /* Blocco net: libera il motore v5 legato a questa sessione. */
+  if(typeof window !== "undefined" && window.BraciereBridge &&
+       BraciereBridge.net)
+    BraciereBridge.net.chiudiSessione(dmSession);
   dmSession.gen++; /* invalida avvii/retry in volo */
   if(dmSession.reregisterTimer){
     clearTimeout(dmSession.reregisterTimer);
@@ -853,9 +1181,12 @@ function stopDmSession(reason, keepCode){
   }
   dmSession.active = false;
   dmSession.starting = false;
+  dmSession.brokerDown = false;
+  dmSession.closing = false;
   dmSession.lastFp = null;
   dmSession.lastSnap = null;
   if(!keepCode) dmSession.code = "";
+  publishSessionStatus(); /* rimuove il record: stato Chiusa */
   renderDmSession();
   if(wasActive && !keepCode)
     sessionStatus("Sessione chiusa: i giocatori sono stati scollegati.");
@@ -863,6 +1194,12 @@ function stopDmSession(reason, keepCode){
 function kickPlayer(connId){
   var player = dmSession.players[connId];
   if(!player) return;
+  /* Blocco net: «Espelli» della scheda Partita esistente = banna nel
+   * motore v5 (solo se un contesto v5 esiste; flag spento = nulla). */
+  if(typeof window !== "undefined" && window.BraciereBridge &&
+       BraciereBridge.net)
+    BraciereBridge.net.controlloPartita(
+      dmSession, player, "banna", sessionSend);
   if(player.clientId) dmSession.blocked[player.clientId] = true;
   sessionSend(player, { v: SESSION_PROTO, t: "kicked" });
   var name = player.name;
@@ -870,10 +1207,9 @@ function kickPlayer(connId){
   sessionDropPlayer(connId, true);
   showGlobalToast(name + " è stato espulso dalla sessione giocatori.");
 }
-/* Verifica locale del collegamento: WebRTC, broker e raccolta ICE
-   vera con la lista completa (candidati per tipo, errori ICE,
-   verdetto relay). Dice subito se il problema è WebRTC assente, il
-   broker irraggiungibile o il relay mancante/morto. */
+/* Verifica locale del collegamento diretto: WebRTC, broker di
+   segnalazione e raccolta ICE vera (host/srflx via STUN, errori).
+   Nessun relay da configurare o provare. */
 function sessionSelfTest(){
   var out = $("#sessionSelfTestResult");
   var lines = [];
@@ -901,11 +1237,8 @@ function sessionSelfTest(){
     typeof isTauri === "function" && isTauri() ? "app desktop" : "browser");
   if(typeof navigator !== "undefined")
     report(navigator.onLine !== false, "Rete dichiarata online");
-  report(sessionHasDedicatedRelay(), "Relay dedicato configurato",
-    sessionHasDedicatedRelay()
-      ? "endpoint presente su questo dispositivo"
-      : "assente: su reti diverse/CGNAT i relay gratuiti sono " +
-        "dichiarati inaffidabili, serve il box «Relay per rete mobile»");
+  report(true, "Collegamento diretto zero-config",
+    "nessun account, nessun relay da impostare");
   if(!hasPeer || !hasRtc){ finish(); return; }
   var brokerDone = false, iceDone = false;
   var maybeFinish = function(){
@@ -967,18 +1300,16 @@ function sessionSelfTest(){
           v22DiagCandidateError(diag, e.code, e.host);
       });
     }
-    report(r.counts.host + r.counts.srflx + r.counts.relay > 0,
-      "Raccolta candidati ICE",
+    report(r.counts.host + r.counts.srflx > 0,
+      "Raccolta candidati ICE diretti",
       BraciereSessionCore.candidateSummary(r.counts) +
       (r.gathered ? "" : " (raccolta non completata entro 9 s)"));
-    report(r.counts.relay > 0, "Candidati relay TURN",
-      r.counts.relay > 0
-        ? "relay ×" + r.counts.relay + ": la strada per reti diverse c'è"
-        : sessionHasDedicatedRelay()
-          ? "nessuno nonostante il relay dedicato: endpoint/credenziali " +
-            "o rete che blocca il TURN (prova «Prova relay ora»)"
-          : "nessuno: atteso coi relay gratuiti morti; senza relay " +
-            "dedicato, da rete dati i giocatori possono non entrare");
+    report(r.counts.srflx > 0, "Indirizzo pubblico via STUN (srflx)",
+      r.counts.srflx > 0
+        ? "srflx ×" + r.counts.srflx + ": la diretta tra reti diverse " +
+          "può passare (dipende anche dal NAT del giocatore)"
+        : "nessun srflx: da questa rete la diretta tra reti diverse " +
+          "può non passare; stessa Wi-Fi o hotspot del telefono");
     if(r.errors.length)
       report(false, "Errori candidato ICE",
         r.errors.map(function(e){
@@ -998,15 +1329,10 @@ function initDmSessionUI(){
   if(diagCopy) diagCopy.addEventListener("click", sessionDiagCopy);
   var selfTestBtn = $("#sessionSelfTestBtn");
   if(selfTestBtn) selfTestBtn.addEventListener("click", sessionSelfTest);
-  var relayJump = $("#sessionRelayJump");
-  if(relayJump) relayJump.addEventListener("click", function(){
-    var diag = $("#sessionDiag");
-    if(diag) diag.open = true;
-    var input = $("#turnEndpointInput");
-    if(input) setTimeout(function(){ input.focus(); }, 50);
-  });
-  sessionBindTurnUI("#turnEndpointInput", "#turnEndpointSave",
-                    "#turnEndpointNote");
+  /* Pulizia configurazione relay legacy: mai letta, mai chiesta. */
+  try{
+    BraciereSessionCore.pulisciConfigRelayLegacy(window.localStorage);
+  }catch(e){}
   sessionDiagRender();
   startBtn.addEventListener("click", function(){ startDmSession(); });
   $("#sessionStopBtn").addEventListener("click", function(){
@@ -1157,17 +1483,18 @@ function initDmSessionUI(){
       e.preventDefault(); e.stopPropagation(); closeSessionOverlay();
     }
   }, true);
-  /* contatore aggiornato anche nelle finestre che non ospitano la
-     sessione: battito del proprietario + ascolto storage */
+  /* Stato unico aggiornato anche nelle finestre vista: battito
+     host, ack canale, età -> degradata/recupero/chiusa da sole. */
   window.addEventListener("storage", function(e){
     if(e.key === SESSION_STATUS_KEY) renderDmSession();
   });
   setInterval(function(){
-    if(dmSession.active || dmSession.starting){ publishSessionStatus(); return; }
-    var remote = remoteSessionStatus();
-    var sig = remote ? remote.owner + ":" + remote.count + ":" + remote.code : "";
+    if(sessionLocalHostState()){ publishSessionStatus(); return; }
+    var info = sessionHostInfo();
+    var sig = info.state + ":" + info.owner + ":" + info.epoch + ":" +
+      info.count + ":" + info.code;
     if(sig !== sessionRemoteSig){ sessionRemoteSig = sig; renderDmSession(); }
-  }, 4000);
+  }, 1000);
   function refreshSessionHeartbeat(){
     if(dmSession.active || dmSession.starting) publishSessionStatus();
   }

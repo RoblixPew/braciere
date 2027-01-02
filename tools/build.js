@@ -39,6 +39,13 @@ function buildMain() {
   }
   write(path.join(ROOT, "dist", "braciere.html"), out);
   write(path.join(ROOT, "docs", "index.html"), out);
+  /* Asset renderer wgpu 5.0 (dietro flag, caricato solo a flag
+   * acceso da renderer50.js): accanto alla pagina, mai incluso. */
+  const asset50 = path.join(SRC, "js", "renderer50-asset.js");
+  if (fs.existsSync(asset50)) {
+    copyFileBinary(asset50, path.join(ROOT, "dist", "renderer50-asset.js"));
+    copyFileBinary(asset50, path.join(ROOT, "docs", "renderer50-asset.js"));
+  }
   console.log("build: dist/braciere.html + docs/index.html (" + out.length + " byte)");
 }
 
@@ -77,6 +84,15 @@ function buildSession(destDir) {
   const shared = path.join(SRC, "shared", "session-core.js");
   if (fs.existsSync(shared)) {
     copyFileBinary(shared, path.join(dst, "js", "session-core.js"));
+  }
+  /* Vista 3D giocatori (Blocco 3): stessa scena Three.js del DM,
+     asset pigri accanto alla pagina Sessione — caricati solo se
+     il giocatore sceglie 3D, mai nella shell 2D. Fonte unica in
+     src/js, copie generate mai editate a mano. */
+  for (const asset of ["vendor-three.js", "map3d.js"]) {
+    const from = path.join(SRC, "js", asset);
+    if (fs.existsSync(from))
+      copyFileBinary(from, path.join(dst, "js", asset));
   }
   // icone condivise con la pagina principale (PWA / manifest sessione):
   // copia binaria, hash identico alla sorgente (test in release.test.js)

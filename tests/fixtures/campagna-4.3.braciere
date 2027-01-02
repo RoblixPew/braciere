@@ -1,0 +1,742 @@
+{
+  "app": "braciere",
+  "formatVersion": 1,
+  "name": "La cripta del braciere",
+  "savedAt": "2027-01-02T12:00:00.000Z",
+  "campoEnvelopeFuturo": {
+    "da": "preservare"
+  },
+  "state": {
+    "v": 1,
+    "characters": [
+      {
+        "id": "idmyehkhnqptjlaz",
+        "name": "Kael Brumafosca",
+        "cls": "Ranger mezzelfo",
+        "level": 3,
+        "color": "#38618c",
+        "portrait": "",
+        "conditions": [],
+        "hp": 17,
+        "hpMax": 28,
+        "xp": 1250,
+        "ac": 15,
+        "speed": 9,
+        "stats": {
+          "FOR": 12,
+          "DES": 17,
+          "COS": 14,
+          "INT": 11,
+          "SAG": 15,
+          "CAR": 10
+        },
+        "saveProf": {
+          "FOR": false,
+          "DES": true,
+          "COS": false,
+          "INT": false,
+          "SAG": true,
+          "CAR": false
+        },
+        "skillProf": {
+          "Furtività": true,
+          "Percezione": true,
+          "Sopravvivenza": true,
+          "Natura": true
+        },
+        "attack": {
+          "name": "Arco lungo",
+          "bonus": 6,
+          "damage": "1d8+3"
+        },
+        "notes": "Faretra con 18 frecce. Nemico prescelto: non morti. Segue le tracce fino alla cripta.",
+        "token": {
+          "x": 668,
+          "y": 892
+        },
+        "campoFuturoScheda": {
+          "annidato": [
+            1,
+            2,
+            3
+          ]
+        }
+      },
+      {
+        "id": "idmyehkhnqcmsjxc",
+        "name": "Bruna Pietraforgia",
+        "cls": "Chierica nana",
+        "level": 3,
+        "color": "#c14e12",
+        "portrait": "",
+        "conditions": [],
+        "hp": 21,
+        "hpMax": 24,
+        "xp": 1250,
+        "ac": 17,
+        "speed": 7.5,
+        "stats": {
+          "FOR": 15,
+          "DES": 10,
+          "COS": 16,
+          "INT": 12,
+          "SAG": 16,
+          "CAR": 13
+        },
+        "saveProf": {
+          "FOR": false,
+          "DES": false,
+          "COS": false,
+          "INT": false,
+          "SAG": true,
+          "CAR": true
+        },
+        "skillProf": {
+          "Medicina": true,
+          "Religione": true,
+          "Intuizione": true,
+          "Storia": true
+        },
+        "attack": {
+          "name": "Martello da guerra",
+          "bonus": 4,
+          "damage": "1d8+2"
+        },
+        "notes": "Incantesimi: cura ferite, luce, scacciare non morti. Simbolo sacro di Moradin.",
+        "token": {
+          "x": 800,
+          "y": 952
+        }
+      },
+      {
+        "id": "idmyehkhnqepbou1",
+        "name": "Milo Scintilla",
+        "cls": "Ladro halfling",
+        "level": 3,
+        "color": "#4d7c3a",
+        "portrait": "",
+        "conditions": [],
+        "hp": 13,
+        "hpMax": 18,
+        "xp": 1250,
+        "ac": 14,
+        "speed": 7.5,
+        "stats": {
+          "FOR": 9,
+          "DES": 18,
+          "COS": 12,
+          "INT": 14,
+          "SAG": 12,
+          "CAR": 15
+        },
+        "saveProf": {
+          "FOR": false,
+          "DES": true,
+          "COS": false,
+          "INT": true,
+          "SAG": false,
+          "CAR": false
+        },
+        "skillProf": {
+          "Furtività": true,
+          "Rapidità di Mano": true,
+          "Acrobazia": true,
+          "Indagare": true,
+          "Percezione": true
+        },
+        "attack": {
+          "name": "Pugnale",
+          "bonus": 6,
+          "damage": "1d4+4"
+        },
+        "notes": "Attacco furtivo 2d6. Arnesi da scasso, 3 torce, corda di seta (15 m).",
+        "token": {
+          "x": 932,
+          "y": 892
+        }
+      }
+    ],
+    "selectedId": "idmyehkhnqptjlaz",
+    "map": {
+      "type": "sketch",
+      "seed": 20261225,
+      "name": "Cripta del braciere",
+      "image": "",
+      "w": 1600,
+      "h": 1100
+    },
+    "baseBackup": null,
+    "drawing": {
+      "objects": []
+    },
+    "grid": {
+      "on": true,
+      "size": 50
+    },
+    "adv": "normale",
+    "history": [],
+    "diceSet": "ossidiana",
+    "diceCustom": [],
+    "spellFavs": [],
+    "autosaveOn": true,
+    "diceSound": true,
+    "diceShake": false,
+    "initiative": {
+      "entries": [],
+      "activeId": null,
+      "round": 1
+    },
+    "sessionNotes": "",
+    "diary": [
+      {
+        "id": "diario-1",
+        "at": 1767225600000,
+        "session": "Sessione 1",
+        "text": "Il gruppo entra nella cripta.",
+        "tags": "",
+        "people": "",
+        "places": "",
+        "createdAt": 1767225600000,
+        "updatedAt": 1767225600000
+      }
+    ],
+    "prep": null,
+    "homebrewSpells": [],
+    "tables": null,
+    "effects": [],
+    "campaignName": "La cripta del braciere",
+    "monsters": [
+      {
+        "id": "idmyehkhnr77coay",
+        "name": "Goblin",
+        "type": "Umanoide piccolo",
+        "cr": "1/4",
+        "ac": 15,
+        "hpMax": 7,
+        "speed": 9,
+        "color": "#4d7c3a",
+        "stats": {
+          "FOR": 8,
+          "DES": 14,
+          "COS": 10,
+          "INT": 10,
+          "SAG": 8,
+          "CAR": 8
+        },
+        "saveProf": {
+          "FOR": false,
+          "DES": false,
+          "COS": false,
+          "INT": false,
+          "SAG": false,
+          "CAR": false
+        },
+        "profBonus": 2,
+        "attacks": [
+          {
+            "name": "Scimitarra",
+            "bonus": 4,
+            "damage": "1d6+2"
+          },
+          {
+            "name": "Arco corto",
+            "bonus": 4,
+            "damage": "1d6+2"
+          }
+        ],
+        "traits": "Fugge e si nasconde appena può; in branco diventa coraggioso."
+      },
+      {
+        "id": "idmyehkhnrlafeo3",
+        "name": "Orco",
+        "type": "Umanoide medio",
+        "cr": "1/2",
+        "ac": 13,
+        "hpMax": 15,
+        "speed": 9,
+        "color": "#38618c",
+        "stats": {
+          "FOR": 16,
+          "DES": 12,
+          "COS": 16,
+          "INT": 7,
+          "SAG": 11,
+          "CAR": 10
+        },
+        "saveProf": {
+          "FOR": false,
+          "DES": false,
+          "COS": false,
+          "INT": false,
+          "SAG": false,
+          "CAR": false
+        },
+        "profBonus": 2,
+        "attacks": [
+          {
+            "name": "Ascia bipenne",
+            "bonus": 5,
+            "damage": "1d12+3"
+          },
+          {
+            "name": "Giavellotto",
+            "bonus": 5,
+            "damage": "1d6+3"
+          }
+        ],
+        "traits": "Carica il nemico più vicino gridando."
+      },
+      {
+        "id": "idmyehkhnr5z3qxn",
+        "name": "Scheletro",
+        "type": "Non morto medio",
+        "cr": "1/4",
+        "ac": 13,
+        "hpMax": 13,
+        "speed": 9,
+        "color": "#8a6a24",
+        "stats": {
+          "FOR": 10,
+          "DES": 14,
+          "COS": 15,
+          "INT": 6,
+          "SAG": 8,
+          "CAR": 5
+        },
+        "saveProf": {
+          "FOR": false,
+          "DES": false,
+          "COS": false,
+          "INT": false,
+          "SAG": false,
+          "CAR": false
+        },
+        "profBonus": 2,
+        "attacks": [
+          {
+            "name": "Spada corta",
+            "bonus": 4,
+            "damage": "1d6+2"
+          },
+          {
+            "name": "Arco corto",
+            "bonus": 4,
+            "damage": "1d6+2"
+          }
+        ],
+        "traits": "Vulnerabile ai danni contundenti; immune al veleno."
+      },
+      {
+        "id": "idmyehkhnrztedsz",
+        "name": "Zombie",
+        "type": "Non morto medio",
+        "cr": "1/4",
+        "ac": 8,
+        "hpMax": 22,
+        "speed": 6,
+        "color": "#5c5c8a",
+        "stats": {
+          "FOR": 13,
+          "DES": 6,
+          "COS": 16,
+          "INT": 3,
+          "SAG": 6,
+          "CAR": 5
+        },
+        "saveProf": {
+          "FOR": false,
+          "DES": false,
+          "COS": false,
+          "INT": false,
+          "SAG": true,
+          "CAR": false
+        },
+        "profBonus": 2,
+        "attacks": [
+          {
+            "name": "Schianto",
+            "bonus": 3,
+            "damage": "1d6+1"
+          }
+        ],
+        "traits": "Lento ma ostinato: a volte resta in piedi anche a 0 PV (tiro salvezza su COS)."
+      },
+      {
+        "id": "idmyehkhnrzp53cy",
+        "name": "Lupo",
+        "type": "Bestia media",
+        "cr": "1/4",
+        "ac": 13,
+        "hpMax": 11,
+        "speed": 12,
+        "color": "#7a4a8c",
+        "stats": {
+          "FOR": 12,
+          "DES": 15,
+          "COS": 12,
+          "INT": 3,
+          "SAG": 12,
+          "CAR": 6
+        },
+        "saveProf": {
+          "FOR": false,
+          "DES": false,
+          "COS": false,
+          "INT": false,
+          "SAG": false,
+          "CAR": false
+        },
+        "profBonus": 2,
+        "attacks": [
+          {
+            "name": "Morso",
+            "bonus": 4,
+            "damage": "2d4+2"
+          }
+        ],
+        "traits": "Vantaggio agli attacchi se un alleato è vicino alla preda; il morso può atterrare."
+      },
+      {
+        "id": "idmyehkhnrfqpf1z",
+        "name": "Ragno gigante",
+        "type": "Bestia grande",
+        "cr": "1",
+        "ac": 14,
+        "hpMax": 26,
+        "speed": 9,
+        "color": "#2f7d74",
+        "stats": {
+          "FOR": 14,
+          "DES": 16,
+          "COS": 12,
+          "INT": 2,
+          "SAG": 11,
+          "CAR": 4
+        },
+        "saveProf": {
+          "FOR": false,
+          "DES": false,
+          "COS": false,
+          "INT": false,
+          "SAG": false,
+          "CAR": false
+        },
+        "profBonus": 2,
+        "attacks": [
+          {
+            "name": "Morso velenoso",
+            "bonus": 5,
+            "damage": "1d8+3"
+          },
+          {
+            "name": "Ragnatela",
+            "bonus": 5,
+            "damage": "1d4"
+          }
+        ],
+        "traits": "Si arrampica ovunque; la ragnatela trattiene (TS su FOR per liberarsi)."
+      },
+      {
+        "id": "idmyehkhnrtmvtce",
+        "name": "Cultista",
+        "type": "Umanoide medio",
+        "cr": "1/8",
+        "ac": 12,
+        "hpMax": 9,
+        "speed": 9,
+        "color": "#a03a5c",
+        "stats": {
+          "FOR": 11,
+          "DES": 12,
+          "COS": 10,
+          "INT": 10,
+          "SAG": 11,
+          "CAR": 10
+        },
+        "saveProf": {
+          "FOR": false,
+          "DES": false,
+          "COS": false,
+          "INT": false,
+          "SAG": false,
+          "CAR": false
+        },
+        "profBonus": 2,
+        "attacks": [
+          {
+            "name": "Scimitarra",
+            "bonus": 3,
+            "damage": "1d6+1"
+          }
+        ],
+        "traits": "Fanatico: non si arrende e protegge il rito a costo della vita."
+      },
+      {
+        "id": "idmyehkhnrtgesbe",
+        "name": "Bandito",
+        "type": "Umanoide medio",
+        "cr": "1/8",
+        "ac": 12,
+        "hpMax": 11,
+        "speed": 9,
+        "color": "#c14e12",
+        "stats": {
+          "FOR": 11,
+          "DES": 12,
+          "COS": 12,
+          "INT": 10,
+          "SAG": 10,
+          "CAR": 10
+        },
+        "saveProf": {
+          "FOR": false,
+          "DES": false,
+          "COS": false,
+          "INT": false,
+          "SAG": false,
+          "CAR": false
+        },
+        "profBonus": 2,
+        "attacks": [
+          {
+            "name": "Scimitarra",
+            "bonus": 3,
+            "damage": "1d6+1"
+          },
+          {
+            "name": "Balestra leggera",
+            "bonus": 3,
+            "damage": "1d8+1"
+          }
+        ],
+        "traits": "Preferisce l'imboscata; se le cose girano male, tratta o fugge."
+      },
+      {
+        "id": "idmyehkhnrjkfp01",
+        "name": "Cavaliere",
+        "type": "Umanoide medio",
+        "cr": "3",
+        "ac": 18,
+        "hpMax": 52,
+        "speed": 9,
+        "color": "#38618c",
+        "stats": {
+          "FOR": 16,
+          "DES": 11,
+          "COS": 14,
+          "INT": 11,
+          "SAG": 11,
+          "CAR": 15
+        },
+        "saveProf": {
+          "FOR": false,
+          "DES": false,
+          "COS": true,
+          "INT": false,
+          "SAG": true,
+          "CAR": false
+        },
+        "profBonus": 3,
+        "attacks": [
+          {
+            "name": "Spadone",
+            "bonus": 5,
+            "damage": "2d6+3"
+          },
+          {
+            "name": "Balestra pesante",
+            "bonus": 2,
+            "damage": "1d10"
+          }
+        ],
+        "traits": "Due attacchi con lo spadone; comanda i soldati vicini."
+      },
+      {
+        "id": "idmyehkhnrpsv8qk",
+        "name": "Capo orco",
+        "type": "Umanoide medio",
+        "cr": "4",
+        "ac": 16,
+        "hpMax": 93,
+        "speed": 9,
+        "color": "#b44d18",
+        "stats": {
+          "FOR": 18,
+          "DES": 12,
+          "COS": 18,
+          "INT": 11,
+          "SAG": 11,
+          "CAR": 16
+        },
+        "saveProf": {
+          "FOR": true,
+          "DES": false,
+          "COS": true,
+          "INT": false,
+          "SAG": false,
+          "CAR": false
+        },
+        "profBonus": 3,
+        "attacks": [
+          {
+            "name": "Ascia bipenne",
+            "bonus": 6,
+            "damage": "1d12+4"
+          },
+          {
+            "name": "Giavellotto",
+            "bonus": 6,
+            "damage": "1d6+4"
+          }
+        ],
+        "traits": "Due attacchi; urla ordini che fanno attaccare subito un alleato vicino."
+      },
+      {
+        "id": "idmyehkhnrzp5rb0",
+        "name": "Strega",
+        "type": "Umanoide medio",
+        "cr": "3",
+        "ac": 13,
+        "hpMax": 45,
+        "speed": 9,
+        "color": "#7a4a8c",
+        "stats": {
+          "FOR": 8,
+          "DES": 14,
+          "COS": 13,
+          "INT": 15,
+          "SAG": 14,
+          "CAR": 16
+        },
+        "saveProf": {
+          "FOR": false,
+          "DES": false,
+          "COS": false,
+          "INT": true,
+          "SAG": true,
+          "CAR": false
+        },
+        "profBonus": 3,
+        "attacks": [
+          {
+            "name": "Dardo di brace",
+            "bonus": 5,
+            "damage": "2d6+3"
+          },
+          {
+            "name": "Artigli",
+            "bonus": 4,
+            "damage": "1d6+2"
+          }
+        ],
+        "traits": "Incantesimi a volontà: luce, mano magica. Sa volare a cavallo di una scopa."
+      },
+      {
+        "id": "idmyehkhnrbton9c",
+        "name": "Giovane drago",
+        "type": "Drago grande",
+        "cr": "6",
+        "ac": 18,
+        "hpMax": 136,
+        "speed": 12,
+        "color": "#b3352b",
+        "stats": {
+          "FOR": 19,
+          "DES": 10,
+          "COS": 17,
+          "INT": 12,
+          "SAG": 11,
+          "CAR": 15
+        },
+        "saveProf": {
+          "FOR": false,
+          "DES": true,
+          "COS": true,
+          "INT": false,
+          "SAG": true,
+          "CAR": true
+        },
+        "profBonus": 4,
+        "attacks": [
+          {
+            "name": "Morso",
+            "bonus": 7,
+            "damage": "2d10+4"
+          },
+          {
+            "name": "Artigli",
+            "bonus": 7,
+            "damage": "2d6+4"
+          },
+          {
+            "name": "Soffio infuocato (cono)",
+            "bonus": 0,
+            "damage": "10d6"
+          }
+        ],
+        "traits": "Soffio: cono di fuoco, TS su DES dimezza. Vola; orgoglioso e territoriale."
+      }
+    ],
+    "selectedMonsterId": null,
+    "npcs": [],
+    "selectedNpcId": null,
+    "handouts": [],
+    "factions": [],
+    "loot": [],
+    "clock": {
+      "day": 1,
+      "minutes": 480,
+      "timers": []
+    },
+    "creatures": [],
+    "fog": {
+      "mode": "none",
+      "ops": []
+    },
+    "templates": [],
+    "dmPins": [],
+    "maps": [
+      {
+        "id": "mappa-cripta",
+        "name": "Cripta del braciere",
+        "map": {
+          "type": "sketch",
+          "seed": 20261225,
+          "name": "Cripta del braciere",
+          "image": "",
+          "w": 1600,
+          "h": 1100
+        },
+        "drawing": {
+          "objects": []
+        },
+        "fog": {
+          "mode": "none",
+          "ops": []
+        },
+        "templates": [],
+        "dmPins": []
+      }
+    ],
+    "currentMapId": "mappa-cripta",
+    "unit": "m",
+    "encounter": {
+      "qty": {},
+      "partyCount": 4,
+      "partyLevel": 3
+    },
+    "campoFuturoSconosciuto": {
+      "annidato": [
+        1,
+        2,
+        3
+      ],
+      "testo": "da preservare"
+    },
+    "altroCampoFuturo": "preservami",
+    "scene": {
+      "specchio": "runtime da non preservare"
+    },
+    "activeFloorId": "esterno"
+  }
+}

@@ -1,8 +1,12 @@
 /* Braciere Sessioni — service worker (cache app-shell offline). */
-var VERSION = "4.3.0";
+var VERSION = "5.0.0";
 var CACHE = "braciere-sessioni-" + VERSION;
+/* Shell 2D leggera: gli asset 3D (vendor-three.js, map3d.js)
+   NON sono precaricati — si scaricano pigri alla prima scelta 3D
+   e il fetch handler li mette in cache per le volte dopo. */
 var SHELL = ["./", "./index.html", "./styles.css", "./peerjs.min.js",
-  "./js/session-core.js", "./js/protocol.js", "./js/net.js", "./js/map.js", "./js/app.js",
+  "./js/session-core.js", "./js/protocol.js", "./js/net.js", "./js/map.js",
+  "./js/view3d.js", "./js/app.js",
   "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", function (e) {

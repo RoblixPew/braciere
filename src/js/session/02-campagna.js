@@ -1,6 +1,32 @@
 /* ---------- campagna: file .braciere ---------- */
+/* Pivot 5.0 blocco data: parse/migrazione e salvataggio passano dal
+   ponte Rust (braciere-data via WASM, flag campagnaData) con fallback
+   JS specchio nella glue e, se la glue manca del tutto, il percorso
+   4.3 qui sotto. Salvataggio ancora envelope 4.x; i campi sconosciuti
+   del file aperto viaggiano in state.campiSconosciuti50 e vengono
+   rimessi al loro posto in scrittura. */
+function campagnaExtraCorrenti(){
+  var ex = state && state.campiSconosciuti50;
+  if(!ex || typeof ex !== "object") return { stato:{}, envelope:{} };
+  return { stato: ex.stato || {}, envelope: ex.envelope || {} };
+}
+function campagnaScriviPonte(indentato){
+  if(typeof window === "undefined" || !window.BraciereBridge ||
+     typeof window.BraciereBridge.campagnaScrivi4x !== "function")
+    return null;
+  var ex = campagnaExtraCorrenti();
+  try{
+    return window.BraciereBridge.campagnaScrivi4x({
+      nome: state.campaignName || "Campagna senza nome",
+      salvatoIl: new Date().toISOString(),
+      stato: state, extraStato: ex.stato, extraEnvelope: ex.envelope,
+      indentato: indentato });
+  }catch(e){ return null; }
+}
 function campaignContents(){
   syncLibraryEntry();
+  var dalPonte = campagnaScriviPonte(true);
+  if(typeof dalPonte === "string") return dalPonte;
   return JSON.stringify({
     app: "braciere", formatVersion: 1,
     name: state.campaignName || "Campagna senza nome",
@@ -11,12 +37,22 @@ function campaignContents(){
 /* Autosave: stesso formato, ma compatto e senza ri-serializzare lo
    stato una seconda volta con indentazione. */
 function campaignContentsCompact(stateJSON){
+  var dalPonte = campagnaScriviPonte(false);
+  if(typeof dalPonte === "string") return dalPonte;
   return '{"app":"braciere","formatVersion":1,"name":' +
     JSON.stringify(state.campaignName || "Campagna senza nome") +
     ',"savedAt":' + JSON.stringify(new Date().toISOString()) +
     ',"state":' + stateJSON + "}";
 }
 function parseCampaignText(text){
+  if(typeof window !== "undefined" && window.BraciereBridge &&
+     typeof window.BraciereBridge.campagnaLeggi === "function"){
+    var letto = null;
+    try{ letto = window.BraciereBridge.campagnaLeggi(text); }
+    catch(e){ letto = null; }
+    if(letto && letto.errore) throw new Error(letto.messaggio);
+    if(letto && letto.kind) return letto;
+  }
   var data;
   try{ data = JSON.parse(text); }
   catch(e){ throw new Error("Il file non è un JSON leggibile: non sembra una campagna di Braciere."); }
@@ -85,6 +121,14 @@ function confirmDiscardIfDirty(actionLabel){
 }
 function loadCampaignParsed(parsed, path){
   state = sanitizeState(parsed.state);
+  /* Blocco data: extra sconosciuti dal ponte/fallback, custoditi
+     nello stato locale finche' il salvataggio 4.x li rimette a posto.
+     Senza extra nuovi resta l'eventuale contenitore gia' nello stato
+     (es. copia locale), preservato da sanitizeState. */
+  var exStato = parsed.extraStato || {};
+  var exEnv = parsed.extraEnvelope || {};
+  if(Object.keys(exStato).length || Object.keys(exEnv).length)
+    state.campiSconosciuti50 = { stato: exStato, envelope: exEnv };
   if(parsed.name) state.campaignName = String(parsed.name).slice(0,80);
   setCampaignPath(path || null);
   selectedTokenRef = { kind:"char", id:state.selectedId };

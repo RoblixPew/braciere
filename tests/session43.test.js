@@ -1,6 +1,10 @@
-/* Braciere 4.3 — fix sessione: DM sempre modalità 0, relay dedicato
-   mai scartato, TURN morti declassati/rimossi, fetch endpoint
-   parallela, invito QR/link con relay, diagnostica sanificata. */
+/* Braciere 5.0 — collegamento diretto zero-config (ex fix sessione
+   4.3): strategie ICE tutte dirette (STUN solo scoperta indirizzi,
+   nessun TURN/relay obbligatorio né configurabile), config relay
+   legacy ignorata e ripulita, invito QR/link col solo codice,
+   stato host unico da ack/età, diagnostica sanificata. Un giocatore
+   4.x con un suo candidato relay può ancora accoppiarsi con
+   host/srflx di questo lato: protocollo v1 e peer-id invariati. */
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -12,6 +16,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
 const core = require("../src/shared/session-core.js");
 global.BraciereSessionCore = core;
 const invite = require("../src/js/slice-g-invite.js");
+const SP = require("../src/session/js/protocol.js");
 
 function storageMock(init) {
   const map = new Map(Object.entries(init || {}));
@@ -22,73 +27,142 @@ function storageMock(init) {
     _map: map
   };
 }
+/* Credenziali TURN come le restituiva un endpoint dedicato 4.x:
+   in 5.0 non devono mai entrare nella lista ICE di questo lato. */
 const DEDICATED = [{
   urls: ["turn:turn.cloudflare.com:3478",
          "turns:turn.cloudflare.com:443?transport=tcp"],
   username: "temporaneo", credential: "temporanea"
 }];
-function fetchOk(servers) {
-  return () => Promise.resolve({
-    ok: true, status: 200,
-    json: () => Promise.resolve({ iceServers: servers, ttl: 3600 })
+const LEGACY_KEYS = [core.TURN_ENDPOINT_KEY,
+  core.TURN_ENDPOINTS_V2_KEY, core.TURN_CONFIG_KEY];
+function legacyStorage() {
+  return storageMock({
+    [core.TURN_ENDPOINT_KEY]:
+      "https://relay.example.workers.dev/credenziali-turn",
+    [core.TURN_ENDPOINTS_V2_KEY]:
+      JSON.stringify(["https://relay.example.workers.dev/credenziali-turn"]),
+    [core.TURN_CONFIG_KEY]: JSON.stringify({ iceServers: DEDICATED })
   });
 }
 function urlsOf(options) {
   return options.config.iceServers.flatMap((s) =>
     Array.isArray(s.urls) ? s.urls : [s.urls]);
 }
+function assertDirect(options, label) {
+  assert.equal(options.debug, 0, label);
+  assert.ok(options.config, label + ": mai predefinita PeerJS " +
+    "(contiene i TURN morti turn.peerjs.com)");
+  assert.equal(options.config.iceTransportPolicy, undefined,
+    label + ": mai relay forzato");
+  assert.equal(options.config.sdpSemantics, "unified-plan", label);
+  const urls = urlsOf(options);
+  assert.ok(urls.length >= 1, label);
+  assert.ok(urls.every((u) => u.startsWith("stun:")),
+    label + ": solo STUN, nessun TURN: " + urls.join(","));
+  assert.ok(!urls.some((u) => core.isDeadTurnUrl(u)), label);
+  assert.equal(core.hasTurnUrl(options.config.iceServers), false, label);
+  for (const srv of options.config.iceServers) {
+    assert.equal(srv.username, undefined, label + ": niente credenziali");
+    assert.equal(srv.credential, undefined, label + ": niente credenziali");
+  }
+  return urls;
+}
 
-test("4.3 modalità: senza dedicato, 0/1 lista completa e 2 predefinita", async () => {
-  const storage = storageMock();
-  const o0 = await core.peerOptions(0, { storage, fetchFn: fetchOk([]) });
-  assert.ok(urlsOf(o0).some((u) => u.startsWith("stun:")));
-  assert.equal(o0.config.iceTransportPolicy, undefined);
-  const o1 = await core.peerOptions(1, { storage, fetchFn: fetchOk([]) });
-  assert.equal(o1.config.iceTransportPolicy, "relay");
-  const o2 = await core.peerOptions(2, { storage, fetchFn: fetchOk([]) });
-  assert.deepEqual(o2, { debug: 0 });
-  /* TURN morti ultimi in lista, dichiarati inaffidabili */
-  const urls = urlsOf(o0);
-  const firstDead = urls.findIndex((u) => core.isDeadTurnUrl(u));
-  assert.ok(firstDead > 0);
-  assert.ok(urls.slice(firstDead).every((u) => core.isDeadTurnUrl(u)),
-    "i TURN morti devono stare in fondo");
+test("5.0 modalità: 0/1/2 tutte dirette, cambia solo raccolta/STUN", async () => {
+  const o0 = await core.peerOptions(0);
+  assert.deepEqual(assertDirect(o0, "mode 0"), [
+    "stun:stun.l.google.com:19302",
+    "stun:stun1.l.google.com:19302",
+    "stun:stun.cloudflare.com:3478"
+  ]);
+  assert.equal(o0.config.iceCandidatePoolSize, 4);
+  const o1 = await core.peerOptions(1);
+  assert.deepEqual(assertDirect(o1, "mode 1"), [
+    "stun:stun.cloudflare.com:3478",
+    "stun:stun.l.google.com:19302",
+    "stun:stun1.l.google.com:19302"
+  ], "mode 1: nuova raccolta, STUN riordinati, mai relay forzato");
+  assert.equal(o1.config.iceCandidatePoolSize, 0);
+  const o2 = await core.peerOptions(2);
+  assert.deepEqual(assertDirect(o2, "mode 2"),
+    ["stun:stun.l.google.com:19302"],
+    "mode 2: STUN singolo, mai predefinita PeerJS");
+  assert.equal(o2.config.iceCandidatePoolSize, 0);
+  /* modalità ignota: ricade sulla diretta completa, mai altro */
+  assert.deepEqual(await core.peerOptions(99), o0);
+  assert.deepEqual(await core.peerOptions("relay"), o0);
+  assert.deepEqual(core.ICE_MODE_NAMES,
+    ["diretta", "diretta (nuova raccolta)", "diretta (STUN singolo)"]);
+  /* extra legacy/dedicati composti: TURN e credenziali filtrati via */
+  assert.deepEqual(core.composeIceServers(DEDICATED),
+    core.baseIceServers());
+  assert.deepEqual(core.composeIceServers([{
+    urls: ["stun:stun.example.net:3478", "turn:turn.example.net:3478"],
+    username: "u", credential: "c"
+  }]), [{ urls: ["stun:stun.example.net:3478"] }]);
+  assert.deepEqual(core.composeIceServers([]), core.baseIceServers());
+  assert.deepEqual(core.composeIceServers(null), core.baseIceServers());
 });
 
-test("4.3 modalità 2: relay dedicato MAI scartato (pagina Sessione inclusa)", async () => {
-  const storage = storageMock({
-    [core.TURN_ENDPOINT_KEY]: "https://relay.example.workers.dev/credenziali-turn"
-  });
-  const o2 = await core.peerOptions(2,
-    { storage, fetchFn: fetchOk(DEDICATED), cache: { at: 0, servers: [] } });
-  assert.ok(o2.config, "mode 2 con dedicato non deve essere predefinita PeerJS");
-  assert.equal(o2.config.iceTransportPolicy, "relay");
-  assert.ok(urlsOf(o2).some((u) => u.includes("turn.cloudflare.com")));
-  assert.ok(!urlsOf(o2).some((u) => core.isDeadTurnUrl(u)),
-    "con dedicato attivo i TURN morti escono dalla lista");
+test("5.0 config relay legacy: ignorata in ICE e ripulita dallo storage", async () => {
+  const storage = legacyStorage();
+  let fetchCalls = 0;
+  const fetchFn = () => {
+    fetchCalls++;
+    return Promise.resolve({
+      ok: true, status: 200,
+      json: () => Promise.resolve({ iceServers: DEDICATED, ttl: 3600 })
+    });
+  };
+  for (const mode of [0, 1, 2]) {
+    const o = await core.peerOptions(mode,
+      { storage, fetchFn, cache: { at: 0, servers: DEDICATED } });
+    assertDirect(o, "mode " + mode + " con legacy in storage");
+    assert.ok(!urlsOf(o).some((u) => u.includes("turn.cloudflare.com")));
+  }
+  assert.equal(fetchCalls, 0, "nessun endpoint contattato");
+  assert.deepEqual(core.turnEndpoints(storage), []);
+  assert.equal(core.turnEndpoint(storage), "");
+  assert.equal(core.hasDedicatedRelayConfig(storage), false);
+  /* salvare un relay non è più un'azione: pulisce le chiavi legacy */
+  assert.deepEqual(core.saveTurnEndpoints(storage,
+    ["https://relay.example.workers.dev/credenziali-turn"]), []);
+  for (const k of LEGACY_KEYS)
+    assert.equal(storage.getItem(k), null, "chiave legacy rimasta: " + k);
+  const storage2 = legacyStorage();
+  assert.deepEqual(core.pulisciConfigRelayLegacy(storage2), []);
+  for (const k of LEGACY_KEYS)
+    assert.equal(storage2.getItem(k), null, "chiave legacy rimasta: " + k);
 });
 
-test("4.3 modalità 2: endpoint configurato ma irraggiungibile = lista completa", async () => {
-  const storage = storageMock({
-    [core.TURN_ENDPOINT_KEY]: "https://relay.example.workers.dev/credenziali-turn"
-  });
-  const fetchFail = () => Promise.reject(new Error("rete"));
+test("5.0 endpoint legacy assente/irraggiungibile: stessa diretta, nessuna attesa", async () => {
+  const storage = legacyStorage();
+  let fetchCalls = 0;
+  const fetchFail = () => {
+    fetchCalls++;
+    return Promise.reject(new Error("rete"));
+  };
   const o2 = await core.peerOptions(2,
     { storage, fetchFn: fetchFail, cache: { at: 0, servers: [] } });
-  assert.ok(o2.config, "niente predefinita che scarta il dedicato");
-  assert.equal(o2.config.iceTransportPolicy, undefined);
-  assert.ok(urlsOf(o2).some((u) => u.startsWith("stun:")));
+  assertDirect(o2, "mode 2 endpoint irraggiungibile");
+  assert.deepEqual(o2, await core.peerOptions(2),
+    "con o senza endpoint legacy: identiche opzioni dirette");
+  assert.equal(fetchCalls, 0);
 });
 
-test("4.3 DM: sempre modalità 0, broker non fa escalare la strategia", async () => {
-  const storage = storageMock({
-    [core.TURN_ENDPOINT_KEY]: "https://relay.example.workers.dev/credenziali-turn"
+test("5.0 DM: sempre diretta completa, broker non escala, stato host da ack/età", async () => {
+  const storage = legacyStorage();
+  let fetchCalls = 0;
+  const dm = await core.dmPeerOptions({
+    storage,
+    fetchFn: () => { fetchCalls++; return Promise.reject(new Error("x")); },
+    cache: { at: 0, servers: DEDICATED }
   });
-  const dm = await core.dmPeerOptions(
-    { storage, fetchFn: fetchOk(DEDICATED), cache: { at: 0, servers: [] } });
-  assert.equal(dm.config.iceTransportPolicy, undefined);
-  assert.ok(urlsOf(dm).some((u) => u.startsWith("stun:")));
-  assert.ok(urlsOf(dm).some((u) => u.includes("turn.cloudflare.com")));
+  assertDirect(dm, "DM");
+  assert.deepEqual(dm, await core.peerOptions(0),
+    "DM = strategia diretta completa, dedicato legacy ignorato");
+  assert.equal(fetchCalls, 0);
   for (let attempt = 1; attempt <= 5; attempt++) {
     const d = core.dmRetryDecision({ attempt, maxAttempts: 4 });
     assert.equal(d.mode, 0, "retry broker mai solo-relay/predefinita");
@@ -100,6 +174,54 @@ test("4.3 DM: sempre modalità 0, broker non fa escalare la strategia", async ()
   assert.ok(!dmSrc.includes("SESSION_ICE_MODES[next]"));
   assert.ok(dmSrc.includes("sessionDmOnIceFail"));
   assert.ok(dmSrc.includes("sessionWatchIce(conn, \"DM\", \"Giocatore\", function"));
+  /* stato host unico: ack fresco vivo, degradata/recupero/chiusa
+     per età, invito solo con host vivo, Avvia sempre raggiungibile
+     fuori da Attiva/Avvio/Chiusura, pulizia a scadenza dura. */
+  assert.equal(core.HOST_LIVE_MS, 15000);
+  assert.equal(core.HOST_DEGRADATA_MS, 30000);
+  assert.equal(core.HOST_RECUPERO_MS, 90000);
+  assert.equal(core.HOST_SCADENZA_MS, 180000);
+  const deriva = (ackEtaMs, extra) => core.derivaStatoHost(
+    Object.assign({ ackStato: "attiva", ackEtaMs }, extra || {}));
+  assert.deepEqual(deriva(0),
+    { stato: "attiva", invitoValido: true, avviaAbilitato: false,
+      pulizia: false, etaMs: 0 });
+  assert.equal(deriva(30000).stato, "attiva");
+  assert.deepEqual(deriva(30001),
+    { stato: "degradata", invitoValido: true, avviaAbilitato: true,
+      pulizia: false, etaMs: 30001 });
+  assert.deepEqual(deriva(90001),
+    { stato: "recupero", invitoValido: false, avviaAbilitato: true,
+      pulizia: false, etaMs: 90001 },
+    "recupero: invito non valido, Avvia raggiungibile");
+  assert.deepEqual(deriva(180001),
+    { stato: "chiusa", invitoValido: false, avviaAbilitato: true,
+      pulizia: true, etaMs: 180001 },
+    "scadenza dura: chiusa con pulizia, mai «forse chiusa» permanente");
+  assert.equal(deriva(1000, { sondaInCorso: true }).stato, "recupero",
+    "record persistito in verifica: codice non esposto");
+  assert.equal(deriva(1000, { sondaInCorso: true }).invitoValido, false);
+  assert.deepEqual(deriva(1000, { sondaFallita: true }).stato, "chiusa");
+  assert.equal(deriva(1000, { sondaFallita: true }).pulizia, true);
+  assert.equal(core.derivaStatoHost(
+    { ackStato: "chiusura", ackEtaMs: 0 }).pulizia, true);
+  assert.deepEqual(core.derivaStatoHost({}),
+    { stato: "chiusa", invitoValido: false, avviaAbilitato: true,
+      pulizia: false, etaMs: null });
+  assert.equal(core.derivaStatoHost(
+    { ackStato: "attiva", ackEtaMs: null }).pulizia, true);
+  assert.equal(core.derivaStatoHost({ locale: "attiva" }).invitoValido,
+    true);
+  assert.equal(core.derivaStatoHost({ locale: "attiva" }).avviaAbilitato,
+    false);
+  assert.equal(core.derivaStatoHost({ locale: "avvio" }).invitoValido,
+    false);
+  assert.equal(core.derivaStatoHost({ locale: "recupero" }).avviaAbilitato,
+    true);
+  assert.ok(core.statoHostTesto("recupero", 95000)
+    .includes("puoi avviare una nuova sessione"));
+  assert.ok(core.statoHostTesto("degradata", 40000)
+    .includes("verifica prima di mandarlo"));
 });
 
 test("4.3 giocatore: strategia avanza solo su evidenza ICE/canale", () => {
@@ -111,84 +233,75 @@ test("4.3 giocatore: strategia avanza solo su evidenza ICE/canale", () => {
   assert.deepEqual([0, 1, 2, 3].map(core.playerModeForAttempt), [0, 1, 2, 0]);
 });
 
-test("4.3 fetch endpoint: parallela, merge, timeout breve", async () => {
-  const storage = storageMock();
+test("5.0 credenziali TURN: nessuna chiamata di rete, esito vuoto immediato", async () => {
+  const storage = legacyStorage();
   core.saveTurnEndpoints(storage, [
     "https://lento.example.workers.dev/credenziali-turn",
     "https://veloce.example.workers.dev/credenziali-turn"
   ]);
-  const calls = [];
-  const fetchFn = (url) => {
-    calls.push(url);
-    if (url.includes("lento"))
-      return new Promise((res) => setTimeout(() => res({
-        ok: true, status: 200,
-        json: () => Promise.resolve({ iceServers: [{
-          urls: ["turn:turn.example.net:3478"],
-          username: "u", credential: "c" }] })
-      }), 120));
-    return Promise.resolve({
-      ok: true, status: 200,
-      json: () => Promise.resolve({ iceServers: DEDICATED, ttl: 3600 })
-    });
+  let calls = 0;
+  const fetchFn = () => {
+    calls++;
+    return new Promise(() => {}); /* non risponde mai */
   };
+  const diagLines = [];
   const t0 = Date.now();
-  const servers = await core.fetchTurnServers(
-    { storage, fetchFn, cache: { at: 0, servers: [] } });
-  assert.equal(calls.length, 2, "entrambi gli endpoint interrogati");
-  assert.ok(Date.now() - t0 < 400, "parallelo, non sequenziale");
-  assert.ok(core.hasDedicatedTurn(servers));
-  assert.equal(servers.length, 2, "merge dei due provider");
-
-  /* timeout: endpoint che non risponde non blocca l'avvio */
-  const hanging = (url, opts) => new Promise((_, reject) => {
-    if (opts && opts.signal)
-      opts.signal.addEventListener("abort",
-        () => reject(new Error("abort")));
+  const servers = await core.fetchTurnServers({
+    storage, fetchFn, timeoutMs: 40,
+    cache: { at: 0, servers: DEDICATED },
+    onDiag: (m) => diagLines.push(m)
   });
-  const t1 = Date.now();
-  const none = await core.fetchTurnServers({
-    storage, fetchFn: hanging, timeoutMs: 40,
-    cache: { at: 0, servers: [] }
-  });
-  assert.deepEqual(none, []);
-  assert.ok(Date.now() - t1 < 1000);
+  assert.deepEqual(servers, [], "nessuna credenziale da chiedere");
+  assert.equal(calls, 0, "endpoint legacy mai contattati");
+  assert.ok(Date.now() - t0 < 1000, "non blocca l'avvio");
+  assert.ok(diagLines.some((m) =>
+    m.includes("Collegamento diretto") && m.includes("nessun relay")),
+    "diagnostica dichiara il diretto zero-config");
+  assert.deepEqual(await core.fetchTurnServers(), []);
+  assert.deepEqual(await core.fetchTurnServers({ fetchFn }), []);
+  assert.equal(calls, 0);
 });
 
-test("4.3 invito: QR/link propagano il relay pubblico, mai segreti", () => {
+test("5.0 invito: QR/link col solo codice, relay legacy ignorato e mai salvato", () => {
   const base = "https://roblixpew.github.io/braciere/sessione/#join=";
   const relay = "https://braciere-relay.esempio.workers.dev/credenziali-turn";
   const link = core.buildInviteLink(base, "ABCDEFGHJK", relay);
-  assert.equal(link, base + "ABCDE-FGHJK&relay=" + encodeURIComponent(relay));
+  assert.equal(link, base + "ABCDE-FGHJK",
+    "il relay non viaggia più nel link/QR");
+  assert.ok(!link.includes("relay=") && !link.includes("workers.dev"));
   assert.deepEqual(core.parseInvite(link),
-    { code: "ABCDEFGHJK", relay });
-  /* endpoint con chiave in query: non propagato */
+    { code: "ABCDEFGHJK", relay: "" });
+  /* invito 4.x col relay: codice valido, parametro ignorato */
+  assert.deepEqual(core.parseInvite(
+    base + "ABCDE-FGHJK&relay=" + encodeURIComponent(relay)),
+    { code: "ABCDEFGHJK", relay: "" });
+  /* endpoint con chiave in query: mai propagato, mai accettato */
   const secret = "https://x.example/turn?apiKey=segreto";
   assert.equal(core.isPublicRelayUrl(secret), false);
   assert.equal(core.buildInviteLink(base, "ABCDEFGHJK", secret),
     base + "ABCDE-FGHJK");
   assert.equal(core.parseInvite(
     base + "ABCDE-FGHJK&relay=" + encodeURIComponent(secret)).relay, "");
-  /* slice-g usa lo stesso formato */
+  /* slice-g usa lo stesso formato, con o senza argomento legacy */
+  assert.equal(invite.inviteLink("ABCDEFGHJK"), link);
   assert.equal(invite.inviteLink("ABCDEFGHJK", relay), link);
-  /* applicazione lato giocatore: salvato in testa, riserve conservate */
-  const storage = storageMock();
-  core.saveTurnEndpoints(storage, ["https://riserva.example/turn"]);
-  assert.equal(core.applyInviteRelay(storage, relay), relay);
-  assert.deepEqual(core.turnEndpoints(storage),
-    [relay, "https://riserva.example/turn"]);
-  assert.equal(storage.getItem(core.TURN_ENDPOINT_KEY), relay);
+  /* applicazione lato giocatore: no-op, niente salvato né letto */
+  const storage = legacyStorage();
+  assert.equal(core.applyInviteRelay(storage, relay), "");
+  assert.deepEqual(core.turnEndpoints(storage), []);
+  assert.equal(core.hasDedicatedRelayConfig(storage), false);
+  core.pulisciConfigRelayLegacy(storage);
+  for (const k of LEGACY_KEYS)
+    assert.equal(storage.getItem(k), null, "chiave legacy rimasta: " + k);
 });
 
-test("4.3 QR: link invito col relay (versione 8) si decodifica", () => {
-  const link = invite.inviteLink("ABCDEFGHJK",
-    "https://braciere-relay.roblixpew.workers.dev/credenziali-turn");
-  assert.ok(link.length > 106, "oltre la vecchia versione 6");
-  const qr = invite.qrMatrix(link);
-  assert.ok(qr && qr.version >= 7 && qr.version <= 9);
-  /* rilettura zigzag + deinterleave: il payload deve tornare intero */
-  const ALIGN = { 7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46] };
-  const TABLE = { 7: [196, 18, 4], 8: [242, 22, 4], 9: [292, 22, 5] };
+/* Rilettura QR (zigzag + deinterleave): il payload deve tornare
+   intero. Tabelle EC-M per le versioni usate qui sotto. */
+function decodeQrPayload(qr) {
+  const ALIGN = { 5: [6, 30], 7: [6, 22, 38], 8: [6, 24, 42],
+                  9: [6, 26, 46] };
+  const TABLE = { 5: [134, 24, 2], 7: [196, 18, 4], 8: [242, 22, 4],
+                  9: [292, 22, 5] };
   const { version, size, mask, modules } = qr;
   const isFunc = Array.from({ length: size },
     () => new Array(size).fill(false));
@@ -215,9 +328,11 @@ test("4.3 QR: link invito col relay (versione 8) si decodifica", () => {
   for (let i = 0; i < 8; i++) setF(size - 1 - i, 8);
   for (let i = 8; i < 15; i++) setF(8, size - 15 + i);
   setF(8, size - 8);
-  for (let vb = 0; vb < 18; vb++) {
-    setF(Math.floor(vb / 3), (vb % 3) + size - 11);
-    setF((vb % 3) + size - 11, Math.floor(vb / 3));
+  if (version >= 7) {
+    for (let vb = 0; vb < 18; vb++) {
+      setF(Math.floor(vb / 3), (vb % 3) + size - 11);
+      setF((vb % 3) + size - 11, Math.floor(vb / 3));
+    }
   }
   const maskBit = (x, y) => {
     switch (mask) {
@@ -274,16 +389,35 @@ test("4.3 QR: link invito col relay (versione 8) si decodifica", () => {
   const len = take(8);
   let out = "";
   for (let i = 0; i < len; i++) out += String.fromCharCode(take(8));
-  assert.equal(out, link);
+  return out;
+}
+
+test("5.0 QR: link invito col solo codice (versione 5) si decodifica", () => {
+  const link = invite.inviteLink("ABCDEFGHJK",
+    "https://braciere-relay.roblixpew.workers.dev/credenziali-turn");
+  assert.equal(link,
+    "https://roblixpew.github.io/braciere/sessione/#join=ABCDE-FGHJK");
+  const qr = invite.qrMatrix(link);
+  assert.ok(qr && qr.version === 5,
+    "senza relay nel QR basta la versione 5 (prima 7-9)");
+  assert.equal(decodeQrPayload(qr), link);
+  /* l'encoder resta capace delle versioni alte per payload lunghi */
+  const lungo = "https://esempio.invalid/" + "a".repeat(120);
+  const qr8 = invite.qrMatrix(lungo);
+  assert.ok(qr8 && qr8.version >= 7 && qr8.version <= 9);
+  assert.equal(decodeQrPayload(qr8), lungo);
 });
 
-test("4.3 diagnostica: sanificata, con verdetto/superficie/hint", () => {
+test("5.0 diagnostica: sanificata, percorso diretto, causa e alternative", () => {
+  const version = JSON.parse(read("src-tauri/tauri.conf.json")).version;
+  assert.equal(core.VERSION, version,
+    "versione del nucleo allineata alla fonte unica");
   const report = core.diagReport({
     side: "giocatore", surface: "pagina Sessione (browser)",
     userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X) Safari/605",
     attempt: 2, mode: 1,
-    verdict: { title: "ICE fallito", advice: "Prova il relay." },
-    dedicatedRelay: false,
+    verdict: { title: "Le due reti non si raggiungono (NAT/CGNAT)",
+      advice: "Stessa Wi-Fi del DM, hotspot del telefono o riprova." },
     steps: [{ label: "Broker", status: "ok", detail: "" }],
     candidates: { host: 2, srflx: 1, relay: 0 },
     candidateErrors: [{ code: "701", host: "turn.peerjs.com" }],
@@ -295,15 +429,29 @@ test("4.3 diagnostica: sanificata, con verdetto/superficie/hint", () => {
     ],
     secrets: ["ABCDEFGHJK", "Lyra"]
   });
-  assert.ok(report.includes("Esito: ICE fallito"));
+  assert.ok(report.includes("Braciere " + version));
+  assert.ok(report.includes("Esito: Le due reti non si raggiungono"));
   assert.ok(report.includes("Superficie: pagina Sessione"));
   assert.ok(report.includes("piattaforma: macOS"));
   assert.ok(report.includes("Rete locale")); /* hint macOS */
-  assert.ok(report.includes("strategia ICE: relay forzato"));
+  assert.ok(report.includes("strategia ICE: diretta (nuova raccolta)"));
+  assert.ok(report.includes("Percorso: diretto WebRTC"));
+  assert.ok(report.includes("nessun relay da configurare"));
+  assert.ok(report.includes("Causa fallimento diretto:"));
+  assert.ok(report.includes("stessa rete Wi-Fi del DM"));
+  assert.ok(report.includes("hotspot del telefono"));
   assert.ok(report.includes("701 da turn.peerjs.com"));
   for (const secret of ["ABCDE-FGHJK", "ABCDEFGHJK", "Lyra",
       "192.168.1.20", "workers.dev", "braciere2-", "credential=abc"])
     assert.ok(!report.includes(secret), "trapelato: " + secret);
+  /* coppia con relay portato da un giocatore 4.x: dichiarata tale */
+  const conRelay4x = core.diagReport({
+    side: "DM",
+    selectedPair: { local: "srflx", remote: "relay", protocol: "udp" }
+  });
+  assert.ok(conRelay4x.includes(
+    "relay portato dal dispositivo 4.x collegato"));
+  assert.ok(core.direttoFallitoTesto().includes("nessun account serve"));
   assert.ok(core.platformHints(
     core.platformInfo("Mozilla/5.0 (Windows NT 10.0) Chrome/120"))
     .some((h) => h.includes("firewall")));
@@ -339,20 +487,37 @@ test("4.3 autoverifica ICE: raccolta candidati con RTC iniettato", async () => {
   assert.ok(!JSON.stringify(r).includes("10.0.0.1"), "niente IP");
 });
 
-test("4.3 superfici: etichetta relay unica, Prova relay, CSP, iframe", () => {
-  assert.ok(read("src/session/index.html").includes(core.RELAY_LABEL));
-  assert.ok(read("src/session/index.html").includes('id="turnTestBtn"'));
-  assert.ok(read("src/session/js/app.js").includes("function testRelay()"));
-  assert.ok(read("src/js/slice-h-turn.js").includes("RELAY_LABEL"));
-  /* wrap morti rimossi da slice-h */
+test("5.0 superfici: etichetta diretta unica, CSP broker/STUN, iframe", async () => {
+  assert.equal(core.RELAY_LABEL,
+    "Collegamento diretto (nessuna impostazione)");
+  /* pannello DM (ex box relay): stessa etichetta, nessun wrap morto */
   const h = read("src/js/slice-h-turn.js");
+  assert.ok(h.includes(core.RELAY_LABEL));
   assert.ok(!h.includes("sessionPeerOptions=function"));
   assert.ok(!h.includes("sessionFetchTurnServers=function"));
+  /* pagina Sessione: etichetta e opzioni dal nucleo condiviso,
+     mai la predefinita PeerJS coi TURN morti come fallback */
+  const proto = read("src/session/js/protocol.js");
+  assert.ok(proto.includes("RELAY_LABEL: Core.RELAY_LABEL"));
+  assert.ok(!proto.includes("Promise.resolve({ debug: 0 })"),
+    "fallback senza config = TURN PeerJS morti di nuovo in lista");
+  assertDirect(await SP.peerOptions(1), "pagina Sessione mode 1");
+  assertDirect(await SP.peerOptions(2), "pagina Sessione mode 2");
+  assert.equal(SP.RELAY_LABEL, core.RELAY_LABEL);
+  assert.equal(SP.hasDedicatedRelay(), false);
+  assert.deepEqual(SP.ICE_MODE_NAMES, core.ICE_MODE_NAMES);
+  /* pagina Sessione: niente box relay da configurare/provare */
+  const sessionHtml = read("src/session/index.html");
+  assert.ok(sessionHtml.includes("Il collegamento è diretto"));
+  assert.ok(!sessionHtml.includes('id="turnEndpoint"'));
+  assert.ok(!sessionHtml.includes('id="turnTestBtn"'));
+  /* CSP desktop: segnalazione PeerJS e STUN devono passare */
   const csp = JSON.parse(read("src-tauri/tauri.conf.json"))
     .app.security.csp;
-  for (const needle of ["turns://turn.cloudflare.com:5349",
-      "turn://turn.cloudflare.com:5349", "https://*.metered.ca",
-      "turns://*.metered.ca:443"])
+  for (const needle of ["wss://0.peerjs.com",
+      "stun://stun.l.google.com:19302",
+      "stun://stun1.l.google.com:19302",
+      "stun://stun.cloudflare.com:3478"])
     assert.ok(csp.includes(needle), "CSP manca " + needle);
   assert.ok(read("dist/index.html")
     .includes('frame.allow = "microphone; camera; autoplay"'));

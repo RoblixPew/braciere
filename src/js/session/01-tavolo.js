@@ -110,8 +110,13 @@ function applyHp(kind, obj, delta){
   obj.hp = clamp(hpBefore + delta, 0, obj.hpMax);
   var dealt = hpBefore - obj.hp;
   if(dealt > 0 && obj.conc){
-    /* cockpit: TS concentrazione CD max(10, metà danno) */
-    var dc = Math.max(10, Math.floor(dealt / 2));
+    /* cockpit: TS concentrazione CD max(10, metà danno). Primo
+     * consumatore del ponte Rust (pivot 5.0): stessa formula nel core,
+     * fallback JS identico se il ponte non c'è (flag/WASM assente). */
+    var dc = (window.BraciereBridge &&
+        typeof window.BraciereBridge.concentrationDc === "function")
+      ? window.BraciereBridge.concentrationDc(dealt)
+      : Math.max(10, Math.floor(dealt / 2));
     window.__bracierePendingConc = { kind:kind, id:obj.id, dc:dc };
     showGlobalToast(obj.name + " subisce " + dealt + " danni mentre si " +
       "concentra su «" + obj.conc + "»: TS su COS CD " + dc +
@@ -270,6 +275,35 @@ function syncTokenLocs(entry, scene){
   syncList(state.characters);
   syncList(state.creatures);
 }
+/* Scrive la posizione di una pedina aggiornando token.loc insieme
+   agli specchi x/y. Senza questo, chi è su un altro piano/mappa
+   (visibile in 3D, o giocatore dentro un edificio) tornava
+   indietro al save: syncTokenLocs ripristinava x/y da loc.
+   adopt=true: gesto DM sulla mappa/piano attivi, la pedina ora
+   sta qui. adopt=false: mossa del giocatore sul suo piano. */
+function setTokenPos43(ent, x, y, adopt){
+  if(!ent || !ent.token) return;
+  var S = scene43api();
+  var entry = currentMapEntry();
+  if(!S || !S.setTokenPos || !entry){
+    ent.token.x = x; ent.token.y = y; return;
+  }
+  var scene = currentScene();
+  if(adopt){
+    var off = floorOffset(scene, activeFloorId);
+    S.setTokenPos(ent.token, x, y, { mapId:entry.id,
+      floorId:activeFloorId, offsetX:off.x, offsetY:off.y,
+      adopt:true });
+  }else{
+    var loc = S.migrateTokenLoc(ent.token, entry.id);
+    var off2 = (scene && loc.mapId === entry.id)
+      ? floorOffset(scene, loc.floorId) : { x:0, y:0 };
+    S.setTokenPos(ent.token, x, y, { mapId:loc.mapId,
+      floorId:loc.floorId, offsetX:off2.x, offsetY:off2.y,
+      preserveFloor:true });
+  }
+}
+window.__braciereSetTokenPos = setTokenPos43;
 /* Cambia piano nella stessa mappa (entrata in un edificio, scale
    interne, dungeon). opts: {tokenRef:{kind,id}, x, y, toast} */
 function setActiveFloor(floorId, opts){

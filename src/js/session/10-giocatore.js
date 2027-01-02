@@ -108,9 +108,8 @@ function joinStop(message, isErr){
   joinStatus(message, isErr ? "err" : "");
 }
 function joinScheduleReconnect(reason, phase){
-  /* La strategia ICE avanza solo su evidenza ICE/canale: un timeout
-     broker o un DM non trovato non devono bruciare il tentativo
-     relay forzato. */
+  /* La strategia diretta avanza solo su evidenza ICE/canale: un
+     timeout broker o un DM non trovato non cambiano raccolta. */
   if(BraciereSessionCore.modeAdvancesOnPhase(phase))
     joinState.modeAttempts++;
   if(joinState.stopped) return;
@@ -159,8 +158,8 @@ function joinConnect(){
   }
   joinState.connecting = true;
   var gen = ++joinState.gen;
-  /* strategia: normale -> relay forzato (CGNAT mobile) -> ultimo
-     tentativo; avanza solo quando l'ICE fallisce davvero */
+  /* strategie tutte dirette (raccolta/STUN), avanzano solo quando
+     l'ICE fallisce davvero; nessun relay da configurare */
   var mode = BraciereSessionCore.playerModeForAttempt(
     joinState.modeAttempts);
   joinState.mode = mode;
@@ -244,26 +243,27 @@ function joinConnect(){
         SESSION_ICE_MODES[mode] + "»)…");
       if(!joinState.welcomed)
         joinStatus("Fase 2/4: DM cercato, negozio la connessione " +
-          "con la sua rete" +
-          (mode === 1 ? " tramite relay" : "") + "…");
+          "diretta con la sua rete…");
       var conn = peer.connect(dmPeerId, { reliable: true });
       joinState.conn = conn;
       sessionWatchIce(conn, "giocatore", "DM", function(why){
         if(settled || joinState.welcomed) return;
-        fail("Le due reti non si raggiungono con questa strategia " +
-          "(NAT/CGNAT): riprovo subito con un'altra" +
-          (mode === 0 ? " (relay forzato)" : "") + ".",
-          "ICE " + why + ": cambio strategia senza aspettare il timeout.",
+        fail("Le due reti non si raggiungono in diretta " +
+          "(NAT/CGNAT): riprovo subito con una nuova raccolta. " +
+          "Alternative: stessa Wi-Fi del DM o hotspot del telefono.",
+          "ICE " + why + ": " +
+          BraciereSessionCore.direttoFallitoTesto(),
           "ice");
       });
       /* fase 2/3: canale dati aperto entro 25s (ICE/NAT) */
       later(function(){
         fail("Il DM è stato trovato ma la connessione diretta non " +
           "si è aperta: le due reti (NAT/CGNAT) si bloccano a " +
-          "vicenda. Riprovo con un'altra strategia" +
-          (mode === 0 ? " (relay forzato)" : "") + ".",
+          "vicenda. Riprovo con una nuova raccolta; alternative: " +
+          "stessa Wi-Fi del DM o hotspot del telefono.",
           "Timeout fase ICE (25s): canale dati mai aperto con " +
-          "strategia «" + SESSION_ICE_MODES[mode] + "».");
+          "strategia «" + SESSION_ICE_MODES[mode] + "». " +
+          BraciereSessionCore.direttoFallitoTesto());
       }, 25000);
       conn.on("open", function(){
         if(gen !== joinState.gen || settled) return;
@@ -507,20 +507,10 @@ function initJoinMode(){
   }catch(e){}
   var urlCode = joinCodeFromUrl();
   if(urlCode) codeInp.value = sessionFormatCode(urlCode);
-  /* Relay portato dal QR/link invito (#join=CODICE&relay=…): si
-     salva da solo, il giocatore non deve incollare nulla. */
+  /* Inviti 4.x con &relay=…: codice valido, parametro ignorato.
+     Pulizia configurazione relay legacy, mai chiesta all'utente. */
   try{
-    var invite = BraciereSessionCore.parseInvite(
-      window.location.href || "");
-    if(invite.relay &&
-       BraciereSessionCore.applyInviteRelay(
-         window.localStorage, invite.relay)){
-      sessionTurnCache = { at: 0, servers: null };
-      sessionDiagLog("giocatore",
-        "Relay per rete mobile ricevuto dal link invito e salvato.");
-      if(window.Braciere30H && window.Braciere30H.refresh)
-        window.Braciere30H.refresh();
-    }
+    BraciereSessionCore.pulisciConfigRelayLegacy(window.localStorage);
   }catch(e){}
   $("#playerWindow").hidden = true;
   $("#joinScreen").hidden = false;
@@ -563,8 +553,6 @@ function initJoinMode(){
   $("#joinBtn").addEventListener("click", submit);
   var joinDiagCopy = $("#joinDiagCopy");
   if(joinDiagCopy) joinDiagCopy.addEventListener("click", sessionDiagCopy);
-  sessionBindTurnUI("#joinTurnEndpointInput", "#joinTurnEndpointSave",
-                    "#joinTurnEndpointNote");
   sessionDiagRender();
   [nameInp, codeInp].forEach(function(inp){
     inp.addEventListener("keydown", function(e){

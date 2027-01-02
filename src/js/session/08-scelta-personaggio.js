@@ -487,6 +487,14 @@ function v22CharPickDmAssign(player, charId, req, decision) {
         msg: ef.msg, charId: charId });
   });
   if (req !== null && decision) v22CharPickDmAck(player, req, decision);
+  /* Blocco net: assegnazione personaggio = «approva» della scheda
+   * Partita nel motore v5 (solo con contesto v5 esistente e flag
+   * netV5 acceso; altrimenti percorso 4.3 invariato, UI identica). */
+  if (typeof window !== "undefined" && window.BraciereBridge &&
+      BraciereBridge.net && typeof dmSession !== "undefined" &&
+      typeof sessionSend === "function")
+    BraciereBridge.net.controlloPartita(
+      dmSession, player, "approva", sessionSend);
   if (typeof dmSession !== "undefined") dmSession.lastFp = null;
   if (typeof publishPlayerSnapshot === "function")
     publishPlayerSnapshot(true);

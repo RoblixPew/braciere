@@ -509,6 +509,20 @@ function sanitizeState(raw){
                nat: isFinite(h.nat)?+h.nat:null, dice:dice };
     });
   }
+  /* Pivot 5.0 blocco data: campi sconosciuti del file .braciere
+     custoditi verbatim (stato+envelope) finche' il salvataggio 4.x
+     non li rimette al loro posto. Solo oggetti piani: il resto cade.
+     Mai nello snapshot giocatori (whitelist esplicita). */
+  var extra50 = raw.campiSconosciuti50;
+  if(extra50 && typeof extra50 === "object" && !Array.isArray(extra50)){
+    var piano50 = function(o){
+      return (o && typeof o === "object" && !Array.isArray(o)) ? o : {};
+    };
+    var statoExtra50 = piano50(extra50.stato);
+    var envExtra50 = piano50(extra50.envelope);
+    if(Object.keys(statoExtra50).length || Object.keys(envExtra50).length)
+      s.campiSconosciuti50 = { stato: statoExtra50, envelope: envExtra50 };
+  }
   return s;
 }
 var state = (function(){

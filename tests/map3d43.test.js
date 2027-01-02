@@ -177,12 +177,9 @@ test("4.3 classificazione: fix ordine/regex e ripiego per tipo", () => {
   assert.ok(map.tokenSizeFactor("Ratto", "Bestia minuscola") >= 0.62);
 });
 
-test("4.3 copertura bestiario: generico sotto il 5% su 331", () => {
-  const src = read("src/js/guide-bestiary.js");
-  const m = src.match(/BESTIARY\s*=\s*(\[[\s\S]*?\]);/);
-  assert.ok(m, "BESTIARY trovata");
-  const bestiary = eval(m[1]); /* dati locali del repo */
-  assert.equal(bestiary.length, 331);
+test("5.0 copertura bestiario: generico sotto il 5% su 379", () => {
+  const bestiary = require("../src/js/contenuti-50.js").mostri;
+  assert.equal(bestiary.length, 379);
   let generic = 0;
   for (const mon of bestiary) {
     const model = map.classifyToken(
@@ -192,7 +189,7 @@ test("4.3 copertura bestiario: generico sotto il 5% su 331", () => {
     if (model === "mostro") generic++;
   }
   assert.ok(generic / bestiary.length < 0.05,
-    "generici " + generic + "/331");
+    "generici " + generic + "/379");
 });
 
 test("4.3 modelli nuovi: builder leggeri <=15 mesh", () => {

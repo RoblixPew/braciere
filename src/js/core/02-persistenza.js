@@ -269,7 +269,7 @@ function sanitizeDrawing(raw){
       if(isFinite(o.lvl)) obj.lvl = clamp(Math.round(+o.lvl * 2) / 2, -1, 8);
       if(typeof o.col === "string" && /^#[0-9a-f]{6}$/i.test(o.col))
         obj.col = o.col.toLowerCase();
-      if(["pietra","legno","marmo","terracotta","ferro","oro"].indexOf(o.mat) >= 0)
+      if(["pietra","legno","marmo","terracotta","ferro","oro","acciaio-neon","vetro-arcano"].indexOf(o.mat) >= 0)
         obj.mat = o.mat;
     }
     out.objects.push(obj);

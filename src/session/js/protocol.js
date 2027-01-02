@@ -25,7 +25,6 @@
   var CHAT_MAX = 500;
   var MARK_MAX = 24;
   var MARK_POINTS = 64;
-  var SESSION_TURN_CACHE = { at: 0, servers: [] };
 
   function isNum(v) { return typeof v === "number" && isFinite(v); }
   function clamp(v, a, b) { v = +v; if (!isFinite(v)) v = a; return v < a ? a : v > b ? b : v; }
@@ -49,7 +48,7 @@
       .replace(/>/g, "&gt;").replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
   }
-  /* Codici, peer-id e ICE/TURN vivono in src/shared/session-core.js:
+  /* Codici, peer-id e ICE diretto vivono in src/shared/session-core.js:
      stessa fonte del frontend principale, niente drift. */
   function normalizeCode(text) { return Core.normalizeCode(text); }
   function formatCode(code) { return Core.formatCode(code); }
@@ -58,51 +57,64 @@
   function peerId(code) { return Core.peerId(code); }
   function baseIceServers() { return Core.baseIceServers(); }
   function sanitizeIceServers(list) { return Core.sanitizeIceServers(list); }
-  function turnEndpoints() {
-    try { return Core.turnEndpoints(global.localStorage); } catch (e) { return []; }
+  /* Collegamento diretto zero-config: peerOptions solo STUN,
+     nessun endpoint relay letto/salvato/provato. Inviti 4.x con
+     &relay=…: codice valido, parametro ignorato. */
+  function peerOptions(mode) {
+    try { return Core.peerOptions(mode); }
+    catch (e) {
+      /* Mai la predefinita PeerJS (TURN morti): diretta STUN. */
+      return Promise.resolve({ debug: 0, config: {
+        iceServers: Core.baseIceServers(),
+        iceCandidatePoolSize: 4, sdpSemantics: "unified-plan" } });
+    }
   }
-  function peerOpts(onDiag) {
-    return { storage: global.localStorage, fetchFn: global.fetch,
-      cache: SESSION_TURN_CACHE, onDiag: onDiag };
-  }
-  function fetchTurnServers(onDiag) {
-    try { return Core.fetchTurnServers(peerOpts(onDiag)); }
-    catch (e) { return Promise.resolve([]); }
-  }
-  function peerOptions(mode, onDiag) {
-    try { return Core.peerOptions(mode, peerOpts(onDiag)); }
-    catch (e) { return Promise.resolve({ debug: 0 }); }
-  }
+  function hasDedicatedRelay() { return false; }
   function parseInvite(text) { return Core.parseInvite(text); }
-  function applyInviteRelay(relay) {
-    try {
-      var applied = Core.applyInviteRelay(global.localStorage, relay);
-      if (applied) SESSION_TURN_CACHE = { at: 0, servers: [] };
-      return applied;
-    } catch (e) { return ""; }
-  }
-  function saveTurnEndpoints(list) {
-    try {
-      var saved = Core.saveTurnEndpoints(global.localStorage, list);
-      SESSION_TURN_CACHE = { at: 0, servers: [] };
-      return saved;
-    } catch (e) { return []; }
-  }
-  function hasDedicatedRelay() {
-    try { return Core.hasDedicatedRelayConfig(global.localStorage); }
-    catch (e) { return false; }
+  function pulisciConfigRelayLegacy() {
+    try { Core.pulisciConfigRelayLegacy(global.localStorage); } catch (e) {}
   }
 
   /* ---------- sanitizzazione snapshot (difesa in profondità) ---------- */
   function dataImg(v) {
     return typeof v === "string" && v.length <= 8000000 && DATA_IMG_RE.test(v) ? v : "";
   }
+  /* Aspetto 3D scelto dal DM: stessa whitelist dello snapshot DM
+     (sanitizeLook3d) e del renderer (sanitizeLook). Prima qui
+     passavano solo model/weapon/color: colori per parte, seconda
+     mano e aura si perdevano sulla pagina Sessione/Android e la
+     scena del giocatore non era quella del DM. */
   function cleanLook3d(raw) {
     if (!raw || typeof raw !== "object") return null;
+    var id = function (v) {
+      return typeof v === "string" && /^[a-z0-9-]{1,40}$/.test(v) ? v : "";
+    };
+    var col = function (v) {
+      return /^#[0-9a-f]{6}$/i.test(v || "") ? String(v).toLowerCase() : "";
+    };
     var out = {};
-    if (typeof raw.model === "string") out.model = str(raw.model, 40);
-    if (typeof raw.weapon === "string") out.weapon = str(raw.weapon, 40);
-    if (/^#[0-9a-f]{6}$/i.test(raw.color || "")) out.color = raw.color;
+    ["model", "item", "weapon", "offhand"].forEach(function (k) {
+      var v = id(raw[k]); if (v) out[k] = v;
+    });
+    ["color", "color2"].forEach(function (k) {
+      var v = col(raw[k]); if (v) out[k] = v;
+    });
+    if (raw.colors && typeof raw.colors === "object") {
+      var cols = {};
+      ["corpo", "vesti", "armatura", "capelli", "arma"].forEach(function (k) {
+        var v = col(raw.colors[k]); if (v) cols[k] = v;
+      });
+      if (Object.keys(cols).length) out.colors = cols;
+    }
+    if (raw.aura && typeof raw.aura === "object" &&
+        ["anello", "fiamme", "freddo", "veleno", "sacro",
+         "ombra", "arcano"].indexOf(raw.aura.kind) >= 0) {
+      var inten = parseFloat(raw.aura.intensity);
+      out.aura = { kind: raw.aura.kind,
+        color: col(raw.aura.color) || "#ffb042",
+        intensity: isFinite(inten)
+          ? clamp(inten > 1 ? inten / 100 : inten, 0, 1) : .7 };
+    }
     return Object.keys(out).length ? out : null;
   }
   function cleanShape(s) {
@@ -136,8 +148,10 @@
     if (!o || typeof o !== "object") return null;
     var types = ["stanza", "corridoio", "muro", "porta", "oggetto", "etichetta"];
     if (types.indexOf(o.type) < 0) return null;
+    /* segreti/nascosti di qualunque tipo (porta segreta inclusa):
+       assenti dal payload ripulito, non solo invisibili in scena */
+    if (o.secret === true || o.hidden === true) return null;
     if (o.type === "oggetto" && o.kind === "trappola") return null;
-    if (o.type === "etichetta" && o.secret === true) return null;
     var out = { id: str(o.id, 64), type: o.type };
     if (o.type === "stanza") {
       out.x = clamp(o.x, -4000, 12000); out.y = clamp(o.y, -4000, 12000);
@@ -156,11 +170,20 @@
         out.size = clamp(o.size || 50, 16, 300);
         out.open = o.open === true;
         out.rot = isNum(o.rot) ? o.rot : null;
+        out.lvl = clamp(isNum(o.lvl) ? o.lvl : 0, -1, 8);
+        if (/^#[0-9a-f]{6}$/i.test(o.col || "")) out.col = o.col;
+        if (typeof o.mat === "string" && /^[a-z0-9-]{1,40}$/.test(o.mat))
+          out.mat = o.mat;
       } else if (o.type === "oggetto") {
         out.kind = str(o.kind || "cassa", 40);
         out.size = clamp(o.size || 50, 16, 300);
         out.rot = isNum(o.rot) ? o.rot : null;
+        /* livello/materiale costruzione 3D: senza, oggetti su
+           tetti/piani e finiture del DM si appiattivano in Sessione */
+        out.lvl = clamp(isNum(o.lvl) ? o.lvl : 0, -1, 8);
         if (/^#[0-9a-f]{6}$/i.test(o.col || "")) out.col = o.col;
+        if (typeof o.mat === "string" && /^[a-z0-9-]{1,40}$/.test(o.mat))
+          out.mat = o.mat;
       } else if (o.type === "etichetta") {
         out.text = str(o.text, 48);
         if (!out.text.trim()) return null;
@@ -178,8 +201,13 @@
     var perm = you.permissions && typeof you.permissions === "object" ? you.permissions : {};
     return {
       charId: str(you.charId, 80), name: str(you.name, 80),
-      canMove: you.canMove === true,
-      permissions: { move: perm.move === true, dice: perm.dice !== false,
+      /* permessi negati di default: concesso solo un true esplicito
+         del DM (anche i dadi: campo assente = negato, non concesso).
+         canMove è già la concessione esplicita del DM sul movimento:
+         vale solo se i permessi, quando presenti, non la negano. */
+      canMove: you.canMove === true &&
+        (!you.permissions || perm.move === true),
+      permissions: { move: perm.move === true, dice: perm.dice === true,
         target: perm.target === true },
       sheet: {
         name: str(sh.name, 80), cls: str(sh.cls, 80),
@@ -264,6 +292,13 @@
         w: Math.max(100, clamp(map.w || 1600, 100, 20000)),
         h: Math.max(100, clamp(map.h || 1100, 100, 20000))
       },
+      /* piano corrente (solo id/nome/livello, già nel nome mappa):
+         serve a reinquadrare a cambio piano, nessun dato degli
+         altri piani viaggia qui */
+      floor: (snap.floor && typeof snap.floor === "object") ? {
+        id: str(snap.floor.id, 64), name: str(snap.floor.name, 80),
+        level: isNum(+snap.floor.level) ? clamp(snap.floor.level, -20, 20) : null
+      } : null,
       drawing: { objects: (snap.drawing && Array.isArray(snap.drawing.objects)
         ? snap.drawing.objects : []).slice(0, 800).map(cleanDrawingObject).filter(Boolean) },
       fog: cleanFog(snap.fog),
@@ -301,9 +336,9 @@
       }),
       updatedAt: isNum(snap.updatedAt) ? snap.updatedAt : Date.now(),
       permissions: you ? you.permissions : {
-        move: !!(snap.permissions && snap.permissions.move),
-        dice: !(snap.permissions && snap.permissions.dice === false),
-        target: !!(snap.permissions && snap.permissions.target)
+        move: !!(snap.permissions && snap.permissions.move === true),
+        dice: !!(snap.permissions && snap.permissions.dice === true),
+        target: !!(snap.permissions && snap.permissions.target === true)
       },
       you: you,
       sliceF: sliceF
@@ -372,12 +407,13 @@
     normalizeCode: normalizeCode, formatCode: formatCode, codeValid: codeValid,
     parseCodeFromText: parseCodeFromText, peerId: peerId,
     baseIceServers: baseIceServers, peerOptions: peerOptions,
-    fetchTurnServers: fetchTurnServers,
-    turnEndpoints: turnEndpoints, sanitizeIceServers: sanitizeIceServers,
-    parseInvite: parseInvite, applyInviteRelay: applyInviteRelay,
-    saveTurnEndpoints: saveTurnEndpoints,
+    sanitizeIceServers: sanitizeIceServers,
+    parseInvite: parseInvite,
+    pulisciConfigRelayLegacy: pulisciConfigRelayLegacy,
     hasDedicatedRelay: hasDedicatedRelay,
-    RELAY_LABEL: Core.RELAY_LABEL, ICE_MODE_NAMES: Core.ICE_MODE_NAMES,
+    RELAY_LABEL: Core.RELAY_LABEL,
+    direttoFallitoTesto: Core.direttoFallitoTesto,
+    ICE_MODE_NAMES: Core.ICE_MODE_NAMES,
     isHttpsUrl: Core.isHttpsUrl, diagReport: Core.diagReport,
     sanitizeDiagText: Core.sanitizeDiagText,
     candidateSummary: Core.candidateSummary,
@@ -385,7 +421,13 @@
     composeIceServers: Core.composeIceServers,
     sanitizeSnapshot: sanitizeSnapshot, cleanChat: cleanChat, cleanText: cleanText,
     cleanName: cleanName, uid: uid, escHtml: escHtml, clamp: clamp, isNum: isNum,
-    validateMark: validateMark, formatClock: formatClock, cleanFog: cleanFog
+    validateMark: validateMark, formatClock: formatClock, cleanFog: cleanFog,
+    cleanDrawingObject: cleanDrawingObject, cleanLook3d: cleanLook3d,
+    /* inquadratura/leggibilità: stessa logica pura del core condiviso */
+    vistaOscurataGiocatori: Core.vistaOscurataGiocatori,
+    chiaveVistaGiocatori: Core.chiaveVistaGiocatori,
+    areaRivelataGiocatori: Core.areaRivelataGiocatori,
+    inquadraturaGiocatori: Core.inquadraturaGiocatori
   };
   if (typeof module !== "undefined" && module.exports) module.exports = BS.protocol;
 })(typeof window !== "undefined" ? window : globalThis);

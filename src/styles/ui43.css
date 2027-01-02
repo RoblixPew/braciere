@@ -209,3 +209,16 @@ label.rnd-row:hover{background:color-mix(in srgb,var(--ember) 8%,transparent)}
   padding-right:4px;scrollbar-gutter:stable;
 }
 .map-preset-pop .map-preset-grid button{min-height:var(--tap)}
+
+/* Barre mappa richiudibili (eccezione UI Mauro, blocco data-ui):
+   stesso aspetto/personalita' 4.3, default aperte come sempre.
+   Chiusa = striscia sottile con etichetta e toggle per riaprire;
+   la mappa (flex:1) prende lo spazio liberato. Unico CSS nuovo. */
+.map-bar-toggle{flex:none;margin-left:auto}
+.map-toolbar.barra-chiusa>*:not(.map-bar-toggle),
+.token-bar.barra-chiusa>*:not(.lbl):not(.map-bar-toggle),
+.token-quick.barra-chiusa>*:not(.who):not(.hp):not(.map-bar-toggle){
+  display:none!important;
+}
+.map-toolbar.barra-chiusa,.token-bar.barra-chiusa,
+.token-quick.barra-chiusa{padding-top:3px;padding-bottom:3px}

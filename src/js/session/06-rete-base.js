@@ -2,15 +2,15 @@
    Niente server né account di Braciere: il DM avvia la sessione e
    riceve un codice; i giocatori aprono lo stesso Braciere con
    #join=CODICE (o #giocatori e codice a mano) e si collegano diretti
-   al DM via WebRTC (PeerJS incorporato; il broker pubblico
-   0.peerjs.com serve solo a far incontrare i dispositivi, i dati
-   viaggiano peer-to-peer. ICE esplicito e identico su entrambi i
-   lati: STUN Google+Cloudflare, relay dedicato da endpoint
-   credenziali (mai scartato da nessuna strategia), relay gratuiti
-   noti dichiarati inaffidabili e ultimi in lista. DM sempre in
-   modalità normale con lista completa; i retry del giocatore
-   cambiano strategia solo su evidenza ICE:
-   normale -> relay forzato -> ultimo tentativo).
+   al DM via WebRTC diretto zero-config (PeerJS incorporato; il
+   broker pubblico 0.peerjs.com serve solo segnalazione per far
+   incontrare i dispositivi, nessun account; i dati viaggiano
+   peer-to-peer, STUN solo scoperta indirizzi). Nessun TURN
+   obbligatorio, nessuna impostazione relay per l'utente. DM sempre
+   strategia diretta completa; i retry del giocatore variano solo
+   la raccolta ICE su evidenza ICE. Se il diretto non passa
+   (NAT simmetrico/CGNAT): errore chiaro, alternative stessa
+   Wi-Fi/hotspot/riprova.
 
    Protocollo v1 (JSON sul canale dati, validazione stretta):
      giocatore -> DM : hello {name, code, clientId} · ping · roll {formula} ·
@@ -86,64 +86,22 @@ function sessionNoWebRtcMessage(){
 }
 
 
-/* ---------- 2.1.0: ICE esplicito, relay opzionale, diagnostica ----------
-   Prima: nessuna configurazione ICE propria, si usava il default
-   PeerJS (STUN Google + TURN pubblico condiviso solo UDP/3478):
-   con NAT domestico + CGNAT mobile spesso non basta. Ora entrambi
-   i lati usano la stessa lista: STUN Google+Cloudflare, TURN
-   PeerJS su UDP e TCP. Un TURN dedicato affidabile (es. Cloudflare)
-   richiede credenziali temporanee da un endpoint HTTPS proprio
-   (mai chiavi/token nell'app): se l'endpoint è impostato in
-   Diagnostica, Braciere lo interroga e aggiunge quei server.
-   Nota desktop: l'endpoint deve essere consentito dalla CSP
-   connect-src dell'app Tauri e rispondere con CORS. */
-var SESSION_TURN_ENDPOINT_KEY = BraciereSessionCore.TURN_ENDPOINT_KEY;
-var SESSION_TURN_CONFIG_KEY = BraciereSessionCore.TURN_CONFIG_KEY;
+/* ---------- collegamento diretto zero-config ----------
+   STUN Google+Cloudflare solo scoperta indirizzi, nessun TURN in
+   lista (i gratuiti noti sono morti sulle reti provate: non sono un
+   fallback vero), nessuna impostazione relay. Un giocatore 4.x con
+   un suo candidato relay può comunque accoppiarsi con host/srflx
+   di questo lato: protocollo v1 e peer-id invariati. */
 var SESSION_ICE_MODES = BraciereSessionCore.ICE_MODE_NAMES;
-var sessionTurnCache = { at: 0, servers: null };
 function sessionBaseIceServers(){
   return BraciereSessionCore.baseIceServers();
 }
-function sessionTurnEndpoint(){
-  try{
-    return String(BraciereSessionCore.turnEndpoint(window.localStorage) || "").trim();
-  }catch(e){ return ""; }
-}
-function sessionSanitizeIceServers(list){
-  return BraciereSessionCore.sanitizeIceServers(list);
-}
-/* ICE/TURN condivisi con la pagina Sessione (src/shared/session-core.js).
-   Il wrapper passa cache e diagnostica della finestra corrente. */
-function sessionTurnOpts(side){
-  return {
-    storage: window.localStorage,
-    fetchFn: function(url, opts){ return window.fetch(url, opts); },
-    cache: sessionTurnCache,
-    onDiag: function(msg){
-      if(typeof sessionDiagLog === "function") sessionDiagLog(side, msg);
-    }
-  };
-}
-function sessionFetchTurnServers(side){
-  return BraciereSessionCore.fetchTurnServers(sessionTurnOpts(side));
-}
 function sessionPeerOptions(mode, side){
-  /* DM sempre modalità 0 lista completa: mai solo-relay, mai
-     predefinita PeerJS (audit 4.3: sessione attiva ma irraggiungibile). */
+  /* DM sempre strategia 0 diretta completa: mai restringere l'ICE
+     del lato che aspetta. */
   if(side === "DM")
-    return BraciereSessionCore.dmPeerOptions(sessionTurnOpts(side));
-  return BraciereSessionCore.peerOptions(mode, sessionTurnOpts(side));
-}
-function sessionHasDedicatedRelay(){
-  try{
-    return BraciereSessionCore.hasDedicatedRelayConfig(window.localStorage);
-  }catch(e){ return false; }
-}
-function sessionSaveTurnEndpoint(value){
-  var saved = BraciereSessionCore.saveTurnEndpoints(
-    window.localStorage, value ? [value] : []);
-  sessionTurnCache = { at: 0, servers: null };
-  return saved;
+    return BraciereSessionCore.dmPeerOptions();
+  return BraciereSessionCore.peerOptions(mode);
 }
 
 /* Diagnostica passo-passo: fasi, stati ICE, tipi di candidato
@@ -176,7 +134,6 @@ function sessionDiagAttempt(side, attempt, mode){
   var diag = sessionDiagStruct(side);
   if(diag && typeof v22DiagResetAttempt === "function"){
     v22DiagResetAttempt(diag, attempt, mode);
-    diag.dedicatedRelay = sessionHasDedicatedRelay();
   }
   sessionDiagRender();
 }
@@ -200,7 +157,6 @@ function sessionDiagReset(side){
   if(diag && typeof v22DiagResetAttempt === "function"){
     v22DiagResetAttempt(diag, 0, 0);
     diag.attempt = 0;
-    diag.dedicatedRelay = sessionHasDedicatedRelay();
     diag.selfTest = [];
   }
   sessionDiagRender();
@@ -230,14 +186,12 @@ function sessionDiagText(){
     logLines: sessionDiag.lines,
     secrets: sessionDiagSecrets()
   };
-  if(diag){
-    diag.dedicatedRelay = sessionHasDedicatedRelay();
-    if(typeof v22DiagText === "function") return v22DiagText(diag, opts);
-  }
+  opts.startedAt = sessionDiag.t0 || 0;
+  if(diag && typeof v22DiagText === "function")
+    return v22DiagText(diag, opts);
   return BraciereSessionCore.diagReport({
     side: side, surface: opts.surface, userAgent: opts.userAgent,
-    tauri: opts.tauri, webrtc: opts.webrtc,
-    dedicatedRelay: sessionHasDedicatedRelay(),
+    tauri: opts.tauri, webrtc: opts.webrtc, startedAt: opts.startedAt,
     logLines: sessionDiag.lines, secrets: opts.secrets
   });
 }
@@ -342,9 +296,8 @@ function sessionWatchIce(conn, side, label, onIceFail){
       if(st === "failed"){
         sessionDiagFail(side, "ice", "ice-failed",
           "Nessuna strada di rete tra i due dispositivi.");
-        sessionDiagLog(side, label + ": ICE fallito: nessuna strada " +
-          "di rete tra i due dispositivi con questa strategia " +
-          "(NAT/CGNAT o relay irraggiungibile).");
+        sessionDiagLog(side, label + ": ICE fallito: " +
+          BraciereSessionCore.direttoFallitoTesto());
         fireFail("ice-failed");
       }
       if(st === "disconnected" && !discTimer){
@@ -406,36 +359,7 @@ function sessionDiagSelectedPair(pc, side, label){
         (loc.candidateType || "?") + " ↔ " + (rem.candidateType || "?") +
         " via " + String(loc.protocol || "?").toUpperCase() +
         ((loc.candidateType === "relay" || rem.candidateType === "relay")
-          ? " (relay TURN)" : " (diretta)") + ".");
+          ? " (relay portato dal dispositivo 4.x)" : " (diretta)") + ".");
     }
   }).catch(function(){});
-}
-/* UI endpoint TURN condivisa DM/giocatore (stessa chiave locale). */
-function sessionBindTurnUI(inputSel, saveSel, noteSel){
-  var inp = $(inputSel), btn = $(saveSel), note = $(noteSel);
-  if(!inp || !btn) return;
-  inp.setAttribute("aria-label", BraciereSessionCore.RELAY_LABEL);
-  inp.value = sessionTurnEndpoint();
-  var showNote = function(){
-    if(note) note.textContent = sessionTurnEndpoint()
-      ? "Relay dedicato impostato su questo dispositivo: verrà usato " +
-        "dal prossimo collegamento e viaggia nel QR/link invito."
-      : "Nessun relay dedicato: su reti diverse (dati mobili/CGNAT) " +
-        "i relay gratuiti sono dichiarati inaffidabili e la sessione " +
-        "può non aprirsi.";
-  };
-  showNote();
-  btn.addEventListener("click", function(){
-    var v = String(inp.value || "").trim();
-    if(v && !BraciereSessionCore.isHttpsUrl(v)){
-      if(note) note.textContent =
-        "Serve un indirizzo HTTPS completo (https://…). Non salvato.";
-      return;
-    }
-    sessionSaveTurnEndpoint(v);
-    showNote();
-    if(typeof showGlobalToast === "function")
-      showGlobalToast(v ? "Relay dedicato salvato su questo dispositivo."
-                        : "Relay dedicato rimosso.");
-  });
 }

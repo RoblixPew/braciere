@@ -62,7 +62,7 @@ test("sorgente: canali rapidi e controlli presenti",()=>{
       "b3d-resize-handle","Alt+rotella","writeTokenTransform","scalePct",
       "interpolazione ~90ms","}, 50);"])
     assert.ok(html.includes(needle), "manca: "+needle);
-  assert.ok(html.includes("4.3.0"));
+  assert.ok(html.includes("5.0.0"));
   assert.ok(!html.includes("Date.now() - lastPublishedAt < 2500"), "strozzatura drag rimossa");
 });
 test("diagnostica non registra il codice di invito",()=>{

@@ -9,7 +9,8 @@
    - Errori mai silenziosi: ogni fallimento produce un messaggio
      italiano azionabile (pannello passi + verdetto + log copiabile).
    - Diagnostica senza segreti: mai indirizzi IP, mai codice sessione,
-     mai credenziali TURN, mai URL dell'endpoint relay nel testo copiato.
+     mai credenziali o URL nel testo copiato. Percorso diretto
+     zero-config: nessun relay da configurare.
    - Ping mappa effimero: vive solo in memoria (max ~3 s), mai in
      `state`, mai in save(), mai nello snapshot giocatori. Viaggia come
      messaggio di sessione separato e validato dal DM.
@@ -20,12 +21,11 @@
 "use strict";
 
 /* ---------- costanti ---------- */
-var V22_VERSION = "4.3.0";
-var V22_ICE_MODE_NAMES = (typeof BraciereSessionCore!=="undefined" && BraciereSessionCore.ICE_MODE_NAMES) || ["normale", "relay forzato", "ultimo tentativo"];
-/* Sequenza strategie per tentativo (indice 0 = primo tentativo).
-   Il secondo tentativo è SEMPRE relay forzato: è la strada che
-   aggira NAT/CGNAT mobile quando la diretta fallisce. Poi si alterna
-   predefinita PeerJS / relay, mai due "normale" di fila. */
+var V22_VERSION = "5.0.0";
+var V22_ICE_MODE_NAMES = (typeof BraciereSessionCore!=="undefined" && BraciereSessionCore.ICE_MODE_NAMES) || ["diretta", "diretta (nuova raccolta)", "diretta (STUN singolo)"];
+/* Sequenza strategie per tentativo: tutte dirette (host/srflx via
+   STUN), cambia solo la raccolta. Nessun relay forzato (i TURN
+   gratuiti noti sono morti) e nessuna configurazione utente. */
 var V22_MODE_SEQUENCE = [0, 1, 2, 1, 0, 1, 2, 1, 0];
 var V22_MAX_ATTEMPTS = { DM: 6, giocatore: 9 };
 var V22_PING_RATE_MS = 2000;      /* giocatore: max 1 ping ogni 2 s */
@@ -38,14 +38,14 @@ var V22_DIAG_STEPS = {
     { id: "broker",  label: "Servizio di incontro (broker) raggiunto" },
     { id: "id",      label: "Codice registrato: sessione in attesa" },
     { id: "canale",  label: "Canale dati con un giocatore aperto" },
-    { id: "ice",     label: "Strada di rete (ICE: locale / STUN / relay)" },
+    { id: "ice",     label: "Strada di rete diretta (ICE: locale / STUN)" },
     { id: "hello",   label: "Giocatore ammesso (hello + snapshot inviato)" }
   ],
   giocatore: [
     { id: "broker",  label: "Servizio di incontro (broker) raggiunto" },
     { id: "id",      label: "DM cercato con il codice" },
     { id: "canale",  label: "Canale dati con il DM aperto" },
-    { id: "ice",     label: "Strada di rete (ICE: locale / STUN / relay)" },
+    { id: "ice",     label: "Strada di rete diretta (ICE: locale / STUN)" },
     { id: "hello",   label: "Benvenuto del DM ricevuto: sei dentro" }
   ]
 };
@@ -81,7 +81,6 @@ function v22DiagNew(side, now) {
     candidateErrors: [],          /* solo codici/host server, mai IP */
     selectedPair: null,           /* {local, remote, protocol} tipi soli */
     lastError: null,              /* {phase, type, detail} */
-    dedicatedRelay: false,        /* endpoint relay configurato qui */
     selfTest: []                  /* righe autoverifica sanificate */
   };
 }
@@ -154,7 +153,7 @@ function v22DiagSelectedPair(diag, localType, remoteType, protocol) {
   v22DiagMark(diag, "ice", "ok",
     "Strada scelta: " + diag.selectedPair.local + " ↔ " +
     diag.selectedPair.remote + " via " + diag.selectedPair.protocol +
-    (viaRelay ? " (relay TURN)" : " (diretta)") + ".");
+    (viaRelay ? " (relay portato dal dispositivo 4.x)" : " (diretta)") + ".");
 }
 function v22DiagCandidateSummary(diag) {
   if (!diag) return "nessun candidato ancora";
@@ -193,7 +192,7 @@ function v22DiagVerdict(diag) {
       advice: diag.selectedPair &&
         (diag.selectedPair.local === "relay" ||
          diag.selectedPair.remote === "relay")
-        ? "La strada passa dal relay TURN: normale con reti mobili/CGNAT."
+        ? "La strada passa da un relay portato dal dispositivo 4.x collegato."
         : "La strada è diretta tra i dispositivi." };
   if (err.type === "codice" || err.type === "pieno" || err.type === "kicked")
     return { level: "errore",
@@ -220,22 +219,15 @@ function v22DiagVerdict(diag) {
         "(dati mobili/Wi-Fi, VPN o firewall che bloccano). " +
         "Senza broker i dispositivi non possono trovarsi." };
   if (st.ice.status === "errore" || err.phase === "ice") {
-    if (!c.relay && diag.mode !== 1)
-      return { level: "errore",
-        title: "Le due reti non si raggiungono in diretta (NAT/CGNAT) e non è arrivato nessun candidato relay.",
-        advice: "Il prossimo tentativo forza il relay TURN. Se fallisce " +
-          "anche quello, serve il relay dedicato (box «Relay per rete mobile») oppure cambiare rete (es. Wi-Fi invece dei dati mobili)." };
-    if (!c.relay && diag.mode === 1)
-      return { level: "errore",
-        title: "Relay forzato ma nessun candidato relay ricevuto: nessun relay raggiungibile da questa rete (i gratuiti sono dichiarati inaffidabili).",
-        advice: "Prova un'altra rete, oppure imposta un relay TURN " +
-          "dedicato nel box «Relay per rete mobile» (il QR/link del DM lo porta già ai telefoni)." };
     return { level: "errore",
-      title: "Strada di rete non trovata (ICE fallito) pur avendo candidati " +
+      title: "Le due reti non si raggiungono in diretta " +
+        "(NAT simmetrico o CGNAT): candidati " +
         v22DiagCandidateSummary(diag) + ".",
-      advice: "Riprovo con un'altra strategia; se si ripete, copia la " +
-        "diagnostica e mandala al DM. Un relay TURN dedicato risolve " +
-        "quasi sempre i casi CGNAT." };
+      advice: (typeof BraciereSessionCore !== "undefined" &&
+               BraciereSessionCore.direttoFallitoTesto)
+        ? BraciereSessionCore.direttoFallitoTesto()
+        : "Nessun relay da configurare: prova stessa rete Wi-Fi " +
+          "del DM, hotspot del telefono, oppure riprova." };
   }
   if (st.canale.status === "ok" && st.hello.status === "errore")
     return { level: "errore",
@@ -249,7 +241,7 @@ function v22DiagVerdict(diag) {
         : "Broker raggiunto: sto cercando il DM e negoziando la rete…",
       advice: diag.side === "DM"
         ? "Manda il codice al gruppo e tieni aperta questa finestra."
-        : "Se resta così oltre ~25 secondi, cambio strategia da solo (relay forzato)." };
+        : "Se resta così oltre ~25 secondi, riprovo da solo con una nuova raccolta diretta." };
   return { level: "in-corso", title: "Collegamento in corso…",
     advice: "Attendi qualche secondo: i passi qui sopra dicono dove siamo." };
 }
@@ -282,10 +274,11 @@ function v22DiagText(diag, opts) {
       attempt: diag ? diag.attempt : 0,
       mode: diag ? diag.mode : 0,
       verdict: verdict,
-      dedicatedRelay: !!(diag && diag.dedicatedRelay),
+      startedAt: opts.startedAt || (diag ? diag.startedAt : 0),
       steps: diag ? V22_DIAG_STEPS[diag.side].map(function (def) {
         var st = diag.steps[def.id];
-        return { label: def.label, status: st.status, detail: st.detail };
+        return { label: def.label, status: st.status,
+                 detail: st.detail, at: st.at };
       }) : [],
       candidates: diag ? diag.candidates : null,
       candidateErrors: diag ? diag.candidateErrors : [],
@@ -396,8 +389,8 @@ var V22_FATAL_ERRORS = { codice: 1, pieno: 1, kicked: 1,
      messaggio chiaro e rimando alla diagnostica copiabile.
    - unavailable-id (DM): stessa strategia, attesa più lunga (la
      registrazione precedente deve scadere sul broker), max 4.
-   - ICE fallito al primo tentativo: relay forzato quasi subito
-     (0,8 s), aspettare non aiuta contro il CGNAT. */
+   - ICE fallito al primo tentativo: nuova raccolta diretta quasi
+     subito (0,8 s), aspettare non aiuta contro il CGNAT. */
 function v22RetryPlan(opts) {
   opts = opts || {};
   var side = (opts.side === "DM") ? "DM" : "giocatore";
@@ -432,9 +425,10 @@ function v22RetryPlan(opts) {
       message: (side === "DM"
         ? "Sessione non avviata dopo " + max + " tentativi: serve internet " +
           "e il servizio di incontro deve rispondere. "
-        : "Collegamento non riuscito dopo " + max + " tentativi " +
-          "(normale, relay forzato e ultimo tentativo). ") +
-        "Controlla connessione e codice, poi riprova. Se persiste, " +
+        : "Collegamento diretto non riuscito dopo " + max +
+          " tentativi. ") +
+        "Alternative senza configurazioni: stessa rete Wi-Fi del " +
+        "DM, hotspot del telefono, poi riprova. Se persiste, " +
         "apri «Diagnostica collegamento», premi «Copia diagnostica» " +
         "e manda il testo a chi ti aiuta." };
   var nextAttempt = failed + 1;

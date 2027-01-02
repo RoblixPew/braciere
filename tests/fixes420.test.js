@@ -21,7 +21,7 @@ const html = read("dist/braciere.html");
 const version = JSON.parse(read("src-tauri/tauri.conf.json")).version;
 
 test("4.2.0: sorgenti modulari ricomposti e pagina Sessione pubblicata", () => {
-  assert.equal(version, "4.3.0");
+  assert.equal(version, "5.0.0");
   assert.ok(exists("tools/build.js"));
   assert.ok(exists("src/index.template.html"));
   assert.ok(exists("src/session/index.html"));
@@ -33,8 +33,8 @@ test("4.2.0: sorgenti modulari ricomposti e pagina Sessione pubblicata", () => {
   assert.equal(read("docs/sessione/peerjs.min.js"), read("src/session/peerjs.min.js"));
   assert.equal(read("docs/sessione/js/session-core.js"), read("src/shared/session-core.js"));
   assert.ok(read("docs/sessione/index.html").includes('src="js/session-core.js"'));
-  assert.match(read("src/session/sw.js"), /var VERSION = "4.3.0";/);
-  assert.match(read("docs/sessione/sw.js"), /var VERSION = "4.3.0";/);
+  assert.match(read("src/session/sw.js"), /var VERSION = "5.0.0";/);
+  assert.match(read("docs/sessione/sw.js"), /var VERSION = "5.0.0";/);
   assert.ok(read("docs/sessione/index.html").includes('src="js/app.js"'));
   assert.ok(read("docs/sessione/index.html").includes('href="styles.css"'));
   assert.ok(!read("docs/sessione/index.html").includes("braciere.html"));
@@ -54,7 +54,15 @@ test("nucleo sessione condiviso: nessuna duplicazione di peer-id/ICE", () => {
   assert.equal(core.formatCode("ABCDEFGHJK"), "ABCDE-FGHJK");
   assert.equal(core.codeValid("ABCDEFGHJK"), true);
   assert.equal(core.parseCodeFromText("https://x/sessione/#join=ABCDE-FGHJK"), "ABCDEFGHJK");
-  assert.ok(Array.isArray(core.baseIceServers()) && core.baseIceServers().length >= 3);
+  /* 5.0 diretto zero-config: una voce con 3 URL STUN (solo
+     scoperta indirizzi), nessun TURN/relay in lista. */
+  const baseIce = core.baseIceServers();
+  const baseUrls = baseIce.flatMap((s) =>
+    Array.isArray(s.urls) ? s.urls : [s.urls]);
+  assert.ok(Array.isArray(baseIce) && baseUrls.length >= 3);
+  assert.ok(baseUrls.every((u) => u.startsWith("stun:")),
+    "base ICE solo STUN: " + baseUrls.join(","));
+  assert.equal(core.hasTurnUrl(baseIce), false);
   return Promise.all([core.peerId("ABCDEFGHJK"), sp.peerId("ABCDEFGHJK")]).then(([a, b]) => {
     assert.equal(a, b);
   });

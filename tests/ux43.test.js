@@ -50,7 +50,8 @@ test("mappa: comandi chiari, guida rapida e filtro pedine", () => {
 });
 
 test("bestiario: signori oscuri extra e filtro boss", () => {
-  const g = read("src/js/guide-bestiary.js");
+  const g = read("src/js/guide-bestiary.js") +
+    read("src/js/contenuti-50.js");
   for (const s of [
     "Signore dei Segreti", "Grande Antico", "Divoratore di Menti",
     "Cervello Anziano", "Signora dei Ragni", "Tiranno Cornuto"
@@ -64,14 +65,15 @@ test("bestiario: signori oscuri extra e filtro boss", () => {
 });
 
 test("magie homebrew extra originali nel compendio", () => {
-  const p = read("src/js/app-ui-panels.js");
+  const p = read("src/js/app-ui-panels.js") +
+    read("src/js/contenuti-50.js");
   for (const s of [
     "Lancia di Ghiaccio", "Scudo di Cenere", "Passo d'Ombra",
     "Maledizione del Verme", "Tempesta di Saette", "Bocciolo di Vita"
   ]) assert.ok(p.includes(s), "magie: manca " + s);
   assert.ok(p.includes("var ALL_SPELLS = SPELLS.concat(EXTRA_SPELLS)"));
   assert.ok(p.includes("(x[12] ?"));
-  assert.ok(html.includes("var EXTRA_SPELLS = ["));
+  assert.ok(html.includes("magieHomebrew43"));
 });
 
 test("sessione: autoverifica collegamento e permesso rete locale macOS", () => {

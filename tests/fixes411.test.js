@@ -32,7 +32,11 @@ test("frontend 4.1.1: fix interfaccia, 3D, player, mappa", () => {
     'projectWorld: projectWorld', 'data-player-zoom-in',
     'data-player-zoom-out', 'body[data-view="mappa"] #v22CampaignBar',
     '#mapViewport > .v22-ping-layer{z-index:9}', 'braciere-411-fixes',
-    'function refreshSessionHeartbeat', 'Date.now() - (st.ts || 0) > 180000',
+    'function refreshSessionHeartbeat',
+    /* 5.0: scadenza host non più confronto inline sul timestamp,
+       ma stato unico derivato da ack/età (30/90/180 s nel nucleo) */
+    'BraciereSessionCore.HOST_SCADENZA_MS',
+    'BraciereSessionCore.derivaStatoHost', 'sessionHostInfo',
   ];
   for (const n of needles) assert.ok(html.includes(n), "manca: " + n);
   assert.ok(!html.includes(

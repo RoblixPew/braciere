@@ -1,9 +1,9 @@
-/* Braciere Sessioni — collegamento PeerJS al DM, con riconnessione e
-   strategie ICE come l'app principale (normale -> relay forzato ->
-   ultimo tentativo; avanza solo su evidenza ICE, relay dedicato mai
-   scartato dal nucleo condiviso). Diagnostica strutturata sanificata
-   (passi, candidati, errori ICE, coppia scelta) per il report
-   copiabile. Nessun dato di stato: solo trasporto e protocol. */
+/* Braciere Sessioni — collegamento diretto al DM: PeerJS solo
+   segnalazione zero-account, STUN solo scoperta indirizzi, nessun
+   TURN/relay da configurare. Strategie dirette (raccolta/STUN),
+   avanzano solo su evidenza ICE. Diagnostica strutturata sanificata
+   (passi con tempi, candidati, errori ICE, percorso scelto, causa
+   fallimento diretto) per il report copiabile. */
 (function (global) {
   "use strict";
   var BS = global.BraciereSession = global.BraciereSession || {};
@@ -18,7 +18,7 @@
   };
   var Core = global.BraciereSessionCore || {};
   var MODE_NAMES = P.ICE_MODE_NAMES ||
-    ["normale", "relay forzato", "ultimo tentativo"];
+    ["diretta", "diretta (nuova raccolta)", "diretta (STUN singolo)"];
   /* Diagnostica strutturata: mai codice, nome, peer-id o IP. */
   var diagState = null;
   function diagReset(attempt, mode) {
@@ -31,14 +31,14 @@
           status: "attesa", detail: "" },
         { id: "canale", label: "Canale dati con il DM aperto",
           status: "attesa", detail: "" },
-        { id: "ice", label: "Strada di rete (ICE: locale / STUN / relay)",
+        { id: "ice", label: "Strada di rete diretta (ICE: locale / STUN)",
           status: "attesa", detail: "" },
         { id: "hello", label: "Benvenuto del DM ricevuto: sei dentro",
           status: "attesa", detail: "" }
       ],
       candidates: { host: 0, srflx: 0, prflx: 0, relay: 0, altro: 0 },
       candidateErrors: [], selectedPair: null, lastError: null,
-      selfTest: []
+      selfTest: [], startedAt: Date.now()
     };
     return diagState;
   }
@@ -48,6 +48,7 @@
     diagState.steps.forEach(function (st) {
       if (st.id === id) {
         st.status = status;
+        st.at = Date.now();
         if (detail != null) st.detail = String(detail).slice(0, 220);
       }
     });
@@ -131,9 +132,12 @@
                 remote: clean(rem.candidateType),
                 protocol: String(loc.protocol || "?").toUpperCase()
               };
-              diag("Strada scelta " + diagState.selectedPair.local +
+              diag("Percorso scelto " + diagState.selectedPair.local +
                 " ↔ " + diagState.selectedPair.remote + " via " +
-                diagState.selectedPair.protocol + ".");
+                diagState.selectedPair.protocol +
+                (diagState.selectedPair.local === "relay" ||
+                 diagState.selectedPair.remote === "relay"
+                  ? " (relay portato dal dispositivo 4.x)" : "") + ".");
             }
           }).catch(function () {});
         }
@@ -285,14 +289,17 @@
     state.mode = mode;
     destroyPeer();
     var prevSelfTest = diagState ? diagState.selfTest : [];
+    var prevStarted = diagState && state.attempts > 0
+      ? diagState.startedAt : null;
     diagReset(state.attempts + 1, mode);
     diagState.selfTest = prevSelfTest;
+    if (prevStarted) diagState.startedAt = prevStarted;
     diag("Tentativo " + (state.attempts + 1) + ", strategia ICE " +
       MODE_NAMES[mode] + ".");
     if (!state.welcomed)
       status("Fase 1/4: contatto il servizio di incontro…");
     Promise.all([P.peerId(state.code),
-      P.peerOptions(mode, diag)]).then(function (res) {
+      P.peerOptions(mode)]).then(function (res) {
       if (state.stopped || gen !== state.gen) return;
       var dmPeerId = res[0], options = res[1];
       diag("Cerco il DM con id derivato dal codice…");
@@ -342,21 +349,25 @@
         diag("Broker raggiunto: chiamo il DM e negozio ICE (" +
           MODE_NAMES[mode] + ")…");
         if (!state.welcomed)
-          status("Fase 2/4: DM cercato, negozio la connessione" +
-            (mode === 1 ? " tramite relay" : "") + "…");
+          status("Fase 2/4: DM cercato, negozio la connessione " +
+            "diretta con la sua rete…");
         var conn = peer.connect(dmPeerId, { reliable: true });
         state.conn = conn;
         watchIce(conn, function (why) {
           if (settled || state.welcomed) return;
-          fail("Le due reti non si raggiungono con questa strategia " +
-            "(NAT/CGNAT): riprovo subito con un'altra" +
-            (mode === 0 ? " (relay forzato)" : "") + ".",
-            "ICE " + why + ": cambio strategia senza aspettare il timeout.",
+          fail("Le due reti non si raggiungono in diretta " +
+            "(NAT/CGNAT): riprovo con una nuova raccolta. " +
+            "Alternative: stessa Wi-Fi del DM o hotspot del telefono.",
+            "ICE " + why + ": " +
+            (P.direttoFallitoTesto ? P.direttoFallitoTesto() : ""),
             "ice");
         });
         later(function () {
-          fail("Il DM è stato trovato ma la connessione non si è aperta: riprovo con un'altra strategia.",
-            "Timeout fase ICE (25 s).");
+          fail("Il DM è stato trovato ma la connessione diretta non " +
+            "si è aperta: riprovo con una nuova raccolta; alternative: " +
+            "stessa Wi-Fi del DM o hotspot del telefono.",
+            "Timeout fase ICE (25 s). " +
+            (P.direttoFallitoTesto ? P.direttoFallitoTesto() : ""));
         }, 25000);
         conn.on("open", function () {
           if (gen !== state.gen || settled) return;

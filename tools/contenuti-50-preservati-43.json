@@ -1,0 +1,2103 @@
+{
+ "_nota": "Preservati dalla UI 4.3 (src/js/guide-bestiary.js + app-ui-panels.js) che i JSON 5.0 non contengono: colori pedina per id mostro, tabelle guida per id voce, 5 voci guida aggiunte con GUIDA.push (assenti da guida.json 5.0), 6 magie EXTRA_SPELLS. Letto da tools/genera-contenuti-50.js; non modificare a mano senza aggiornare il report blocco-contenuti.",
+ "coloriMostri": {
+  "pipistrello": "#c14e12",
+  "gatto": "#4d7c3a",
+  "rana": "#38618c",
+  "falco": "#7a4a8c",
+  "lucertola": "#a03a5c",
+  "gufo": "#2f7d74",
+  "ratto": "#8a6a24",
+  "corvo": "#5c5c8a",
+  "ragno": "#c14e12",
+  "avvoltoio": "#4d7c3a",
+  "donnola": "#38618c",
+  "aquila": "#7a4a8c",
+  "babbuino": "#a03a5c",
+  "tasso": "#2f7d74",
+  "cinghiale": "#8a6a24",
+  "serpente-costrittore": "#5c5c8a",
+  "pantera": "#c14e12",
+  "orso-nero": "#4d7c3a",
+  "orso-bruno": "#38618c",
+  "orso-polare": "#7a4a8c",
+  "cammello": "#a03a5c",
+  "coccodrillo": "#2f7d74",
+  "cervo": "#8a6a24",
+  "lupo-crudele": "#5c5c8a",
+  "cavallo-da-tiro": "#c14e12",
+  "cavallo-da-sella": "#4d7c3a",
+  "cavallo-da-guerra": "#38618c",
+  "pony": "#7a4a8c",
+  "mulo": "#a03a5c",
+  "elefante": "#2f7d74",
+  "alce": "#8a6a24",
+  "serpente-volante": "#5c5c8a",
+  "scimmia": "#c14e12",
+  "scimmia-gigante": "#4d7c3a",
+  "tasso-gigante": "#38618c",
+  "pipistrello-gigante": "#7a4a8c",
+  "cinghiale-gigante": "#a03a5c",
+  "centopiedi-gigante": "#2f7d74",
+  "serpente-costrittore-gigante": "#8a6a24",
+  "granchio-gigante": "#5c5c8a",
+  "coccodrillo-gigante": "#c14e12",
+  "aquila-gigante": "#4d7c3a",
+  "alce-gigante": "#38618c",
+  "scarabeo-di-fuoco-gigante": "#7a4a8c",
+  "rana-gigante": "#a03a5c",
+  "rospo-gigante": "#2f7d74",
+  "capra-gigante": "#8a6a24",
+  "iena-gigante": "#5c5c8a",
+  "lucertola-gigante": "#c14e12",
+  "polpo-gigante": "#4d7c3a",
+  "gufo-gigante": "#38618c",
+  "serpente-velenoso-gigante": "#7a4a8c",
+  "ratto-gigante": "#a03a5c",
+  "scorpione-gigante": "#2f7d74",
+  "cavalluccio-marino-gigante": "#8a6a24",
+  "squalo-gigante": "#5c5c8a",
+  "ragno-gigante": "#c14e12",
+  "avvoltoio-gigante": "#4d7c3a",
+  "vespa-gigante": "#38618c",
+  "donnola-gigante": "#7a4a8c",
+  "ragno-lupo-gigante": "#a03a5c",
+  "capra": "#2f7d74",
+  "squalo-cacciatore": "#8a6a24",
+  "squalo-di-scogliera": "#5c5c8a",
+  "iena": "#c14e12",
+  "sciacallo": "#4d7c3a",
+  "orca": "#38618c",
+  "leone": "#7a4a8c",
+  "mastino": "#a03a5c",
+  "polpo": "#2f7d74",
+  "serpente-velenoso": "#8a6a24",
+  "quipper": "#5c5c8a",
+  "rinoceronte": "#c14e12",
+  "tigre-dai-denti-a-sciabola": "#4d7c3a",
+  "scorpione": "#38618c",
+  "cavalluccio-marino": "#7a4a8c",
+  "tigre": "#a03a5c",
+  "lupo": "#2f7d74",
+  "mammut": "#8a6a24",
+  "sciame-di-pipistrelli": "#5c5c8a",
+  "sciame-di-insetti": "#c14e12",
+  "sciame-di-serpenti-velenosi": "#4d7c3a",
+  "sciame-di-quipper": "#38618c",
+  "sciame-di-ratti": "#7a4a8c",
+  "sciame-di-corvi": "#a03a5c",
+  "falco-insanguinato": "#2f7d74",
+  "granchio": "#8a6a24",
+  "stirge": "#5c5c8a",
+  "accolito": "#c14e12",
+  "bandito": "#4d7c3a",
+  "capo-bandito": "#38618c",
+  "berserker": "#7a4a8c",
+  "cittadino-comune": "#a03a5c",
+  "cultista": "#2f7d74",
+  "fanatico-cultista": "#8a6a24",
+  "druido": "#5c5c8a",
+  "gladiatore": "#c14e12",
+  "guardia": "#4d7c3a",
+  "cavaliere": "#38618c",
+  "mago-png": "#7a4a8c",
+  "arcimago": "#a03a5c",
+  "nobile": "#2f7d74",
+  "sacerdote": "#8a6a24",
+  "esploratore": "#5c5c8a",
+  "spia": "#c14e12",
+  "bruto": "#4d7c3a",
+  "guerriero-tribale": "#38618c",
+  "veterano": "#7a4a8c",
+  "assassino": "#a03a5c",
+  "goblin": "#2f7d74",
+  "capo-goblin": "#8a6a24",
+  "hobgoblin": "#5c5c8a",
+  "bugbear": "#c14e12",
+  "coboldo": "#4d7c3a",
+  "orco": "#38618c",
+  "capo-guerra-orco": "#7a4a8c",
+  "gnoll": "#a03a5c",
+  "capo-branco-gnoll": "#2f7d74",
+  "uomo-lucertola": "#8a6a24",
+  "troglodita": "#5c5c8a",
+  "grimlock": "#c14e12",
+  "drow": "#4d7c3a",
+  "popolo-del-mare": "#38618c",
+  "sahuagin": "#7a4a8c",
+  "orso-mannaro": "#a03a5c",
+  "cinghiale-mannaro": "#2f7d74",
+  "ratto-mannaro": "#8a6a24",
+  "tigre-mannara": "#5c5c8a",
+  "lupo-mannaro": "#c14e12",
+  "ogre": "#4d7c3a",
+  "troll": "#38618c",
+  "ettin": "#7a4a8c",
+  "ciclope": "#a03a5c",
+  "gigante-delle-colline": "#2f7d74",
+  "gigante-di-pietra": "#8a6a24",
+  "gigante-del-gelo": "#5c5c8a",
+  "gigante-del-fuoco": "#c14e12",
+  "gigante-delle-nuvole": "#4d7c3a",
+  "gigante-delle-tempeste": "#38618c",
+  "fomorian": "#7a4a8c",
+  "oni": "#a03a5c",
+  "scheletro": "#2f7d74",
+  "scheletro-di-minotauro": "#8a6a24",
+  "scheletro-di-cavallo-da-guerra": "#5c5c8a",
+  "zombie": "#c14e12",
+  "zombie-ogre": "#4d7c3a",
+  "ghoul": "#38618c",
+  "ghast": "#7a4a8c",
+  "ombra": "#a03a5c",
+  "spettro": "#2f7d74",
+  "wight": "#8a6a24",
+  "fantasma": "#5c5c8a",
+  "wraith": "#c14e12",
+  "mummia": "#4d7c3a",
+  "signore-delle-mummie": "#38618c",
+  "vampiro-spawn": "#7a4a8c",
+  "vampiro": "#a03a5c",
+  "lich": "#2f7d74",
+  "fuoco-fatuo": "#8a6a24",
+  "lemure": "#5c5c8a",
+  "imp": "#c14e12",
+  "diavolo-barbuto": "#4d7c3a",
+  "diavolo-spinoso": "#38618c",
+  "diavolo-delle-catene": "#7a4a8c",
+  "diavolo-osseo": "#a03a5c",
+  "diavolo-cornuto": "#2f7d74",
+  "erinni": "#8a6a24",
+  "diavolo-del-ghiaccio": "#5c5c8a",
+  "diavolo-della-fossa": "#c14e12",
+  "quasit": "#4d7c3a",
+  "dretch": "#38618c",
+  "vrock": "#7a4a8c",
+  "hezrou": "#a03a5c",
+  "glabrezu": "#2f7d74",
+  "nalfeshnee": "#8a6a24",
+  "marilith": "#5c5c8a",
+  "balor": "#c14e12",
+  "segugio-infernale": "#4d7c3a",
+  "incubo": "#38618c",
+  "succube-incubo": "#7a4a8c",
+  "strega-della-notte": "#a03a5c",
+  "rakshasa": "#2f7d74",
+  "couatl": "#8a6a24",
+  "deva": "#5c5c8a",
+  "planetar": "#c14e12",
+  "solar": "#4d7c3a",
+  "pegaso": "#38618c",
+  "unicorno": "#7a4a8c",
+  "driade": "#a03a5c",
+  "pixie": "#2f7d74",
+  "sprite": "#8a6a24",
+  "satiro": "#5c5c8a",
+  "strega-verde": "#c14e12",
+  "strega-del-mare": "#4d7c3a",
+  "cane-blink": "#38618c",
+  "elementale-dell-aria": "#7a4a8c",
+  "elementale-della-terra": "#a03a5c",
+  "elementale-del-fuoco": "#2f7d74",
+  "elementale-dell-acqua": "#8a6a24",
+  "azer": "#5c5c8a",
+  "gargoyle": "#c14e12",
+  "inseguitore-invisibile": "#4d7c3a",
+  "mephit-di-polvere": "#38618c",
+  "mephit-di-ghiaccio": "#7a4a8c",
+  "mephit-di-magma": "#a03a5c",
+  "mephit-di-fango": "#2f7d74",
+  "mephit-di-fumo": "#8a6a24",
+  "mephit-di-vapore": "#5c5c8a",
+  "salamandra": "#c14e12",
+  "xorn": "#4d7c3a",
+  "dao": "#38618c",
+  "djinni": "#7a4a8c",
+  "efreeti": "#a03a5c",
+  "marid": "#2f7d74",
+  "armatura-animata": "#8a6a24",
+  "spada-volante": "#5c5c8a",
+  "tappeto-soffocante": "#c14e12",
+  "homunculus": "#4d7c3a",
+  "spaventapasseri": "#38618c",
+  "golem-di-carne": "#7a4a8c",
+  "golem-di-argilla": "#a03a5c",
+  "golem-di-pietra": "#2f7d74",
+  "golem-di-ferro": "#8a6a24",
+  "guardiano-scudo": "#5c5c8a",
+  "aboleth": "#c14e12",
+  "chuul": "#4d7c3a",
+  "cloaker": "#38618c",
+  "bocca-gorgogliante": "#7a4a8c",
+  "mimic": "#a03a5c",
+  "otyugh": "#2f7d74",
+  "roper": "#8a6a24",
+  "mostro-ruggine": "#5c5c8a",
+  "ankheg": "#c14e12",
+  "basilisco": "#4d7c3a",
+  "bulette": "#38618c",
+  "centauro": "#7a4a8c",
+  "chimera": "#a03a5c",
+  "cockatrice": "#2f7d74",
+  "darkmantle": "#8a6a24",
+  "ettercap": "#5c5c8a",
+  "gorgone": "#c14e12",
+  "grifone": "#4d7c3a",
+  "arpia": "#38618c",
+  "ippogrifo": "#7a4a8c",
+  "idra": "#a03a5c",
+  "kraken": "#2f7d74",
+  "lamia": "#8a6a24",
+  "manticora": "#5c5c8a",
+  "medusa": "#c14e12",
+  "merrow": "#4d7c3a",
+  "minotauro": "#38618c",
+  "orsogufo": "#7a4a8c",
+  "ragno-di-fase": "#a03a5c",
+  "verme-purpureo": "#2f7d74",
+  "remorhaz": "#8a6a24",
+  "roc": "#5c5c8a",
+  "sfinge-andro": "#c14e12",
+  "sfinge-gino": "#4d7c3a",
+  "tarrasque": "#38618c",
+  "lupo-invernale": "#7a4a8c",
+  "worg": "#a03a5c",
+  "yeti": "#2f7d74",
+  "yeti-abominevole": "#8a6a24",
+  "cane-della-morte": "#5c5c8a",
+  "doppelganger": "#c14e12",
+  "grick": "#4d7c3a",
+  "drago-tartaruga": "#38618c",
+  "pseudodrago": "#7a4a8c",
+  "viverna": "#a03a5c",
+  "melma-nera": "#2f7d74",
+  "cubo-gelatinoso": "#8a6a24",
+  "melma-grigia": "#5c5c8a",
+  "gelatina-ocra": "#c14e12",
+  "arbusto-risvegliato": "#4d7c3a",
+  "albero-risvegliato": "#38618c",
+  "ramo-maledetto": "#7a4a8c",
+  "ago-maledetto": "#a03a5c",
+  "vite-maledetta": "#2f7d74",
+  "cumulo-strisciante": "#8a6a24",
+  "treant": "#5c5c8a",
+  "fungo-viola": "#c14e12",
+  "spore-gassose": "#4d7c3a",
+  "miconide-germoglio": "#38618c",
+  "miconide-adulto": "#7a4a8c",
+  "miconide-sovrano": "#a03a5c",
+  "cucciolo-drago-nero": "#2f7d74",
+  "giovane-drago-nero": "#8a6a24",
+  "adulto-drago-nero": "#5c5c8a",
+  "antico-drago-nero": "#c14e12",
+  "cucciolo-drago-blu": "#4d7c3a",
+  "giovane-drago-blu": "#38618c",
+  "adulto-drago-blu": "#7a4a8c",
+  "antico-drago-blu": "#a03a5c",
+  "cucciolo-drago-ottone": "#2f7d74",
+  "giovane-drago-ottone": "#8a6a24",
+  "adulto-drago-ottone": "#5c5c8a",
+  "antico-drago-ottone": "#c14e12",
+  "cucciolo-drago-bronzo": "#4d7c3a",
+  "giovane-drago-bronzo": "#38618c",
+  "adulto-drago-bronzo": "#7a4a8c",
+  "antico-drago-bronzo": "#a03a5c",
+  "cucciolo-drago-rame": "#2f7d74",
+  "giovane-drago-rame": "#8a6a24",
+  "adulto-drago-rame": "#5c5c8a",
+  "antico-drago-rame": "#c14e12",
+  "cucciolo-drago-oro": "#4d7c3a",
+  "giovane-drago-oro": "#38618c",
+  "adulto-drago-oro": "#7a4a8c",
+  "antico-drago-oro": "#a03a5c",
+  "cucciolo-drago-verde": "#2f7d74",
+  "giovane-drago-verde": "#8a6a24",
+  "adulto-drago-verde": "#5c5c8a",
+  "antico-drago-verde": "#c14e12",
+  "cucciolo-drago-rosso": "#4d7c3a",
+  "giovane-drago-rosso": "#38618c",
+  "adulto-drago-rosso": "#7a4a8c",
+  "antico-drago-rosso": "#a03a5c",
+  "cucciolo-drago-argento": "#2f7d74",
+  "giovane-drago-argento": "#8a6a24",
+  "adulto-drago-argento": "#5c5c8a",
+  "antico-drago-argento": "#c14e12",
+  "cucciolo-drago-bianco": "#4d7c3a",
+  "giovane-drago-bianco": "#38618c",
+  "adulto-drago-bianco": "#7a4a8c",
+  "antico-drago-bianco": "#a03a5c",
+  "signore-dei-segreti": "#6a3d8c",
+  "grande-antico": "#2f6f6a",
+  "divoratore-di-menti": "#8a4a9c",
+  "cervello-anziano": "#5a2d7a",
+  "signora-dei-ragni": "#7a2f6a",
+  "tiranno-cornuto": "#8a2f2f"
+ },
+ "tabelleGuida": {
+  "monete-e-cambi": [
+   {
+    "voce": "1 mp (platino)",
+    "valore": "10 mo"
+   },
+   {
+    "voce": "1 mo (oro)",
+    "valore": "2 me = 10 ma = 100 mr"
+   },
+   {
+    "voce": "1 me (electrum)",
+    "valore": "5 ma = 50 mr"
+   },
+   {
+    "voce": "1 ma (argento)",
+    "valore": "10 mr"
+   },
+   {
+    "voce": "50 monete",
+    "valore": "circa 0,5 kg"
+   }
+  ],
+  "ricompense-per-livello": [
+   {
+    "voce": "Livelli 1-2",
+    "valore": "50-200 mo a testa per avventura"
+   },
+   {
+    "voce": "Livelli 3-4",
+    "valore": "200-600 mo a testa"
+   },
+   {
+    "voce": "Livelli 5-7",
+    "valore": "600-2.000 mo a testa"
+   },
+   {
+    "voce": "Livelli 8-10",
+    "valore": "2.000-5.000 mo a testa"
+   },
+   {
+    "voce": "Livelli 11-14",
+    "valore": "5.000-15.000 mo a testa"
+   },
+   {
+    "voce": "Livelli 15-20",
+    "valore": "15.000 mo e oltre, più beni e favori"
+   }
+  ],
+  "prezzi-armi-armature": [
+   {
+    "voce": "Pugnale / mazza / lancia",
+    "valore": "2 / 5 / 1 mo"
+   },
+   {
+    "voce": "Spada corta o scimitarra",
+    "valore": "10-25 mo"
+   },
+   {
+    "voce": "Spada lunga / ascia da battaglia",
+    "valore": "15 / 10 mo"
+   },
+   {
+    "voce": "Spadone / arco lungo",
+    "valore": "50 mo"
+   },
+   {
+    "voce": "Balestra pesante",
+    "valore": "50 mo"
+   },
+   {
+    "voce": "Cuoio / cuoio borchiato",
+    "valore": "10 / 45 mo"
+   },
+   {
+    "voce": "Cotta di maglia / corazza a piastre",
+    "valore": "75 / 400 mo"
+   },
+   {
+    "voce": "Armatura completa",
+    "valore": "1.500 mo"
+   },
+   {
+    "voce": "Scudo",
+    "valore": "10 mo"
+   },
+   {
+    "voce": "Frecce o quadrelli (20)",
+    "valore": "1 mo"
+   }
+  ],
+  "prezzi-equipaggiamento": [
+   {
+    "voce": "Pozione di guarigione",
+    "valore": "50 mo"
+   },
+   {
+    "voce": "Antidoto / acqua santa",
+    "valore": "50 / 25 mo"
+   },
+   {
+    "voce": "Zaino / sacco / borsa",
+    "valore": "2 mo / 1 ma / 5 ma"
+   },
+   {
+    "voce": "Corda di canapa 15 m",
+    "valore": "1 mo"
+   },
+   {
+    "voce": "Torce (10) / lanterna a olio",
+    "valore": "5 ma / 5 mo"
+   },
+   {
+    "voce": "Razioni da viaggio (1 giorno)",
+    "valore": "5 ma"
+   },
+   {
+    "voce": "Otre / borraccia",
+    "valore": "2 ma"
+   },
+   {
+    "voce": "Kit da guaritore (10 usi)",
+    "valore": "5 mo"
+   },
+   {
+    "voce": "Attrezzi da scasso",
+    "valore": "25 mo"
+   },
+   {
+    "voce": "Libro degli incantesimi vuoto",
+    "valore": "50 mo"
+   },
+   {
+    "voce": "Focus arcano / simbolo sacro",
+    "valore": "10-20 / 5-25 mo"
+   },
+   {
+    "voce": "Pergamena / inchiostro",
+    "valore": "1 ma / 10 mo"
+   }
+  ],
+  "alloggio-e-cibo": [
+   {
+    "voce": "Miserabile",
+    "valore": "7 mr a notte, 3 mr a pasto"
+   },
+   {
+    "voce": "Povero",
+    "valore": "1 ma a notte, 6 mr a pasto"
+   },
+   {
+    "voce": "Modesto",
+    "valore": "5 ma a notte, 3 ma a pasto"
+   },
+   {
+    "voce": "Agiato",
+    "valore": "8 ma a notte, 5 ma a pasto"
+   },
+   {
+    "voce": "Ricco",
+    "valore": "2 mo a notte, 8 ma a pasto"
+   },
+   {
+    "voce": "Aristocratico",
+    "valore": "4 mo a notte, 2 mo a pasto"
+   },
+   {
+    "voce": "Birra / vino buono (boccale)",
+    "valore": "4 mr / 1 ma"
+   },
+   {
+    "voce": "Banchetto per una persona",
+    "valore": "10 mo"
+   }
+  ],
+  "servizi-quotidiani": [
+   {
+    "voce": "Lavoratore non qualificato",
+    "valore": "2 ma al giorno"
+   },
+   {
+    "voce": "Artigiano / specialista",
+    "valore": "2 mo al giorno"
+   },
+   {
+    "voce": "Messaggero in città",
+    "valore": "2 mr a consegna"
+   },
+   {
+    "voce": "Messaggero tra città",
+    "valore": "2 ma per 1,5 km circa"
+   },
+   {
+    "voce": "Guida locale",
+    "valore": "2-5 mo al giorno"
+   },
+   {
+    "voce": "Interprete",
+    "valore": "2 mo al giorno"
+   },
+   {
+    "voce": "Guardia / soldato mercenario",
+    "valore": "2 mo al giorno"
+   },
+   {
+    "voce": "Capitano mercenario",
+    "valore": "10 mo al giorno"
+   },
+   {
+    "voce": "Servo / stalliere",
+    "valore": "2 ma al giorno più vitto"
+   }
+  ],
+  "servizi-guarigione-incantesimi": [
+   {
+    "voce": "Cura ferite leggera (1° livello)",
+    "valore": "10-25 mo"
+   },
+   {
+    "voce": "Guarigione di malattia o veleno",
+    "valore": "25-50 mo"
+   },
+   {
+    "voce": "Rimuovi maledizione",
+    "valore": "50-100 mo"
+   },
+   {
+    "voce": "Identificare un oggetto",
+    "valore": "20-50 mo"
+   },
+   {
+    "voce": "Parlare con i morti",
+    "valore": "100 mo e più"
+   },
+   {
+    "voce": "Riportare in vita (entro pochi giorni)",
+    "valore": "500 mo più diamante"
+   },
+   {
+    "voce": "Resurrezione completa",
+    "valore": "1.000 mo e più, raro"
+   },
+   {
+    "voce": "Benedizione / rito funebre",
+    "valore": "donazione libera, 1-25 mo"
+   }
+  ],
+  "trasporti": [
+   {
+    "voce": "Carro con conducente (in città)",
+    "valore": "1 ma a tratta"
+   },
+   {
+    "voce": "Diligenza tra città",
+    "valore": "3 mr per 1,5 km"
+   },
+   {
+    "voce": "Passaggio in nave",
+    "valore": "1 ma per 1,5 km"
+   },
+   {
+    "voce": "Barca a remi a nolo",
+    "valore": "5 ma al giorno"
+   },
+   {
+    "voce": "Cavallo a nolo",
+    "valore": "2 mo al giorno più cauzione"
+   },
+   {
+    "voce": "Mulo a nolo",
+    "valore": "5 ma al giorno"
+   },
+   {
+    "voce": "Pedaggio ponte o porta",
+    "valore": "1 mr - 1 ma a testa"
+   },
+   {
+    "voce": "Traghetto sul fiume",
+    "valore": "1-5 mr a testa"
+   }
+  ],
+  "animali-e-veicoli": [
+   {
+    "voce": "Mulo / asino",
+    "valore": "8 mo"
+   },
+   {
+    "voce": "Pony / cavallo da tiro",
+    "valore": "30 / 50 mo"
+   },
+   {
+    "voce": "Cavallo da sella",
+    "valore": "75 mo"
+   },
+   {
+    "voce": "Cavallo da guerra",
+    "valore": "400 mo"
+   },
+   {
+    "voce": "Cane da guardia",
+    "valore": "25 mo"
+   },
+   {
+    "voce": "Falco addestrato",
+    "valore": "50 mo"
+   },
+   {
+    "voce": "Carretto / carro",
+    "valore": "15 / 35 mo"
+   },
+   {
+    "voce": "Carrozza",
+    "valore": "100 mo"
+   },
+   {
+    "voce": "Barca a remi / chiatta",
+    "valore": "50 / 3.000 mo"
+   },
+   {
+    "voce": "Nave a vela / galea da guerra",
+    "valore": "10.000 / 30.000 mo"
+   },
+   {
+    "voce": "Sella / bardatura",
+    "valore": "10 / 20-60 mo"
+   }
+  ],
+  "costo-della-vita": [
+   {
+    "voce": "Miserabile",
+    "valore": "niente, ma fame e malattie"
+   },
+   {
+    "voce": "Povero",
+    "valore": "2 ma al giorno"
+   },
+   {
+    "voce": "Modesto",
+    "valore": "1 mo al giorno"
+   },
+   {
+    "voce": "Agiato",
+    "valore": "2 mo al giorno"
+   },
+   {
+    "voce": "Ricco",
+    "valore": "4 mo al giorno"
+   },
+   {
+    "voce": "Aristocratico",
+    "valore": "10 mo al giorno e oltre"
+   },
+   {
+    "voce": "Casa modesta in città",
+    "valore": "500-2.000 mo, o 5-20 mo al mese"
+   }
+  ],
+  "gemme-tipiche": [
+   {
+    "voce": "Quarzo, agata, turchese",
+    "valore": "10 mo"
+   },
+   {
+    "voce": "Onice, diaspro, corniola",
+    "valore": "50 mo"
+   },
+   {
+    "voce": "Perla, granato, ambra",
+    "valore": "100 mo"
+   },
+   {
+    "voce": "Topazio, acquamarina",
+    "valore": "500 mo"
+   },
+   {
+    "voce": "Smeraldo, zaffiro, rubino",
+    "valore": "1.000 mo"
+   },
+   {
+    "voce": "Diamante, opale nero",
+    "valore": "5.000 mo"
+   },
+   {
+    "voce": "Perla nera, diamante perfetto",
+    "valore": "10.000 mo e oltre"
+   }
+  ],
+  "oggetti-darte": [
+   {
+    "voce": "Calice d'argento, statuetta d'avorio",
+    "valore": "25 mo"
+   },
+   {
+    "voce": "Bracciale d'oro, dipinto di pregio",
+    "valore": "250 mo"
+   },
+   {
+    "voce": "Corona minore, arazzo antico",
+    "valore": "750 mo"
+   },
+   {
+    "voce": "Diadema gemmato, scultura d'autore",
+    "valore": "2.500 mo"
+   },
+   {
+    "voce": "Corona regale, reliquia famosa",
+    "valore": "7.500 mo e oltre, quasi invendibile"
+   }
+  ],
+  "vendere-e-contrattare": [
+   {
+    "voce": "Equipaggiamento usato",
+    "valore": "metà del prezzo"
+   },
+   {
+    "voce": "Gemme e arte (specialista)",
+    "valore": "valore pieno"
+   },
+   {
+    "voce": "Oggetto magico comune",
+    "valore": "50-100 mo, se si trova"
+   },
+   {
+    "voce": "Oggetto magico non comune",
+    "valore": "300-1.000 mo o un favore"
+   },
+   {
+    "voce": "Oggetto magico raro",
+    "valore": "3.000-10.000 mo, solo su commissione"
+   },
+   {
+    "voce": "Sconto con buona contrattazione",
+    "valore": "10-20%"
+   }
+  ],
+  "taglie-multe-tasse": [
+   {
+    "voce": "Multa per rissa o ubriachezza",
+    "valore": "5 ma - 5 mo"
+   },
+   {
+    "voce": "Multa per furto minore",
+    "valore": "valore rubato x2"
+   },
+   {
+    "voce": "Taglia per bandito comune",
+    "valore": "25-100 mo"
+   },
+   {
+    "voce": "Taglia per capo bandito o mostro noto",
+    "valore": "500-5.000 mo"
+   },
+   {
+    "voce": "Tassa d'ingresso in città",
+    "valore": "1 mr - 1 ma"
+   },
+   {
+    "voce": "Decima su raccolti e commercio",
+    "valore": "circa un decimo"
+   },
+   {
+    "voce": "Licenza per portare armi in città",
+    "valore": "5-25 mo, dove richiesta"
+   }
+  ],
+  "prestiti-e-banche": [
+   {
+    "voce": "Deposito e lettera di credito",
+    "valore": "commissione 1-5%"
+   },
+   {
+    "voce": "Prestito da banchiere",
+    "valore": "interesse 10% circa"
+   },
+   {
+    "voce": "Prestito da usuraio",
+    "valore": "interesse 25% e oltre"
+   },
+   {
+    "voce": "Cambio monete straniere",
+    "valore": "perdita 5-10%"
+   }
+  ],
+  "paghe-e-seguaci": [
+   {
+    "voce": "Portatore / servitore",
+    "valore": "2 ma al giorno"
+   },
+   {
+    "voce": "Uomo d'arme",
+    "valore": "2 mo al giorno"
+   },
+   {
+    "voce": "Arciere scelto / veterano",
+    "valore": "5 mo al giorno"
+   },
+   {
+    "voce": "Specialista (scassinatore, guaritore)",
+    "valore": "quota del bottino o 10 mo+ al giorno"
+   },
+   {
+    "voce": "Scorta per carovana (a testa)",
+    "valore": "2-5 mo al giorno più vitto"
+   }
+  ],
+  "cd-difficolta": [
+   {
+    "voce": "Molto facile",
+    "valore": "CD 5"
+   },
+   {
+    "voce": "Facile",
+    "valore": "CD 10"
+   },
+   {
+    "voce": "Media",
+    "valore": "CD 15"
+   },
+   {
+    "voce": "Difficile",
+    "valore": "CD 20"
+   },
+   {
+    "voce": "Molto difficile",
+    "valore": "CD 25"
+   },
+   {
+    "voce": "Quasi impossibile",
+    "valore": "CD 30"
+   }
+  ],
+  "copertura": [
+   {
+    "voce": "Mezza copertura",
+    "valore": "+2 a CA e tiri salvezza su Destrezza"
+   },
+   {
+    "voce": "Tre quarti di copertura",
+    "valore": "+5 a CA e tiri salvezza su Destrezza"
+   },
+   {
+    "voce": "Copertura totale",
+    "valore": "non colpibile direttamente"
+   }
+  ],
+  "saltare": [
+   {
+    "voce": "Lungo con rincorsa",
+    "valore": "Forza in piedi (Forza 16 ≈ 4,8 m)"
+   },
+   {
+    "voce": "Alto con rincorsa",
+    "valore": "90 cm + mod. Forza x 30 cm"
+   },
+   {
+    "voce": "Senza rincorsa",
+    "valore": "metà distanza"
+   }
+  ],
+  "caduta": [
+   {
+    "voce": "Ogni 3 metri",
+    "valore": "1d6 danni contundenti"
+   },
+   {
+    "voce": "Massimo",
+    "valore": "20d6 (circa 60 metri)"
+   },
+   {
+    "voce": "Se subisci danni",
+    "valore": "finisci prono"
+   }
+  ],
+  "luce-visione-oscurita": [
+   {
+    "voce": "Torcia",
+    "valore": "6 m luce piena, +6 m luce fioca"
+   },
+   {
+    "voce": "Lanterna a olio",
+    "valore": "9 m luce piena, +9 m luce fioca"
+   },
+   {
+    "voce": "Candela",
+    "valore": "1,5 m + 1,5 m"
+   },
+   {
+    "voce": "Luce fioca",
+    "valore": "svantaggio a Percezione (vista)"
+   },
+   {
+    "voce": "Oscurità",
+    "valore": "come accecato per ciò che non vedi"
+   }
+  ],
+  "riposo-breve-lungo": [
+   {
+    "voce": "Riposo breve",
+    "valore": "1 ora, spendi dadi vita per curarti"
+   },
+   {
+    "voce": "Riposo lungo",
+    "valore": "8 ore, PF pieni, metà dadi vita recuperati"
+   },
+   {
+    "voce": "Dadi vita recuperati",
+    "valore": "metà del totale, minimo 1"
+   }
+  ],
+  "tiri-salvezza-morte": [
+   {
+    "voce": "10 o più",
+    "valore": "successo (3 = stabile)"
+   },
+   {
+    "voce": "Sotto 10",
+    "valore": "fallimento (3 = morte)"
+   },
+   {
+    "voce": "20 naturale",
+    "valore": "torni a 1 PF"
+   },
+   {
+    "voce": "1 naturale",
+    "valore": "due fallimenti"
+   }
+  ],
+  "concentrazione": [
+   {
+    "voce": "CD del tiro salvezza",
+    "valore": "10 o metà dei danni, il più alto"
+   },
+   {
+    "voce": "Incantesimi concentrati",
+    "valore": "uno alla volta"
+   }
+  ],
+  "azioni-in-combattimento": [
+   {
+    "voce": "Attacco",
+    "valore": "uno o più attacchi con l'arma"
+   },
+   {
+    "voce": "Scatto",
+    "valore": "movimento aggiuntivo pari alla velocità"
+   },
+   {
+    "voce": "Disimpegno",
+    "valore": "il movimento non provoca attacchi di opportunità"
+   },
+   {
+    "voce": "Schivata",
+    "valore": "attacchi contro di te con svantaggio, vantaggio ai tiri salvezza su Destrezza"
+   },
+   {
+    "voce": "Aiuto",
+    "valore": "un alleato ha vantaggio alla prossima prova o attacco"
+   },
+   {
+    "voce": "Nascondersi",
+    "valore": "prova di Furtività per diventare nascosto"
+   },
+   {
+    "voce": "Preparare",
+    "valore": "azione pronta a scattare con la reazione a un segnale"
+   },
+   {
+    "voce": "Cercare",
+    "valore": "prova di Percezione o Investigare"
+   },
+   {
+    "voce": "Usare un oggetto",
+    "valore": "bere una pozione, azionare una leva..."
+   }
+  ],
+  "gradi-sfida-pe": [
+   {
+    "voce": "GS 0 / 1/8 / 1/4 / 1/2",
+    "valore": "10 / 25 / 50 / 100 PE"
+   },
+   {
+    "voce": "GS 1 / 2 / 3 / 4",
+    "valore": "200 / 450 / 700 / 1.100 PE"
+   },
+   {
+    "voce": "GS 5 / 6 / 7 / 8",
+    "valore": "1.800 / 2.300 / 2.900 / 3.900 PE"
+   },
+   {
+    "voce": "GS 9 / 10",
+    "valore": "5.000 / 5.900 PE"
+   },
+   {
+    "voce": "GS 12 / 15",
+    "valore": "8.400 / 13.000 PE"
+   },
+   {
+    "voce": "GS 17 / 20",
+    "valore": "18.000 / 25.000 PE"
+   },
+   {
+    "voce": "GS 24 / 30",
+    "valore": "62.000 / 155.000 PE"
+   }
+  ],
+  "soglie-incontro": [
+   {
+    "voce": "Livello 1 (per PG)",
+    "valore": "facile 25, medio 50, difficile 75, mortale 100"
+   },
+   {
+    "voce": "Livello 3",
+    "valore": "75 / 150 / 225 / 400"
+   },
+   {
+    "voce": "Livello 5",
+    "valore": "250 / 500 / 750 / 1.100"
+   },
+   {
+    "voce": "Livello 8",
+    "valore": "450 / 900 / 1.400 / 2.100"
+   },
+   {
+    "voce": "Livello 11",
+    "valore": "800 / 1.600 / 2.400 / 3.600"
+   },
+   {
+    "voce": "Livello 15",
+    "valore": "1.400 / 2.800 / 4.300 / 6.400"
+   },
+   {
+    "voce": "Livello 20",
+    "valore": "2.800 / 5.700 / 8.500 / 12.700"
+   },
+   {
+    "voce": "Moltiplicatore nemici",
+    "valore": "2:x1,5  3-6:x2  7-10:x2,5  11-14:x3  15+:x4"
+   }
+  ],
+  "danni-improvvisati-e-trappole": [
+   {
+    "voce": "Pericolo lieve",
+    "valore": "1d10 (torcia, ago avvelenato debole)"
+   },
+   {
+    "voce": "Pericolo serio",
+    "valore": "2d10-4d10 (macerie, fossa con pali)"
+   },
+   {
+    "voce": "Pericolo mortale",
+    "valore": "10d10-18d10 (lava, schiacciamento)"
+   },
+   {
+    "voce": "CD trappola",
+    "valore": "10 semplice, 15 seria, 20 diabolica"
+   }
+  ],
+  "livelli-e-pe-personaggi": [
+   {
+    "voce": "Livello 2 / 3 / 4 / 5",
+    "valore": "300 / 900 / 2.700 / 6.500 PE"
+   },
+   {
+    "voce": "Livello 6 / 8 / 10",
+    "valore": "14.000 / 34.000 / 64.000 PE"
+   },
+   {
+    "voce": "Livello 12 / 15",
+    "valore": "100.000 / 165.000 PE"
+   },
+   {
+    "voce": "Livello 17 / 20",
+    "valore": "225.000 / 355.000 PE"
+   }
+  ],
+  "cond-esausto": [
+   {
+    "voce": "Livello 1",
+    "valore": "svantaggio alle prove di caratteristica"
+   },
+   {
+    "voce": "Livello 2",
+    "valore": "velocità dimezzata"
+   },
+   {
+    "voce": "Livello 3",
+    "valore": "svantaggio ad attacchi e tiri salvezza"
+   },
+   {
+    "voce": "Livello 4",
+    "valore": "punti ferita massimi dimezzati"
+   },
+   {
+    "voce": "Livello 5",
+    "valore": "velocità ridotta a 0"
+   },
+   {
+    "voce": "Livello 6",
+    "valore": "morte"
+   }
+  ],
+  "nomi-sovrani": [
+   {
+    "voce": "Re",
+    "valore": "Aldric il Giusto, Corvin lo Zoppo, Berengar il Vecchio, Osmund il Tassatore"
+   },
+   {
+    "voce": "Regine",
+    "valore": "Isolde la Lunga Mano, Maelis la Vedova, Sibila la Bianca, Runa la Navigatrice"
+   },
+   {
+    "voce": "Imperatori",
+    "valore": "Valerian il Fondatore, Cassian il Legislatore, Aurelio il Dorato, Severin il Cupo"
+   },
+   {
+    "voce": "Principi ed eredi",
+    "valore": "Tomaso il Secondogenito, Livia l'Erede, Dario il Bastardo riconosciuto"
+   }
+  ],
+  "titoli-e-come-rivolgersi": [
+   {
+    "voce": "Re / Regina",
+    "valore": "Vostra Maestà (Sire / Maestà)"
+   },
+   {
+    "voce": "Principe / Principessa",
+    "valore": "Vostra Altezza"
+   },
+   {
+    "voce": "Duca / Duchessa",
+    "valore": "Vostra Grazia"
+   },
+   {
+    "voce": "Conte, barone, lord",
+    "valore": "Mio signore / Mia signora"
+   },
+   {
+    "voce": "Cavaliere",
+    "valore": "Ser / Dama + nome"
+   },
+   {
+    "voce": "Sacerdote",
+    "valore": "Padre / Madre, o titolo del tempio"
+   },
+   {
+    "voce": "Sindaco, capo villaggio",
+    "valore": "Signor sindaco, capo, anziano"
+   },
+   {
+    "voce": "Mago di corte",
+    "valore": "Maestro / Maestra"
+   }
+  ],
+  "calendario-mesi": [
+   {
+    "voce": "1-3",
+    "valore": "Gennaionero, Disgelo, Semina"
+   },
+   {
+    "voce": "4-6",
+    "valore": "Fiorile, Solealto, Mietitura"
+   },
+   {
+    "voce": "7-9",
+    "valore": "Gransecco, Vendemmia, Fogliecadute"
+   },
+   {
+    "voce": "10-12",
+    "valore": "Nebbiomese, Prime Nevi, Lunganotte"
+   },
+   {
+    "voce": "Fine anno",
+    "valore": "5 giorni di festa: i Giorni Fuori dal Tempo"
+   }
+  ],
+  "feste-dell-anno": [
+   {
+    "voce": "Disgelo",
+    "valore": "Festa del Fiume: si benedicono barche e ponti"
+   },
+   {
+    "voce": "Fiorile",
+    "valore": "Giorno delle Ghirlande: corteggiamenti e duelli d'onore"
+   },
+   {
+    "voce": "Solealto",
+    "valore": "Mezza Estate: fuochi, gare, mercati notturni"
+   },
+   {
+    "voce": "Mietitura",
+    "valore": "Festa del Raccolto: banchetti e tasse in natura"
+   },
+   {
+    "voce": "Fogliecadute",
+    "valore": "Notte dei Morti: candele alle finestre, niente viaggi"
+   },
+   {
+    "voce": "Lunganotte",
+    "valore": "Festa del Focolare: doni, tregue, debiti saldati"
+   },
+   {
+    "voce": "Giorni Fuori dal Tempo",
+    "valore": "maschere, rovesciamento dei ruoli, presagi"
+   }
+  ],
+  "stagioni-e-meteo": [
+   {
+    "voce": "Primavera",
+    "valore": "piogge, fiumi in piena, fango"
+   },
+   {
+    "voce": "Estate",
+    "valore": "caldo, temporali pomeridiani, polvere"
+   },
+   {
+    "voce": "Autunno",
+    "valore": "nebbia, vento, prime gelate"
+   },
+   {
+    "voce": "Inverno",
+    "valore": "neve, passi chiusi, giornate corte"
+   },
+   {
+    "voce": "Tiro rapido 1d6",
+    "valore": "1-3 sereno, 4 nuvoloso, 5 pioggia o neve, 6 tempesta o nebbia fitta"
+   }
+  ],
+  "viaggio-ritmi-distanze": [
+   {
+    "voce": "A piedi, ritmo normale",
+    "valore": "circa 36 km al giorno"
+   },
+   {
+    "voce": "A piedi, lento / veloce",
+    "valore": "27 km / 45 km al giorno"
+   },
+   {
+    "voce": "A cavallo",
+    "valore": "circa 50 km al giorno, di più cambiando cavalli"
+   },
+   {
+    "voce": "Carro / carovana",
+    "valore": "circa 25 km al giorno"
+   },
+   {
+    "voce": "Barca a remi / nave a vela",
+    "valore": "circa 25 km / 75-100 km al giorno"
+   },
+   {
+    "voce": "Foresta, montagne, palude",
+    "valore": "metà distanza, o meno"
+   }
+  ],
+  "conversioni-misure": [
+   {
+    "voce": "1 quadretto",
+    "valore": "1,5 m = 5 piedi"
+   },
+   {
+    "voce": "9 m (velocità comune)",
+    "valore": "6 quadretti = 30 piedi"
+   },
+   {
+    "voce": "18 m (scurovisione comune)",
+    "valore": "12 quadretti = 60 piedi"
+   },
+   {
+    "voce": "1 miglio",
+    "valore": "circa 1,6 km"
+   },
+   {
+    "voce": "1 libbra",
+    "valore": "circa 0,45 kg"
+   },
+   {
+    "voce": "1 gallone",
+    "valore": "circa 3,8 litri"
+   }
+  ],
+  "nomi-taverne": [
+   {
+    "voce": "1",
+    "valore": "Il Cinghiale Ubriaco"
+   },
+   {
+    "voce": "2",
+    "valore": "La Sirena Senza Coda"
+   },
+   {
+    "voce": "3",
+    "valore": "Il Boccale Rotondo"
+   },
+   {
+    "voce": "4",
+    "valore": "La Volpe e l'Uva Amara"
+   },
+   {
+    "voce": "5",
+    "valore": "Il Drago Addormentato"
+   },
+   {
+    "voce": "6",
+    "valore": "La Lanterna Verde"
+   },
+   {
+    "voce": "7",
+    "valore": "Il Guado del Pellegrino"
+   },
+   {
+    "voce": "8",
+    "valore": "La Botte Senza Fondo"
+   },
+   {
+    "voce": "9",
+    "valore": "Il Corvo Cortese"
+   },
+   {
+    "voce": "10",
+    "valore": "La Spada e la Rosa"
+   },
+   {
+    "voce": "11",
+    "valore": "Il Vecchio Mulino"
+   },
+   {
+    "voce": "12",
+    "valore": "La Stella del Viandante"
+   }
+  ],
+  "oggetti-in-tasca": [
+   {
+    "voce": "1",
+    "valore": "Una chiave senza serratura nota"
+   },
+   {
+    "voce": "2",
+    "valore": "Una lettera mai spedita, sigillata"
+   },
+   {
+    "voce": "3",
+    "valore": "Un dado truccato, molto consumato"
+   },
+   {
+    "voce": "4",
+    "valore": "Un ritratto in miniatura di uno sconosciuto"
+   },
+   {
+    "voce": "5",
+    "valore": "Tre denti legati con un filo"
+   },
+   {
+    "voce": "6",
+    "valore": "Una mappa di un luogo che non esiste più"
+   },
+   {
+    "voce": "7",
+    "valore": "Un anello con un nome inciso dentro"
+   },
+   {
+    "voce": "8",
+    "valore": "Un fischietto che non fa rumore"
+   },
+   {
+    "voce": "9",
+    "valore": "Monete di un regno caduto"
+   },
+   {
+    "voce": "10",
+    "valore": "Un elenco della spesa con una voce inquietante"
+   },
+   {
+    "voce": "11",
+    "valore": "Un sassolino dipinto a forma di occhio"
+   },
+   {
+    "voce": "12",
+    "valore": "Un biglietto: «Non fidarti del sindaco»"
+   }
+  ],
+  "incontri-foresta": [
+   {
+    "voce": "1",
+    "valore": "Tracce fresche di qualcosa di grosso, direzione incerta"
+   },
+   {
+    "voce": "2",
+    "valore": "Un boscaiolo ferito che non vuole dire da cosa scappa"
+   },
+   {
+    "voce": "3",
+    "valore": "Un cerchio di funghi, silenzio innaturale"
+   },
+   {
+    "voce": "4",
+    "valore": "Lupi che osservano da lontano e poi spariscono"
+   },
+   {
+    "voce": "5",
+    "valore": "Un santuario di pietre con offerte recenti"
+   },
+   {
+    "voce": "6",
+    "valore": "Un albero con decine di nomi incisi sulla corteccia"
+   },
+   {
+    "voce": "7",
+    "valore": "Pioggia improvvisa e un riparo già occupato"
+   },
+   {
+    "voce": "8",
+    "valore": "Un cucciolo di animale selvatico intrappolato, la madre vicina"
+   }
+  ],
+  "incontri-strada": [
+   {
+    "voce": "1",
+    "valore": "Un mercante con una ruota rotta e fretta sospetta"
+   },
+   {
+    "voce": "2",
+    "valore": "Pellegrini diretti a un santuario di cui nessuno ha sentito parlare"
+   },
+   {
+    "voce": "3",
+    "valore": "Una pattuglia che cerca un fuggitivo somigliante a qualcuno del gruppo"
+   },
+   {
+    "voce": "4",
+    "valore": "Un ponte con pedaggio e un esattore troppo gentile"
+   },
+   {
+    "voce": "5",
+    "valore": "Un menestrello che chiede un passaggio e ripaga in dicerie"
+   },
+   {
+    "voce": "6",
+    "valore": "Carro rovesciato, tracce di lotta, nessun corpo"
+   },
+   {
+    "voce": "7",
+    "valore": "Un cartello stradale girato nella direzione sbagliata"
+   },
+   {
+    "voce": "8",
+    "valore": "Un cavaliere errante che sfida il più forte a duello amichevole"
+   }
+  ],
+  "incontri-dungeon": [
+   {
+    "voce": "1",
+    "valore": "Rumori di scavo dietro una parete"
+   },
+   {
+    "voce": "2",
+    "valore": "Un passaggio crollato di recente, polvere ancora nell'aria"
+   },
+   {
+    "voce": "3",
+    "valore": "Torce spente da poco, ancora tiepide"
+   },
+   {
+    "voce": "4",
+    "valore": "Un ratto enorme che fugge con qualcosa di luccicante in bocca"
+   },
+   {
+    "voce": "5",
+    "valore": "Acqua che gocciola con un ritmo quasi musicale"
+   },
+   {
+    "voce": "6",
+    "valore": "Graffiti antichi e uno recentissimo, in lingua comune"
+   },
+   {
+    "voce": "7",
+    "valore": "Una porta socchiusa che prima era chiusa"
+   },
+   {
+    "voce": "8",
+    "valore": "Odore di cibo cotto da una direzione impossibile"
+   }
+  ],
+  "incontri-citta": [
+   {
+    "voce": "1",
+    "valore": "Un banditore annuncia una taglia o una festa"
+   },
+   {
+    "voce": "2",
+    "valore": "Un bambino cerca di borseggiare il personaggio più distratto"
+   },
+   {
+    "voce": "3",
+    "valore": "Una processione blocca la strada principale"
+   },
+   {
+    "voce": "4",
+    "valore": "Un vecchio conoscente di un personaggio, con un problema"
+   },
+   {
+    "voce": "5",
+    "valore": "Guardie che perquisiscono i carri in uscita"
+   },
+   {
+    "voce": "6",
+    "valore": "Un venditore ambulante con merce «caduta da un carro»"
+   },
+   {
+    "voce": "7",
+    "valore": "Una rissa tra gilde rivali sta per scoppiare"
+   },
+   {
+    "voce": "8",
+    "valore": "Un nobile in incognito osserva il gruppo da un balcone"
+   }
+  ],
+  "incontri-mare-montagna": [
+   {
+    "voce": "1",
+    "valore": "Nebbia fitta e una campana in lontananza"
+   },
+   {
+    "voce": "2",
+    "valore": "Un relitto semisommerso, gabbiani a decine"
+   },
+   {
+    "voce": "3",
+    "valore": "Un passo bloccato da una frana fresca"
+   },
+   {
+    "voce": "4",
+    "valore": "Capre di montagna che fissano il gruppo senza paura"
+   },
+   {
+    "voce": "5",
+    "valore": "Un rifugio di pastori, fuoco spento da giorni"
+   },
+   {
+    "voce": "6",
+    "valore": "Vento che porta voci, o solo vento"
+   },
+   {
+    "voce": "7",
+    "valore": "Un faro spento dove dovrebbe essere acceso"
+   },
+   {
+    "voce": "8",
+    "valore": "Orme enormi nella neve, vecchie di un giorno"
+   }
+  ],
+  "nomi-png-rapidi": [
+   {
+    "voce": "1",
+    "valore": "Beppe il Lungo"
+   },
+   {
+    "voce": "2",
+    "valore": "Marta delle Uova"
+   },
+   {
+    "voce": "3",
+    "valore": "Ser Aldino"
+   },
+   {
+    "voce": "4",
+    "valore": "Nonna Rossa"
+   },
+   {
+    "voce": "5",
+    "valore": "Tobia il Muto"
+   },
+   {
+    "voce": "6",
+    "valore": "Lena la Cartografa"
+   },
+   {
+    "voce": "7",
+    "valore": "Fra Benedetto"
+   },
+   {
+    "voce": "8",
+    "valore": "Ciro Tre Dita"
+   },
+   {
+    "voce": "9",
+    "valore": "Alba la Levatrice"
+   },
+   {
+    "voce": "10",
+    "valore": "Maestro Ottone"
+   },
+   {
+    "voce": "11",
+    "valore": "Pia la Staffetta"
+   },
+   {
+    "voce": "12",
+    "valore": "Rocco il Becchino"
+   }
+  ],
+  "contenuto-stanza": [
+   {
+    "voce": "1",
+    "valore": "Un tavolo rovesciato e piatti rotti da anni"
+   },
+   {
+    "voce": "2",
+    "valore": "Arazzi ammuffiti con una scena di caccia"
+   },
+   {
+    "voce": "3",
+    "valore": "Un pozzo asciutto, corda marcia"
+   },
+   {
+    "voce": "4",
+    "valore": "Letti a castello e un diario sotto un cuscino"
+   },
+   {
+    "voce": "5",
+    "valore": "Statue con gli occhi chiusi, una con gli occhi aperti"
+   },
+   {
+    "voce": "6",
+    "valore": "Un braciere freddo e cenere con impronte"
+   },
+   {
+    "voce": "7",
+    "valore": "Scaffali di barattoli etichettati in una lingua morta"
+   },
+   {
+    "voce": "8",
+    "valore": "Una scacchiera con una partita a metà"
+   },
+   {
+    "voce": "9",
+    "valore": "Tappeto prezioso, sotto una botola o solo polvere"
+   },
+   {
+    "voce": "10",
+    "valore": "Finestra murata dall'interno"
+   }
+  ],
+  "menu-taverna": [
+   {
+    "voce": "1",
+    "valore": "Zuppa di cipolle e pane nero"
+   },
+   {
+    "voce": "2",
+    "valore": "Stufato del giorno (non chiedere di cosa)"
+   },
+   {
+    "voce": "3",
+    "valore": "Trota del fiume con erbe"
+   },
+   {
+    "voce": "4",
+    "valore": "Formaggio stagionato e miele"
+   },
+   {
+    "voce": "5",
+    "valore": "Pollo arrosto per tutto il tavolo"
+   },
+   {
+    "voce": "6",
+    "valore": "Focaccia con lardo e rosmarino"
+   },
+   {
+    "voce": "7",
+    "valore": "Zuppa di legumi e cotenna"
+   },
+   {
+    "voce": "8",
+    "valore": "Dolce di mele, solo nei giorni di festa"
+   }
+  ],
+  "dicerie-rapide": [
+   {
+    "voce": "1",
+    "valore": "Il mugnaio non macina più di notte, e nessuno sa perché"
+   },
+   {
+    "voce": "2",
+    "valore": "Sotto il ponte vecchio ci sarebbe un tesoro, o un troll"
+   },
+   {
+    "voce": "3",
+    "valore": "La figlia del sindaco è scappata con un menestrello, o con una mappa"
+   },
+   {
+    "voce": "4",
+    "valore": "Le campane del tempio suonano da sole, una volta al mese"
+   },
+   {
+    "voce": "5",
+    "valore": "Un lupo enorme guarda le greggi senza attaccare"
+   },
+   {
+    "voce": "6",
+    "valore": "Il nuovo esattore delle tasse è incorruttibile, dicono"
+   },
+   {
+    "voce": "7",
+    "valore": "Nella foresta c'è una casa che si sposta"
+   },
+   {
+    "voce": "8",
+    "valore": "Qualcuno compra tutte le candele della città, da settimane"
+   }
+  ],
+  "meteo-rapido": [
+   {
+    "voce": "1",
+    "valore": "Sereno, aria limpida: si vede lontano"
+   },
+   {
+    "voce": "2",
+    "valore": "Nuvoloso, luce piatta, niente ombre"
+   },
+   {
+    "voce": "3",
+    "valore": "Vento forte: cappelli, frecce e voci in difficoltà"
+   },
+   {
+    "voce": "4",
+    "valore": "Pioggia o neve leggera: tutto è bagnato e scivoloso"
+   },
+   {
+    "voce": "5",
+    "valore": "Temporale o bufera: viaggiare è un'impresa"
+   },
+   {
+    "voce": "6",
+    "valore": "Nebbia fitta: visibilità di pochi metri, suoni ovattati"
+   }
+  ],
+  "concentrazione-ts": [
+   {
+    "voce": "Danno 1-21",
+    "valore": "CD 10"
+   },
+   {
+    "voce": "Danno 22",
+    "valore": "CD 11"
+   },
+   {
+    "voce": "Danno 30",
+    "valore": "CD 15"
+   },
+   {
+    "voce": "Danno 40+",
+    "valore": "CD metà danno"
+   }
+  ],
+  "leggendarie-reazioni": [
+   {
+    "voce": "Reazione",
+    "valore": "1 per round, ricarica a inizio turno"
+   },
+   {
+    "voce": "Azioni leggendarie",
+    "valore": "tipico 3 per round"
+   },
+   {
+    "voce": "Resistenze leggendarie",
+    "valore": "tipico 3 al giorno"
+   }
+  ],
+  "trappole-danni": [
+   {
+    "voce": "Livelli 1-4",
+    "valore": "lieve 1d10 · pericoloso 2d10 · mortale 4d10"
+   },
+   {
+    "voce": "Livelli 5-10",
+    "valore": "lieve 2d10 · pericoloso 4d10 · mortale 10d10"
+   },
+   {
+    "voce": "Livelli 11-16",
+    "valore": "lieve 4d10 · pericoloso 10d10 · mortale 18d10"
+   },
+   {
+    "voce": "Livelli 17-20",
+    "valore": "lieve 10d10 · pericoloso 18d10 · mortale 24d10"
+   }
+  ],
+  "sintonia-oggetti": [
+   {
+    "voce": "Comune",
+    "valore": "50-100 mo"
+   },
+   {
+    "voce": "Non comune",
+    "valore": "101-500 mo"
+   },
+   {
+    "voce": "Raro",
+    "valore": "501-5.000 mo"
+   },
+   {
+    "voce": "Molto raro",
+    "valore": "5.001-50.000 mo"
+   },
+   {
+    "voce": "Sintonia",
+    "valore": "max 3 oggetti, riposo breve"
+   }
+  ],
+  "srd-2024-termini": [
+   {
+    "voce": "Dati in app",
+    "valore": "SRD 5.1, descrizioni riscritte"
+   },
+   {
+    "voce": "SRD 5.2.1 IT",
+    "valore": "ufficiale, CC-BY 4.0"
+   },
+   {
+    "voce": "Preferiti e campagne",
+    "valore": "invariati"
+   }
+  ]
+ },
+ "guidaExtra43": [
+  {
+   "id": "concentrazione-ts",
+   "categoria": "Combattimento",
+   "titolo": "Concentrazione: quando si perde",
+   "corpo": "Chi mantiene la concentrazione su un incantesimo e subisce danni fa un tiro salvezza su COS: CD 10 oppure metà dei danni subiti, il valore più alto. In Braciere segna la concentrazione dalla barra della pedina: quando applichi un danno, l'app calcola la CD e ti offre il tiro.\nLa concentrazione si perde anche cadendo a 0 PV, diventando incapacitato o lanciando un altro incantesimo che richiede concentrazione.",
+   "tag": [
+    "concentrazione",
+    "ts",
+    "cos",
+    "danno",
+    "incantesimo"
+   ],
+   "tabella": [
+    {
+     "voce": "Danno 1-21",
+     "valore": "CD 10"
+    },
+    {
+     "voce": "Danno 22",
+     "valore": "CD 11"
+    },
+    {
+     "voce": "Danno 30",
+     "valore": "CD 15"
+    },
+    {
+     "voce": "Danno 40+",
+     "valore": "CD metà danno"
+    }
+   ]
+  },
+  {
+   "id": "leggendarie-reazioni",
+   "categoria": "Combattimento",
+   "titolo": "Azioni e resistenze leggendarie, reazioni",
+   "corpo": "Le azioni leggendarie si usano alla fine del turno di un'altra creatura e si ricaricano all'inizio del turno del mostro. Le resistenze leggendarie permettono di trasformare un tiro salvezza fallito in successo, un numero limitato di volte al giorno. Ogni creatura ha una reazione per round, ricaricata a inizio del suo turno.\nIn Braciere i contatori stanno nella lista iniziativa: Reaz. per tutti, Leg. e Res. per le creature (Alt+clic imposta il massimo).",
+   "tag": [
+    "leggendaria",
+    "resistenza",
+    "reazione",
+    "boss",
+    "iniziativa"
+   ],
+   "tabella": [
+    {
+     "voce": "Reazione",
+     "valore": "1 per round, ricarica a inizio turno"
+    },
+    {
+     "voce": "Azioni leggendarie",
+     "valore": "tipico 3 per round"
+    },
+    {
+     "voce": "Resistenze leggendarie",
+     "valore": "tipico 3 al giorno"
+    }
+   ]
+  },
+  {
+   "id": "trappole-danni",
+   "categoria": "Pericoli",
+   "titolo": "Trappole e danni improvvisati",
+   "corpo": "Quando improvvisi un pericolo (caduta, trappola, fuoco, crollo), scegli la gravità in base al livello del gruppo: lieve punisce, pericolosa fa paura, mortale può uccidere un personaggio ferito. Dai sempre un indizio prima e una via d'uscita dopo: il tiro salvezza dimezza o evita, secondo la scena.\nUsa i dadi di Braciere con un nome al tiro, ad esempio «Trappola — dardi», e segna i più importanti con la stella.",
+   "tag": [
+    "trappola",
+    "pericolo",
+    "danno",
+    "improvvisato",
+    "caduta"
+   ],
+   "tabella": [
+    {
+     "voce": "Livelli 1-4",
+     "valore": "lieve 1d10 · pericoloso 2d10 · mortale 4d10"
+    },
+    {
+     "voce": "Livelli 5-10",
+     "valore": "lieve 2d10 · pericoloso 4d10 · mortale 10d10"
+    },
+    {
+     "voce": "Livelli 11-16",
+     "valore": "lieve 4d10 · pericoloso 10d10 · mortale 18d10"
+    },
+    {
+     "voce": "Livelli 17-20",
+     "valore": "lieve 10d10 · pericoloso 18d10 · mortale 24d10"
+    }
+   ]
+  },
+  {
+   "id": "sintonia-oggetti",
+   "categoria": "Soldi e prezzi",
+   "titolo": "Sintonia e oggetti magici in negozio",
+   "corpo": "Un personaggio può essere sintonizzato con al massimo 3 oggetti magici alla volta: la sintonia richiede un riposo breve a contatto con l'oggetto. In negozio, gli oggetti comuni si trovano in città, i rari solo da mercanti specializzati o su commissione, i molto rari quasi mai in vendita: diventano ricompense, favori o bottino.\nPrezzi pratici da tavolo: comune 50-100 mo, non comune 101-500 mo, raro 501-5.000 mo, molto raro 5.001-50.000 mo. Il tuo mondo, le tue regole.",
+   "tag": [
+    "sintonia",
+    "oggetti magici",
+    "negozio",
+    "prezzi",
+    "raro"
+   ],
+   "tabella": [
+    {
+     "voce": "Comune",
+     "valore": "50-100 mo"
+    },
+    {
+     "voce": "Non comune",
+     "valore": "101-500 mo"
+    },
+    {
+     "voce": "Raro",
+     "valore": "501-5.000 mo"
+    },
+    {
+     "voce": "Molto raro",
+     "valore": "5.001-50.000 mo"
+    },
+    {
+     "voce": "Sintonia",
+     "valore": "max 3 oggetti, riposo breve"
+    }
+   ]
+  },
+  {
+   "id": "srd-2024-termini",
+   "categoria": "Regole",
+   "titolo": "SRD 5.2.1 e termini 2024: cosa cambia al tavolo",
+   "corpo": "Lo SRD 5.2.1 ufficiale in italiano (CC-BY 4.0) aggiorna nomi e termini alle regole 2024. Braciere mantiene per ora nomi e dati SRD 5.1 con descrizioni riscritte, per non rompere preferiti e campagne esistenti: al tavolo puoi usare i termini 2024 come sinonimi senza cambiare le schede.\nSe un nome non torna tra manuale e app, cerca per effetto o per livello: la ricerca di Braciere copre titolo, categoria e testo.",
+   "tag": [
+    "srd",
+    "2024",
+    "termini",
+    "5.2.1",
+    "regole"
+   ],
+   "tabella": [
+    {
+     "voce": "Dati in app",
+     "valore": "SRD 5.1, descrizioni riscritte"
+    },
+    {
+     "voce": "SRD 5.2.1 IT",
+     "valore": "ufficiale, CC-BY 4.0"
+    },
+    {
+     "voce": "Preferiti e campagne",
+     "valore": "invariati"
+    }
+   ]
+  }
+ ],
+ "magieExtra43": [
+  [
+   "Lancia di Ghiaccio",
+   "1",
+   "Evocazione",
+   "Druido, Mago, Stregone",
+   "1 azione",
+   "18 m",
+   "Istantanea",
+   "V, S",
+   "3d6",
+   "Un dardo di ghiaccio perfora un bersaglio: 3d6 danni da freddo e la sua velocità scende di 1,5 m fino al tuo prossimo turno.",
+   "",
+   "+1d6 per ogni slot oltre il 1°",
+   "Homebrew"
+  ],
+  [
+   "Scudo di Cenere",
+   "2",
+   "Abiurazione",
+   "Chierico, Mago, Paladino",
+   "1 reazione",
+   "Personale",
+   "1 turno",
+   "V, S",
+   "",
+   "Una corazza di cenere incandescente ti avvolge: ottieni +2 alla Classe Armatura e resistenza ai danni da fuoco fino all'inizio del tuo prossimo turno.",
+   "",
+   "",
+   "Homebrew"
+  ],
+  [
+   "Passo d'Ombra",
+   "2",
+   "Trasmutazione",
+   "Ranger, Stregone, Warlock",
+   "1 azione bonus",
+   "9 m",
+   "Istantanea",
+   "V",
+   "",
+   "Ti dissolvi in un'ombra e riemergi in uno spazio libero che vedi entro 9 m. Non provoca attacchi di opportunità e puoi farlo anche se sei afferrato.",
+   "",
+   "",
+   "Homebrew"
+  ],
+  [
+   "Maledizione del Verme",
+   "3",
+   "Necromanzia",
+   "Chierico, Mago, Warlock",
+   "1 azione",
+   "18 m",
+   "Conc. 1 min",
+   "V, S, M",
+   "3d8",
+   "Il bersaglio è avvolto da vermi spettrali: TS su Costituzione CD del tuo incantesimo, 3d8 danni necrotici e svantaggio ai tiri per colpire finché mantieni la concentrazione.",
+   "C",
+   "+1d8 per ogni slot oltre il 3°",
+   "Homebrew"
+  ],
+  [
+   "Tempesta di Saette",
+   "5",
+   "Evocazione",
+   "Druido, Mago, Stregone",
+   "1 azione",
+   "36 m",
+   "Istantanea",
+   "V, S",
+   "8d6",
+   "Una raffica di fulmini si abbatte su un'area di 6 m di raggio: TS su Destrezza CD del tuo incantesimo, 8d6 danni da fulmine (metà con successo).",
+   "",
+   "+1d6 per ogni slot oltre il 5°",
+   "Homebrew"
+  ],
+  [
+   "Bocciolo di Vita",
+   "1",
+   "Divinazione",
+   "Chierico, Druido",
+   "1 azione",
+   "Contatto",
+   "Istantanea",
+   "V, S",
+   "1d8+3",
+   "Un germoglio luminoso guarisce 1d8+3 punti vita di una creatura consenziente; se era a 0 PV si stabilizza e si risveglia con 1 PV.",
+   "",
+   "",
+   "Homebrew"
+  ]
+ ]
+}

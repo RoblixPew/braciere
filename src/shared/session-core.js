@@ -1,43 +1,56 @@
-/* Braciere 4.3 — nucleo condiviso della sessione giocatori.
+/* Braciere — nucleo condiviso della sessione giocatori.
    Unica fonte per protocollo, codici, peer-id derivato dal codice,
-   configurazione ICE/TURN, invito con relay e diagnostica sanificata.
+   collegamento diretto, stato host e diagnostica sanificata.
    Incluso nel frontend principale dal build e caricato come script
    dalla pagina Sessione autonoma; in Node è un modulo CommonJS usato
    anche dai moduli puri/test.
 
-   Verità di rete (audit 4.3): su reti diverse con CGNAT serve un
-   relay TURN vero. I TURN gratuiti noti (OpenRelay/Metered e PeerJS)
-   risultano morti sulle reti provate: restano in lista SOLO come
-   ultimo ripiego dichiarato inaffidabile, mai come promessa. Il relay
-   affidabile è quello dedicato (endpoint HTTPS che fornisce
-   credenziali temporanee, es. Worker Cloudflare): se è configurato
-   non viene MAI scartato da nessuna strategia, nemmeno dalla
-   «predefinita PeerJS». */
+   Collegamento diretto zero-config (5.0, richiesta Mauro): WebRTC
+   peer-to-peer, PeerJS pubblico solo segnalazione (far incontrare i
+   dispositivi, nessun account), STUN solo scoperta degli indirizzi.
+   Nessun TURN obbligatorio e nessuna impostazione relay per
+   l'utente: niente account Cloudflare, chiavi o endpoint da
+   incollare. I TURN gratuiti noti risultano morti sulle reti provate
+   (errori 701, nessun candidato relay): non sono un fallback
+   zero-config vero, quindi non stanno in lista e non vengono
+   promessi. Se il diretto non passa (NAT simmetrico/CGNAT), l'errore
+   è chiaro con alternative stessa Wi-Fi/hotspot/riprova. Un
+   giocatore 4.x che porta un suo candidato relay può comunque
+   accoppiarsi con host/srflx di questo lato: compatibilità sul filo
+   invariata (protocollo v1, peer-id dal codice, hello). */
 (function (global) {
   "use strict";
 
-  var VERSION = "4.3.0";
+  var VERSION = "5.0.0";
   var PROTO = 1;
   var CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   var CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$/;
   var TURN_ENDPOINT_KEY = "braciere-turn-endpoint-v1";
   var TURN_ENDPOINTS_V2_KEY = "braciere-turn-endpoints-v2";
   var TURN_CONFIG_KEY = "braciere-turn-config-v1";
-  var TURN_CACHE_TTL_MS = 10 * 60 * 1000;
-  /* Fetch endpoint in parallelo con timeout breve: un endpoint lento
-     non deve ritardare l'avvio sessione di parecchi secondi. */
-  var TURN_FETCH_TIMEOUT_MS = 3500;
-  /* Etichetta UNICA del box relay su ogni superficie (DM, giocatore
-     app principale, pagina Sessione): stesso nome ovunque, così le
-     istruzioni a voce combaciano con ciò che si vede. */
-  var RELAY_LABEL =
-    "Relay per rete mobile (consigliato per giocare da telefono)";
-  var ICE_MODE_NAMES = ["normale", "relay forzato",
-                        "ultimo tentativo"];
-  /* Host TURN gratuiti dichiarati inaffidabili (audit 4.3: nessun
-     candidato relay sulle reti provate, errori 701). Con un relay
-     dedicato attivo escono dalla lista; senza, restano ultimi. */
+  /* Chiavi legacy relay: solo per pulizia, mai lette per collegarsi. */
+  /* Etichetta storica del box relay, tenuta solo come alias
+     compatibilità: nessuna superficie chiede più di impostare un
+     relay, il collegamento è diretto e senza configurazione. */
+  var RELAY_LABEL = "Collegamento diretto (nessuna impostazione)";
+  /* Strategie giocatore: tutte dirette (host/srflx via STUN), cambia
+     solo la raccolta. Mai solo-relay, mai predefinita PeerJS con
+     TURN morti dentro. */
+  var ICE_MODE_NAMES = ["diretta", "diretta (nuova raccolta)",
+                        "diretta (STUN singolo)"];
+  /* Host TURN gratuiti dichiarati morti sulle reti provate: restano
+     riconosciuti per diagnostica/compatibilità, mai in lista ICE. */
   var DEAD_TURN_HOSTS = ["openrelay.metered.ca", "turn.peerjs.com"];
+  /* Stato host unico (specchio Rust braciere-net motore): ack fresco
+     = vivo; oltre 30 s Degradata, oltre 90 s Recupero (invito non
+     valido, Avvia raggiungibile), oltre 180 s scadenza dura Chiusa
+     con pulizia. Mai «forse chiusa» permanente. */
+  var HOST_LIVE_MS = 15000;
+  var HOST_DEGRADATA_MS = 30000;
+  var HOST_RECUPERO_MS = 90000;
+  var HOST_SCADENZA_MS = 180000;
+  var HOST_STATI = ["chiusa", "avvio", "attiva", "degradata",
+                    "chiusura", "recupero"];
 
   function isNum(v) { return typeof v === "number" && isFinite(v); }
   function clamp(v, a, b) {
@@ -90,7 +103,12 @@
     return Promise.resolve("braciere2-" + parts.join("").slice(0, 40));
   }
 
-  /* ---------- endpoint relay: validazione e storage ---------- */
+  /* ---------- relay legacy: neutralizzato, mai configurazione ----
+     Le chiavi endpoint delle versioni precedenti possono restare
+     nello storage: non vengono lette per collegarsi, non compaiono
+     in UI e un invito vecchio con &relay= resta valido per il solo
+     codice. Le funzioni sotto tengono le firme storiche per i
+     chiamanti 4.x, ma non impostano nulla. */
   function isHttpsUrl(v) {
     if (typeof v !== "string") return false;
     v = v.trim();
@@ -101,9 +119,6 @@
       return u.protocol === "https:" && !!u.hostname;
     } catch (e) { return false; }
   }
-  /* Un endpoint è «pubblico» (propagabile in QR/link invito) solo se
-     non porta segreti: niente userinfo, niente chiavi/token in query.
-     L'URL del Worker è pubblico per design; una chiave API no. */
   function isPublicRelayUrl(v) {
     if (!isHttpsUrl(v)) return false;
     try {
@@ -132,84 +147,40 @@
     try { return storage ? (storage.getItem(key) || "") : ""; }
     catch (e) { return ""; }
   }
-  function turnEndpoints(storage, opts) {
-    opts = opts || {};
-    var list = [];
-    var raw = storageGet(storage, TURN_ENDPOINTS_V2_KEY);
-    if (raw) {
-      try {
-        var manual = JSON.parse(raw);
-        if (Array.isArray(manual)) list = normalizeEndpoints(manual, 3);
-      } catch (e) {}
-    }
-    if (!list.length) {
-      var legacy = storageGet(storage, TURN_ENDPOINT_KEY);
-      if (legacy) list = normalizeEndpoints([legacy], 3);
-    }
-    return list.slice(0, opts.max || 3);
-  }
-  function turnEndpoint(storage) {
-    var list = turnEndpoints(storage, { max: 1 });
-    return list[0] || "";
-  }
-  /* Salva la lista endpoint su entrambe le chiavi (v2 + legacy col
-     primario): ogni superficie legge lo stesso valore. */
-  function saveTurnEndpoints(storage, list) {
-    var clean = normalizeEndpoints(list, 3);
+  /* Nessun endpoint da leggere: il diretto non si configura. */
+  function turnEndpoints() { return []; }
+  function turnEndpoint() { return ""; }
+  /* Salvare un relay non è più un'azione dell'utente: pulisce le
+     chiavi legacy e dichiara lista vuota. */
+  function saveTurnEndpoints(storage) {
     try {
       if (storage) {
-        if (clean.length) {
-          storage.setItem(TURN_ENDPOINTS_V2_KEY, JSON.stringify(clean));
-          storage.setItem(TURN_ENDPOINT_KEY, clean[0]);
-        } else {
-          storage.removeItem(TURN_ENDPOINTS_V2_KEY);
-          storage.removeItem(TURN_ENDPOINT_KEY);
-        }
+        storage.removeItem(TURN_ENDPOINTS_V2_KEY);
+        storage.removeItem(TURN_ENDPOINT_KEY);
+        storage.removeItem(TURN_CONFIG_KEY);
       }
     } catch (e) {}
-    return clean;
+    return [];
   }
-  function hasDedicatedRelayConfig(storage) {
-    return turnEndpoints(storage).length > 0 ||
-      !!storageGet(storage, TURN_CONFIG_KEY);
+  function hasDedicatedRelayConfig() { return false; }
+  function pulisciConfigRelayLegacy(storage) {
+    return saveTurnEndpoints(storage);
   }
 
-  /* ---------- invito: codice + relay pubblico nel link/QR ---------- */
-  /* Formato: #join=CODICE&relay=<url-encoded>. Il relay viaggia solo
-     se pubblico (vedi isPublicRelayUrl): chi inquadra il QR si ritrova
-     il relay già impostato, senza copiarlo a mano. */
-  function buildInviteLink(base, code, relay) {
+  /* ---------- invito: solo codice, nessun relay nel link/QR ------ */
+  function buildInviteLink(base, code) {
     var c = formatCode(code);
     if (!c) return "";
-    var link = String(base || "") + c;
-    if (relay && isPublicRelayUrl(relay))
-      link += "&relay=" + encodeURIComponent(String(relay).trim());
-    return link;
+    return String(base || "") + c;
   }
+  /* Inviti 4.x con &relay=…: il codice resta valido, il parametro
+     relay viene ignorato (mai salvato, mai usato). */
   function parseInvite(text) {
-    var raw = String(text || "");
-    var out = { code: parseCodeFromText(raw), relay: "" };
-    var m = raw.match(/[?&#]relay=([^&\s"'<>]+)/i);
-    if (m) {
-      var decoded = "";
-      try { decoded = decodeURIComponent(m[1]); }
-      catch (e) { decoded = m[1]; }
-      if (isPublicRelayUrl(decoded)) out.relay = decoded.trim();
-    }
-    return out;
+    return { code: parseCodeFromText(String(text || "")), relay: "" };
   }
-  /* Applica il relay di un invito allo storage (se pubblico e diverso
-     dal primario attuale lo mette in testa, conservando le riserve).
-     Ritorna l'endpoint applicato o "". */
-  function applyInviteRelay(storage, relay) {
-    if (!relay || !isPublicRelayUrl(relay)) return "";
-    var current = turnEndpoints(storage);
-    if (current[0] === relay) return relay;
-    saveTurnEndpoints(storage, [relay].concat(current));
-    return relay;
-  }
+  function applyInviteRelay() { return ""; }
 
-  /* ---------- ICE: lista base, morti ultimi, dedicato mai scartato -- */
+  /* ---------- ICE diretto: STUN solo scoperta indirizzi ---------- */
   function iceUrlHost(url) {
     var m = /^(?:stun|turn|turns):([^:/?]+)/i.exec(String(url || ""));
     return m ? m[1].toLowerCase() : "";
@@ -221,27 +192,18 @@
       return host === h || host.slice(-(h.length + 1)) === "." + h;
     });
   }
-  function baseIceServers() {
-    return [
-      { urls: ["stun:stun.l.google.com:19302",
-               "stun:stun1.l.google.com:19302",
-               "stun:stun.cloudflare.com:3478"] },
-      /* Relay gratuiti dichiarati INAFFIDABILI (audit 4.3): restano
-         ultimi come ripiego estremo quando non c'è un relay dedicato.
-         Con il dedicato attivo vengono rimossi (composeIceServers). */
-      { urls: ["turn:eu-0.turn.peerjs.com:3478",
-               "turn:us-0.turn.peerjs.com:3478",
-               "turn:eu-0.turn.peerjs.com:3478?transport=tcp",
-               "turn:us-0.turn.peerjs.com:3478?transport=tcp"],
-        username: "peerjs", credential: "peerjsp" },
-      { urls: ["turn:openrelay.metered.ca:80",
-               "turn:openrelay.metered.ca:443",
-               "turn:openrelay.metered.ca:80?transport=tcp",
-               "turn:openrelay.metered.ca:443?transport=tcp",
-               "turns:openrelay.metered.ca:443?transport=tcp"],
-        username: "openrelayproject", credential: "openrelayproject" }
-    ];
+  function stunServers(mode) {
+    if (mode === 1)
+      return [{ urls: ["stun:stun.cloudflare.com:3478",
+                       "stun:stun.l.google.com:19302",
+                       "stun:stun1.l.google.com:19302"] }];
+    if (mode === 2)
+      return [{ urls: ["stun:stun.l.google.com:19302"] }];
+    return [{ urls: ["stun:stun.l.google.com:19302",
+                     "stun:stun1.l.google.com:19302",
+                     "stun:stun.cloudflare.com:3478"] }];
   }
+  function baseIceServers() { return stunServers(0); }
   function sanitizeIceServers(list) {
     if (!Array.isArray(list)) return [];
     var out = [];
@@ -279,31 +241,18 @@
       });
     });
   }
-  /* Compone la lista ICE di un tentativo:
-     - relay dedicato presente: dedicato + STUN, morti rimossi;
-     - nessun dedicato: eventuali extra + base (morti ultimi). */
+  /* Compone la lista ICE diretta: eventuali extra vengono filtrati
+     a soli STUN (un TURN arrivato da configurazione legacy non
+     entra), senza extra valgono gli STUN di serie. */
   function composeIceServers(extra) {
-    extra = sanitizeIceServers(extra || []);
-    var base = baseIceServers();
-    if (!hasDedicatedTurn(extra)) return extra.concat(base);
-    var stunOnly = base.map(function (srv) {
+    var stunOnly = sanitizeIceServers(extra || []).map(function (srv) {
       var urls = serverUrls(srv).filter(function (u) {
-        return !isDeadTurnUrl(u);
+        return /^stun:/i.test(String(u || ""));
       });
-      if (!urls.length) return null;
-      var copy = { urls: urls };
-      if (srv.username) copy.username = srv.username;
-      if (srv.credential) copy.credential = srv.credential;
-      return copy;
+      return urls.length ? { urls: urls } : null;
     }).filter(Boolean);
-    return extra.concat(stunOnly);
+    return stunOnly.length ? stunOnly : baseIceServers();
   }
-
-  /* Credenziali TURN temporanee: config manuale locale oppure endpoint
-     HTTPS (tutti in parallelo, timeout breve, merge dedup). Formati:
-     {iceServers:[...]}, {iceServers:{urls,...}} (stile Cloudflare),
-     {urls,username,credential}. Fallimento = fallback dichiarato in
-     diagnostica, mai blocco del collegamento. */
   function extractIceServers(data) {
     if (!data || typeof data !== "object") return [];
     if (Array.isArray(data)) return sanitizeIceServers(data);
@@ -313,157 +262,31 @@
     if (data.urls) return sanitizeIceServers([data]);
     return [];
   }
+  /* Nessuna credenziale da chiedere: firma storica, esito vuoto. */
   function fetchTurnServers(opts) {
-    opts = opts || {};
-    var storage = opts.storage || global.localStorage;
-    var fetchFn = opts.fetchFn || global.fetch;
-    var cache = opts.cache || { at: 0, servers: [] };
-    var diag = typeof opts.onDiag === "function" ? opts.onDiag : function () {};
-    var manual = storageGet(storage, TURN_CONFIG_KEY);
-    if (manual) {
-      try {
-        var localList = extractIceServers(JSON.parse(manual));
-        if (localList.length) {
-          diag("Relay dedicato: configurazione locale (" +
-            localList.length + " server).");
-          return Promise.resolve(localList);
-        }
-      } catch (e) {}
-    }
-    var endpoints = turnEndpoints(storage, opts);
-    if (!endpoints.length) return Promise.resolve([]);
-    var cacheKey = endpoints.join("|");
-    if (cache.servers && cache.servers.length && cache.key === cacheKey &&
-        Date.now() - cache.at < (opts.cacheTtlMs || TURN_CACHE_TTL_MS) &&
-        (!cache.expiresAt || Date.now() < cache.expiresAt - 60000))
-      return Promise.resolve(cache.servers);
-    if (typeof fetchFn !== "function") return Promise.resolve([]);
-    var timeoutMs = opts.timeoutMs || TURN_FETCH_TIMEOUT_MS;
-    function tryOne(endpoint) {
-      var ctrl = (typeof global.AbortController !== "undefined")
-        ? new AbortController() : null;
-      var timer = ctrl ? setTimeout(function () { ctrl.abort(); },
-        timeoutMs) : null;
-      var promise;
-      try {
-        promise = fetchFn(endpoint, {
-          method: "GET", cache: "no-store", credentials: "omit",
-          signal: ctrl ? ctrl.signal : undefined
-        });
-      } catch (e) { promise = Promise.reject(e); }
-      return Promise.resolve(promise).then(function (r) {
-        if (timer) clearTimeout(timer);
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return r.json();
-      }).then(function (data) {
-        var list = extractIceServers(data);
-        if (!hasTurnUrl(list))
-          throw new Error("risposta senza server TURN validi");
-        var exp = 0;
-        if (data && typeof data.expiresAt === "number") exp = data.expiresAt;
-        else if (data && typeof data.ttl === "number")
-          exp = Date.now() + data.ttl * 1000;
-        return { servers: list, expiresAt: exp };
-      }).catch(function (err) {
-        if (timer) clearTimeout(timer);
-        throw err;
-      });
-    }
-    /* Parallelo: il tempo totale è quello dell'endpoint più lento
-       entro il timeout, non la somma. */
-    var settled = endpoints.map(function (ep) {
-      return tryOne(ep).then(
-        function (ok) { return { ok: true, value: ok }; },
-        function (err) { return { ok: false, error: err }; });
-    });
-    return Promise.all(settled).then(function (results) {
-      var servers = [], seen = {}, expiresAt = 0, okCount = 0;
-      results.forEach(function (r, i) {
-        if (r.ok) {
-          okCount++;
-          diag("Relay dedicato " + (i + 1) + "/" + endpoints.length +
-            ": credenziali ricevute (" + r.value.servers.length +
-            " server).");
-          if (r.value.expiresAt &&
-              (!expiresAt || r.value.expiresAt < expiresAt))
-            expiresAt = r.value.expiresAt;
-          r.value.servers.forEach(function (srv) {
-            var key = serverUrls(srv).join("|") + "|" +
-              (srv.username || "");
-            if (seen[key]) return;
-            seen[key] = 1;
-            servers.push(srv);
-          });
-        } else {
-          diag("Relay dedicato " + (i + 1) + "/" + endpoints.length +
-            " non utilizzabile (" +
-            (r.error && r.error.message ? r.error.message : "rete") +
-            ").");
-        }
-      });
-      if (!okCount) {
-        diag("Nessun relay dedicato utilizzabile: continuo con STUN + " +
-          "relay gratuiti dichiarati inaffidabili (su rete dati " +
-          "possono non bastare).");
-        return [];
-      }
-      cache.at = Date.now();
-      cache.key = cacheKey;
-      cache.servers = servers;
-      cache.expiresAt = expiresAt;
-      return servers;
-    });
+    var diag = opts && typeof opts.onDiag === "function"
+      ? opts.onDiag : null;
+    if (diag) diag("Collegamento diretto: nessun relay da " +
+      "configurare, STUN solo per scoprire gli indirizzi.");
+    return Promise.resolve([]);
   }
-
-  /* Strategia Peer giocatore: 0 normale (lista completa), 1 relay
-     forzato (solo TURN della lista completa), 2 ultimo tentativo.
-     PROTEZIONE (audit 4.3): la modalità 2 NON scarta mai un relay
-     dedicato: se le credenziali dedicate arrivano, diventa relay
-     forzato con la lista dedicata; se l'endpoint è configurato ma
-     non risponde, resta lista completa normale (riproverà a chiedere
-     credenziali). Solo senza nessuna configurazione dedicata la
-     modalità 2 è la predefinita PeerJS. */
-  function peerOptions(mode, opts) {
-    opts = opts || {};
-    var storage = opts.storage || global.localStorage;
-    var diag = typeof opts.onDiag === "function" ? opts.onDiag : function () {};
-    return fetchTurnServers(opts).then(function (extra) {
-      var dedicated = hasDedicatedTurn(extra);
-      var configured = dedicated || hasDedicatedRelayConfig(storage);
-      if (mode === 2 && !configured) return { debug: 0 };
-      var effective = mode;
-      if (mode === 2 && dedicated) {
-        effective = 1;
-        diag("Ultimo tentativo: relay dedicato presente, lo forzo " +
-          "invece della predefinita PeerJS (non va scartato).");
-      } else if (mode === 2 && configured) {
-        effective = 0;
-        diag("Ultimo tentativo: relay dedicato configurato ma non " +
-          "raggiunto, resto sulla lista completa (niente predefinita " +
-          "PeerJS che lo scarterebbe).");
-      }
-      if (dedicated)
-        diag("Relay dedicato attivo: relay gratuiti inaffidabili " +
-          "rimossi dalla lista ICE.");
-      var cfg = {
-        iceServers: composeIceServers(extra),
+  /* Opzioni Peer dirette, identiche in spirito su DM e giocatore:
+     segnalazione PeerJS zero-account, ICE host/srflx. Le strategie
+     1/2 variano raccolta/STUN, mai relay forzato. */
+  function peerOptions(mode) {
+    var m = mode === 1 || mode === 2 ? mode : 0;
+    return Promise.resolve({
+      debug: 0,
+      config: {
+        iceServers: stunServers(m),
         sdpSemantics: "unified-plan",
-        iceCandidatePoolSize: 4
-      };
-      if (effective === 1) cfg.iceTransportPolicy = "relay";
-      return { debug: 0, config: cfg };
+        iceCandidatePoolSize: m === 0 ? 4 : 0
+      }
     });
   }
-  /* DM: SEMPRE modalità 0 con lista completa. Il DM è il lato che
-     aspetta: restringere la sua lista (solo-relay coi TURN morti)
-     rende la sessione attiva ma irraggiungibile. L'escalation del DM
-     è solo su evidenza ICE (re-registrazione pulita), mai sul broker. */
-  function dmPeerOptions(opts) {
-    return peerOptions(0, opts);
-  }
-  /* Decisione retry DM (pura, testabile): un fallimento broker NON
-     cambia mai strategia; riprova in modalità 0 con attesa crescente,
-     poi si ferma con errore chiaro. */
+  /* DM: sempre strategia diretta completa (lato che aspetta). */
+  function dmPeerOptions() { return peerOptions(0); }
+  /* Decisione retry DM (pura): broker giù non cambia strategia. */
   function dmRetryDecision(opts) {
     opts = opts || {};
     var attempt = Math.max(1, Math.floor(opts.attempt) || 1);
@@ -474,15 +297,89 @@
     return { shouldRetry: true, mode: 0, exhausted: false,
              delayMs: Math.min(12000, 2000 * attempt) };
   }
-  /* Decisione strategia giocatore (pura): la modalità avanza solo su
-     evidenza ICE/canale, non su timeout broker o DM non trovato
-     (lì cambiare ICE non aiuta e brucia il tentativo relay). */
   function playerModeForAttempt(modeAttempts) {
     var n = Math.max(0, Math.floor(modeAttempts) || 0);
     return n % 3;
   }
   function modeAdvancesOnPhase(phase) {
     return phase === "ice" || phase === "canale";
+  }
+  /* Causa probabile del fallimento diretto + alternative, senza
+     chiedere configurazioni: testo unico per ogni superficie. */
+  function direttoFallitoTesto() {
+    return "Le due reti non si raggiungono in diretta " +
+      "(NAT simmetrico o CGNAT della rete dati): nessun relay da " +
+      "configurare e nessun account serve. Alternative: stessa " +
+      "rete Wi-Fi del DM, hotspot del telefono a cui si collega " +
+      "anche il DM, oppure riprova (a volte la seconda raccolta " +
+      "passa).";
+  }
+
+  /* ---------- stato host unico derivato da ack/età ----------------
+     Specchio esatto di braciere-net (motore::deriva_stato_host),
+     esposto anche dal ponte WASM come net.host.deriva: qui gira il
+     fallback JS identico quando il WASM non c'è ancora.
+     input: { locale, ackStato, ackEtaMs, sondaInCorso, sondaFallita }
+       locale: stato se l'host è QUESTA finestra, altrimenti null.
+       ackStato/ackEtaMs: ultimo ack dell'host (battito o pong).
+       sondaInCorso: all'avvio si sta verificando se l'host salvato
+         è vivo (un record persistito da solo non lo prova: kill del
+         processo → riapertura senza codice esposto).
+       sondaFallita: la verifica non ha avuto risposta.
+     output: { stato, invitoValido, avviaAbilitato, pulizia, etaMs } */
+  function normalizzaStatoHost(s) {
+    s = String(s || "").toLowerCase();
+    return HOST_STATI.indexOf(s) >= 0 ? s : null;
+  }
+  function derivaStatoHost(input) {
+    input = input || {};
+    var locale = normalizzaStatoHost(input.locale);
+    var eta = (typeof input.ackEtaMs === "number" &&
+               isFinite(input.ackEtaMs) && input.ackEtaMs >= 0)
+      ? Math.floor(input.ackEtaMs) : null;
+    function esito(stato, pulizia) {
+      return {
+        stato: stato,
+        invitoValido: stato === "attiva" || stato === "degradata",
+        avviaAbilitato: stato === "chiusa" || stato === "degradata" ||
+          stato === "recupero",
+        pulizia: !!pulizia,
+        etaMs: eta
+      };
+    }
+    if (locale && locale !== "chiusa") {
+      var proprio = esito(locale, false);
+      proprio.avviaAbilitato = locale === "recupero";
+      return proprio;
+    }
+    var ack = normalizzaStatoHost(input.ackStato);
+    if (!ack || eta === null) return esito("chiusa", !!ack);
+    if (ack === "chiusa" || ack === "chiusura")
+      return esito("chiusa", true);
+    if (eta > HOST_SCADENZA_MS) return esito("chiusa", true);
+    if (input.sondaFallita) return esito("chiusa", true);
+    if (input.sondaInCorso) return esito("recupero", false);
+    if (eta > HOST_RECUPERO_MS) return esito("recupero", false);
+    if (eta > HOST_DEGRADATA_MS) return esito("degradata", false);
+    return esito(ack === "recupero" ? "degradata" : ack, false);
+  }
+  function statoHostTesto(stato, etaMs) {
+    var eta = (typeof etaMs === "number" && isFinite(etaMs))
+      ? " (ultimo segnale " + Math.max(0, Math.round(etaMs / 1000)) +
+        " s fa)" : "";
+    switch (normalizzaStatoHost(stato) || "chiusa") {
+      case "avvio": return "Sessione in avvio…";
+      case "attiva": return "Sessione attiva" + eta;
+      case "degradata":
+        return "Sessione degradata: host lento a rispondere" + eta +
+          " — il codice può ancora funzionare, verifica prima di " +
+          "mandarlo.";
+      case "chiusura": return "Sessione in chiusura…";
+      case "recupero":
+        return "Host non raggiungibile" + eta + ": puoi avviare una " +
+          "nuova sessione da qui.";
+      default: return "Sessione chiusa.";
+    }
   }
 
   /* ---------- diagnostica sanificata (entrambi i lati) ---------- */
@@ -556,9 +453,9 @@
         "Braciere/il browser l'accesso alla rete (privata e " +
         "pubblica); una VPN attiva può bloccare la strada diretta.");
     if (info.platform === "Android" || info.platform === "iOS")
-      hints.push("Telefono su rete dati (CGNAT): senza relay " +
-        "dedicato la diretta spesso non passa; il QR/link del DM " +
-        "porta già il relay se è impostato.");
+      hints.push("Telefono su rete dati (CGNAT): la diretta può non " +
+        "passare; alternative senza configurazioni: stessa Wi-Fi " +
+        "del DM, hotspot del telefono, o riprova.");
     return hints;
   }
   function candidateSummary(counts) {
@@ -571,11 +468,13 @@
     if (counts.altro) parts.push("altro ×" + counts.altro);
     return parts.length ? parts.join(", ") : "nessun candidato ancora";
   }
-  /* Report copiabile unico per DM, giocatore e pagina Sessione.
+  /* Report copiabile unico per DM, giocatore e pagina Sessione:
+     percorso scelto (host/srflx/relay), tempi, causa del fallimento
+     diretto. Mai codici sessione, nomi, IP, credenziali o URL.
      opts: {side, version, surface, userAgent, tauri, webrtc, attempt,
-     mode, verdict:{title,advice}, steps:[{label,status,detail}],
-     candidates, candidateErrors:[{code,host}], selectedPair,
-     dedicatedRelay:bool, selfTest:[righe], logLines, secrets} */
+     mode, verdict:{title,advice}, steps:[{label,status,detail,at}],
+     startedAt, candidates, candidateErrors:[{code,host}],
+     selectedPair, selfTest:[righe], logLines, secrets} */
   function diagReport(opts) {
     opts = opts || {};
     var info = platformInfo(opts.userAgent, opts);
@@ -596,14 +495,22 @@
       lines.push("Tentativo: " + (opts.attempt || 0) +
         " · strategia ICE: " +
         (ICE_MODE_NAMES[opts.mode || 0] || opts.mode));
-    lines.push("Relay dedicato: " + (opts.dedicatedRelay
-      ? "configurato su questo dispositivo"
-      : "NON configurato (relay gratuiti dichiarati inaffidabili: " +
-        "su reti diverse/CGNAT può non bastare)"));
+    lines.push("Percorso: diretto WebRTC, segnalazione PeerJS " +
+      "zero-account, STUN solo scoperta indirizzi; nessun relay " +
+      "da configurare.");
+    if (typeof opts.startedAt === "number" && opts.startedAt > 0)
+      lines.push("Tempo dal primo tentativo: " +
+        Math.max(0, ((opts.now || Date.now()) - opts.startedAt) / 1000)
+          .toFixed(1) + " s.");
     if (Array.isArray(opts.steps) && opts.steps.length) {
       lines.push("Passi:");
       opts.steps.forEach(function (s) {
-        lines.push("  " + s.label + " — " + s.status +
+        var quando = (typeof s.at === "number" && s.at > 0 &&
+                      typeof opts.startedAt === "number" &&
+                      opts.startedAt > 0)
+          ? " [+" + Math.max(0, (s.at - opts.startedAt) / 1000)
+              .toFixed(1) + " s]" : "";
+        lines.push("  " + s.label + " — " + s.status + quando +
           (s.detail ? " (" + s.detail + ")" : ""));
       });
     }
@@ -613,10 +520,18 @@
         opts.candidateErrors.map(function (e) {
           return e.code + (e.host ? " da " + e.host : "");
         }).join("; ") + ".");
-    if (opts.selectedPair)
+    if (opts.selectedPair) {
+      var viaRelay = opts.selectedPair.local === "relay" ||
+        opts.selectedPair.remote === "relay";
       lines.push("Strada scelta: " + opts.selectedPair.local + " ↔ " +
         opts.selectedPair.remote + " via " +
-        opts.selectedPair.protocol + ".");
+        opts.selectedPair.protocol + (viaRelay
+          ? " (relay portato dal dispositivo 4.x collegato)"
+          : " (diretta)") + ".");
+    } else if (opts.verdict && /diretta|NAT|CGNAT/i.test(
+                 (opts.verdict.title || "") + " " +
+                 (opts.verdict.advice || "")))
+      lines.push("Causa fallimento diretto: " + direttoFallitoTesto());
     if (Array.isArray(opts.selfTest) && opts.selfTest.length) {
       lines.push("Autoverifica:");
       opts.selfTest.forEach(function (l) { lines.push("  " + l); });
@@ -690,6 +605,164 @@
     });
   }
 
+  /* ---------- vista giocatori: inquadratura e leggibilità ----------
+     Logica pura condivisa da pagina Sessione (web/Android) e finestra
+     giocatori desktop: stessa inquadratura ovunque. Lavora SOLO sullo
+     snapshot già sanificato per quel giocatore (pedine visibili, forme
+     di nebbia già inviate): inquadrare non rivela nulla di nascosto,
+     perché bbox e pedine usate sono già in mano al giocatore. */
+
+  /* Condizioni con effetto vero sulla vista (specchio del core Rust,
+     combattimento.rs: vede=false per accecato/pietrificato/svenuto). */
+  var CONDIZIONI_OSCURANTI = ["accecato", "pietrificato", "svenuto",
+                              "privo di sensi"];
+  function vistaOscurataGiocatori(snap) {
+    var conds = snap && snap.you && snap.you.sheet &&
+      Array.isArray(snap.you.sheet.conditions)
+      ? snap.you.sheet.conditions : [];
+    return conds.some(function (c) {
+      return CONDIZIONI_OSCURANTI.indexOf(
+        String(c || "").trim().toLowerCase()) >= 0;
+    });
+  }
+  /* Identità della vista: cambia a cambio mappa E a cambio piano
+     (il nome mappa contiene già il piano, floor.id lo rende esplicito
+     quando viaggia). A chiave nuova si reinquadra da capo. */
+  function chiaveVistaGiocatori(snap) {
+    var m = (snap && snap.map) || {};
+    var f = (snap && snap.floor) || {};
+    return [m.type || "", m.name || "", m.w || 0, m.h || 0,
+            m.seed || 0, f.id || "", f.level == null ? "" : f.level
+           ].join("|");
+  }
+  function formaBBox(shape) {
+    if (!shape || typeof shape !== "object") return null;
+    if (shape.type === "rect" && isNum(shape.x) && isNum(shape.y) &&
+        isNum(shape.w) && isNum(shape.h) && shape.w > 0 && shape.h > 0)
+      return { x0: shape.x, y0: shape.y,
+               x1: shape.x + shape.w, y1: shape.y + shape.h };
+    if (shape.type === "circle" && isNum(shape.x) && isNum(shape.y) &&
+        isNum(shape.r) && shape.r > 0)
+      return { x0: shape.x - shape.r, y0: shape.y - shape.r,
+               x1: shape.x + shape.r, y1: shape.y + shape.r };
+    if (shape.type === "cells" && Array.isArray(shape.runs)) {
+      var cell = clamp(shape.cell || 25, 4, 400), box = null;
+      shape.runs.forEach(function (r) {
+        if (!Array.isArray(r) || r.length < 3) return;
+        var b = { x0: Math.min(r[1], r[2]) * cell, y0: r[0] * cell,
+                  x1: (Math.max(r[1], r[2]) + 1) * cell,
+                  y1: (r[0] + 1) * cell };
+        box = box ? unisciBBox(box, b) : b;
+      });
+      return box;
+    }
+    return null;
+  }
+  function unisciBBox(a, b) {
+    return { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0),
+             x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) };
+  }
+  function bboxContiene(a, b) {
+    return a.x0 <= b.x0 && a.y0 <= b.y0 && a.x1 >= b.x1 && a.y1 >= b.y1;
+  }
+  /* Area rivelata dalla nebbia: unione delle forme reveal non
+     ricoperte per intero da un hide successivo. Senza nebbia
+     ritorna null (= tutta la mappa è in vista, decide il gruppo). */
+  function areaRivelataGiocatori(snap) {
+    var fog = snap && snap.fog;
+    if (!fog || fog.mode !== "fog") return null;
+    var reveals = [], hides = [];
+    (Array.isArray(fog.ops) ? fog.ops : []).forEach(function (op, i) {
+      var b = op && formaBBox(op.shape);
+      if (!b) return;
+      if (op.op === "reveal") reveals.push({ box: b, i: i });
+      else if (op.op === "hide") hides.push({ box: b, i: i });
+    });
+    var box = null;
+    reveals.forEach(function (r) {
+      var ricoperta = hides.some(function (h) {
+        return h.i > r.i && bboxContiene(h.box, r.box);
+      });
+      if (!ricoperta) box = box ? unisciBBox(box, r.box) : r.box;
+    });
+    return box;
+  }
+  /* Inquadratura protagonista: area rivelata + pedine del gruppo,
+     con margine. Ritorna {scale, ox, oy, motivo, bbox} per un
+     viewport cw×ch, oppure null se il viewport non è misurabile.
+     - gruppo sparso / mappa enorme: se il quadretto scenderebbe
+       sotto la leggibilità e c'è una pedina propria, si centra su
+       di lei a quadretto leggibile (il resto si raggiunge col pan);
+     - vista oscurata: centrata sulla propria pedina, niente altro;
+     - niente rivelato e niente pedine: tutta la mappa (motivo
+       "vuota"), mai uno zoom inventato su dati che non ci sono. */
+  function inquadraturaGiocatori(snap, cw, ch) {
+    if (!snap || !snap.map || !isNum(cw) || !isNum(ch) ||
+        cw < 40 || ch < 40) return null;
+    var ws = { w: Math.max(100, snap.map.w || 1600),
+               h: Math.max(100, snap.map.h || 1100) };
+    var grid = clamp(snap.grid && snap.grid.size || 50, 10, 400);
+    var tokens = (Array.isArray(snap.tokens) ? snap.tokens : [])
+      .filter(function (t) {
+        return t && isNum(t.x) && isNum(t.y);
+      });
+    var ownId = snap.you && snap.you.charId;
+    var own = ownId ? tokens.filter(function (t) {
+      return t.id === ownId;
+    })[0] || null : null;
+    var gruppo = tokens.filter(function (t) {
+      return t.isChar || (ownId && t.id === ownId);
+    });
+    if (!gruppo.length) gruppo = tokens;
+
+    function centra(box, motivo, scalaMinima) {
+      var bw = Math.max(1, box.x1 - box.x0);
+      var bh = Math.max(1, box.y1 - box.y0);
+      var scale = clamp(Math.min(cw / bw, ch / bh), 0.06, 2.5);
+      if (scalaMinima) scale = Math.max(scale, scalaMinima);
+      return {
+        scale: scale,
+        ox: cw / 2 - (box.x0 + box.x1) / 2 * scale,
+        oy: ch / 2 - (box.y0 + box.y1) / 2 * scale,
+        motivo: motivo, bbox: box
+      };
+    }
+    function intornoA(tok, celle, motivo) {
+      var r = grid * celle;
+      return centra({ x0: tok.x - r, y0: tok.y - r,
+                      x1: tok.x + r, y1: tok.y + r }, motivo,
+                    clamp(44 / grid, 0.35, 2.5));
+    }
+
+    if (vistaOscurataGiocatori(snap) && own)
+      return intornoA(own, 3, "oscurata");
+
+    var box = areaRivelataGiocatori(snap);
+    var motivo = box ? "rivelata+gruppo" : "gruppo";
+    gruppo.forEach(function (t) {
+      var b = { x0: t.x - grid / 2, y0: t.y - grid / 2,
+                x1: t.x + grid / 2, y1: t.y + grid / 2 };
+      box = box ? unisciBBox(box, b) : b;
+    });
+    if (!box)
+      return centra({ x0: 0, y0: 0, x1: ws.w, y1: ws.h }, "vuota");
+
+    /* margine sensato: almeno un quadretto e mezzo, poi l'8% */
+    var padX = Math.max(grid * 1.5, (box.x1 - box.x0) * 0.08);
+    var padY = Math.max(grid * 1.5, (box.y1 - box.y0) * 0.08);
+    box = {
+      x0: Math.max(-grid / 2, box.x0 - padX),
+      y0: Math.max(-grid / 2, box.y0 - padY),
+      x1: Math.min(ws.w + grid / 2, box.x1 + padX),
+      y1: Math.min(ws.h + grid / 2, box.y1 + padY)
+    };
+    var fit = centra(box, motivo);
+    /* leggibilità: quadretto sotto ~24px a schermo = pedine illeggibili */
+    if (own && grid * fit.scale < 24)
+      return intornoA(own, 5, "propria-gruppo-sparso");
+    return fit;
+  }
+
   var api = {
     VERSION: VERSION, PROTO: PROTO, CODE_ALPHABET: CODE_ALPHABET,
     CODE_RE: CODE_RE, RELAY_LABEL: RELAY_LABEL,
@@ -716,9 +789,21 @@
     dmPeerOptions: dmPeerOptions, dmRetryDecision: dmRetryDecision,
     playerModeForAttempt: playerModeForAttempt,
     modeAdvancesOnPhase: modeAdvancesOnPhase,
+    direttoFallitoTesto: direttoFallitoTesto,
+    pulisciConfigRelayLegacy: pulisciConfigRelayLegacy,
+    HOST_LIVE_MS: HOST_LIVE_MS, HOST_DEGRADATA_MS: HOST_DEGRADATA_MS,
+    HOST_RECUPERO_MS: HOST_RECUPERO_MS,
+    HOST_SCADENZA_MS: HOST_SCADENZA_MS, HOST_STATI: HOST_STATI,
+    normalizzaStatoHost: normalizzaStatoHost,
+    derivaStatoHost: derivaStatoHost, statoHostTesto: statoHostTesto,
     sanitizeDiagText: sanitizeDiagText, platformInfo: platformInfo,
     platformHints: platformHints, candidateSummary: candidateSummary,
     diagReport: diagReport, gatherIceCandidates: gatherIceCandidates,
+    CONDIZIONI_OSCURANTI: CONDIZIONI_OSCURANTI,
+    vistaOscurataGiocatori: vistaOscurataGiocatori,
+    chiaveVistaGiocatori: chiaveVistaGiocatori,
+    areaRivelataGiocatori: areaRivelataGiocatori,
+    inquadraturaGiocatori: inquadraturaGiocatori,
     isNum: isNum, clamp: clamp
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

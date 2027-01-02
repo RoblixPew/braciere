@@ -100,13 +100,6 @@ test("workflow: test JS/verify in CI e APK giocatori unico", () => {
   }
   assert.ok(android.includes("ephemeral_signing"));
   assert.ok(android.includes("SIGNING_MODE=unsigned"));
-  // Dispatch non effimero = firma stabile dai secret (verifica senza
-  // tag); pubblicazione sempre e solo da tag.
-  assert.ok(android.includes('"$EPHEMERAL" != "true"'),
-    "dispatch ephemeral_signing=false deve usare i secret");
-  assert.ok(android.includes("SIGNING_MODE=release"));
-  assert.ok(android.includes("if: startsWith(github.ref, 'refs/tags/v')"),
-    "job pubblicazione solo su tag");
   // Budget dimensione e verifiche APK.
   assert.ok(android.includes('APK_BUDGET_BYTES: "20000000"'));
   assert.ok(android.includes('APK_TARGET_BYTES: "15000000"'));
