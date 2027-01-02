@@ -78,7 +78,11 @@ menu **⋮ → Installa app**).
 - **Prova manuale**: `workflow_dispatch` con
   `ephemeral_signing=true` produce un APK firmato con keystore
   effimero (warning esplicito, nome `-effimero`, mai in release);
-  per aggiornare può servire disinstallare.
+  per aggiornare può servire disinstallare. Con
+  `ephemeral_signing=false` usa invece la firma stabile dai secret
+  (tutti e 4 obbligatori, senza il workflow fallisce): serve a
+  verificare i secret senza creare tag o release, l'APK firmato
+  resta solo come artifact e la pubblicazione resta solo da tag.
 - **Push/PR**: APK non firmato, solo verifica di compilazione.
 
 Per generare la chiave definitiva (una tantum, sul proprio PC):
