@@ -3345,6 +3345,12 @@ struct WindowClosedEvent {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Helper aggiornamento (4.3.0): copia dell'eseguibile fuori dal
+    // bundle, lanciata da install_update_and_restart. Installa e
+    // riapre Braciere senza avviare Tauri né la single-instance.
+    if let Some(code) = update::run_update_helper_if_requested() {
+        std::process::exit(code);
+    }
     let builder = tauri::Builder::default();
 
     // Una sola istanza: un secondo doppio clic su un file .braciere

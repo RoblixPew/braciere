@@ -13,11 +13,14 @@
   };
   var PREF_KEY = "braciere-impostazioni-v1";
   var THEME_KEY = "braciere-tema-v1";
+  /* 4.3: «Sessione e iniziativa» è una sezione sola; la vecchia
+     voce «Iniziativa» separata non esiste più (alias migrato sotto). */
   var SECTIONS = [
     ["mappa","Mappa"],["schede","Schede"],["mostri","Mostri"],
-    ["dadi","Dadi"],["iniziativa","Iniziativa"],["sessione","Sessione"],
+    ["dadi","Dadi"],["sessione","Sessione e iniziativa"],
     ["incantesimi","Magie"],["archivio","Archivio"],["diario","Diario"],
     ["guida","Guida DM"],["impostazioni","Impostazioni"]];
+  var SECTION_ALIASES = { iniziativa: "sessione" };
   var DEFAULTS = {
     accent: "", bg: "", contrast: false, motion: false,
     tokenScale: 100, tokenName: 11, side: "destra", sideW: 452,
@@ -31,14 +34,24 @@
         out[k] = p[k] != null ? p[k] : DEFAULTS[k];
       });
       var known = SECTIONS.map(function(s){ return s[0]; });
-      out.hiddenSections = Array.isArray(out.hiddenSections)
-        ? out.hiddenSections.filter(function(x){ return known.indexOf(x) >= 0; })
-        : [];
-      if(!Array.isArray(out.sectionOrder) ||
-         out.sectionOrder.length !== SECTIONS.length ||
-         out.sectionOrder.some(function(x){ return known.indexOf(x) < 0; }) ||
-         new Set(out.sectionOrder).size !== SECTIONS.length)
-        out.sectionOrder = DEFAULTS.sectionOrder.slice();
+      /* Migrazione alias (4.3: iniziativa -> sessione) senza perdere
+         le preferenze salvate: l'alias prende la posizione della
+         voce vecchia, i duplicati cadono, le sezioni nuove o
+         mancanti si aggiungono in coda nell'ordine predefinito. */
+      var migrateSections = function(list){
+        var seen = {}, migrated = [];
+        (Array.isArray(list) ? list : []).forEach(function(x){
+          var name = SECTION_ALIASES[x] || x;
+          if(known.indexOf(name) < 0 || seen[name]) return;
+          seen[name] = true; migrated.push(name);
+        });
+        return migrated;
+      };
+      out.hiddenSections = migrateSections(out.hiddenSections);
+      out.sectionOrder = migrateSections(out.sectionOrder);
+      DEFAULTS.sectionOrder.forEach(function(name){
+        if(out.sectionOrder.indexOf(name) < 0) out.sectionOrder.push(name);
+      });
       ["tokenScale","tokenName","sideW"].forEach(function(k){
         out[k] = isFinite(+out[k]) ? +out[k] : DEFAULTS[k]; });
       if(out.side !== "sinistra" && out.side !== "destra")
@@ -157,18 +170,18 @@
   }
   var PROFILES = {
     combattimento: {
-      order: ["mappa","iniziativa","dadi","mostri","schede","sessione",
+      order: ["mappa","sessione","dadi","mostri","schede",
               "incantesimi","diario","guida","archivio","impostazioni"],
       hidden: [], sideW: 520, side: "destra"
     },
     esplorazione: {
       order: ["mappa","diario","guida","schede","sessione","dadi",
-              "mostri","iniziativa","incantesimi","archivio","impostazioni"],
+              "mostri","incantesimi","archivio","impostazioni"],
       hidden: [], sideW: 400, side: "destra"
     },
     preparazione: {
       order: ["schede","mostri","incantesimi","archivio","diario",
-              "guida","mappa","sessione","dadi","iniziativa","impostazioni"],
+              "guida","mappa","sessione","dadi","impostazioni"],
       hidden: [], sideW: 560, side: "destra"
     }
   };

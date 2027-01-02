@@ -1,8 +1,73 @@
-# Updater firmato Tauri — patch predisposta (da applicare con chiave e workflow)
+# Aggiornamenti automatici — stato 4.3.0 e updater firmato predisposto
 
-Stato attuale (4.2.0): gli aggiornamenti funzionano con il fallback
-in `src-tauri/src/update.rs` (controllo GitHub Releases, download
-installer in Download, apertura su clic esplicito). Questo documento
+## Stato attuale (4.3.0): helper automatico, niente passi manuali
+
+Dal controllo all'avvio (GitHub Releases, finestra dedicata con conto
+alla rovescia annullabile se gli aggiornamenti automatici sono attivi,
+solo banner discreto se una sessione giocatori è in corso, nessuna
+finestra se aggiornato/offline) Braciere **fa tutto da solo**: salva la
+campagna, scarica l'installer giusto per sistema/architettura con
+progresso, verifica dimensione e SHA-256 (campo `digest` dell'API
+GitHub, se pubblicato), poi un **helper copiato fuori dal bundle**
+(`--braciere-update-helper`, vedi `src-tauri/src/update.rs`) aspetta la
+chiusura dell'app, installa e **riapre Braciere aggiornato**:
+
+- **macOS**: monta il DMG (`hdiutil`), copia `Braciere.app` con `ditto`
+  in staging, sostituisce il `.app` installato con **backup e
+  rollback** se qualcosa va storto, riapre l'app. **Niente
+  trascinamento in Applicazioni, niente chiusura manuale.** Se
+  `/Applications` non è scrivibile dall'utente, chiede una volta la
+  password amministratore per la sola sostituzione.
+  **Quarantena Gatekeeper, dichiarata**: la build non è firmata Apple
+  né notarizzata. L'helper rimuove l'attributo `com.apple.quarantine`
+  **solo dal nuovo bundle appena scaricato** dalla release ufficiale
+  `RoblixPew/braciere` dopo verifica HTTPS + dimensione (+ SHA-256 se
+  pubblicato): è lo stesso gesto che l'utente farebbe con
+  «Apri comunque», automatizzato e limitato a quel file. Non viene
+  disattivato Gatekeeper né toccato nient'altro. Con firma Apple +
+  notarizzazione questo passo sparirebbe.
+- **Windows**: setup NSIS silenzioso (`/S`) o MSI passivo attesi
+  dall'helper, poi riavvio automatico dell'eseguibile installato.
+  SmartScreen/UAC possono chiedere conferma (build non firmata
+  Microsoft): è l'unico passo possibile, non aggirabile onestamente.
+- **Linux AppImage**: sostituzione atomica del file e riavvio.
+  **.deb/.rpm**: installazione via `pkexec` (password dichiarata,
+  scelta .deb/.rpm dalla distro in `/etc/os-release`), poi riavvio.
+
+Integrità senza secret: HTTPS verso `github.com/RoblixPew/braciere`
+(URL validati in modo stretto, niente downgrade) + dimensione attesa +
+SHA-256 quando GitHub pubblica il `digest` dell'asset. Il workflow può
+rafforzarla pubblicando anche un file di checksum (snippet per il
+coordinatore, il workflow non è modificato da questo intervento):
+
+```yaml
+      - name: Checksum installer (SHA256SUMS.txt)
+        run: |
+          cd artifacts && sha256sum Braciere_* Braciere-* > SHA256SUMS.txt
+      # poi includere SHA256SUMS.txt tra gli asset della Release
+```
+
+## Valutazione: updater Tauri firmato (Ed25519) vs helper custom
+
+| | Helper custom 4.3.0 (attivo) | `tauri-plugin-updater` (predisposto sotto) |
+|---|---|---|
+| Secret richiesto | nessuno | chiave privata Ed25519 come secret GitHub di RoblixPew + password |
+| Integrità | HTTPS GitHub + dimensione + SHA-256 digest | firma Ed25519 verificata in-app (più forte: anche se GitHub/asset fossero compromessi) |
+| macOS | DMG → swap `.app` con backup/rollback, quarantena rimossa sul bundle verificato | `.app.tar.gz` firmato, sostituzione in-app; Gatekeeper resta (build non firmata Apple) |
+| Windows | NSIS `/S`/MSI + riavvio | NSIS passivo + riavvio gestiti dal plugin |
+| Linux | AppImage, .deb, .rpm | solo AppImage (.deb/.rpm restano al fallback) |
+| Rischi | codice nostro da mantenere/testare per piattaforma | chiave persa = aggiornamenti firmati impossibili per sempre; artefatti `latest.json`+`.sig` da generare in CI |
+
+Conclusione: l'helper copre **ora** tutte le piattaforme senza secret;
+l'updater firmato è il passo successivo quando RoblixPew crea la chiave
+e la mette nei secret (patch esatta sotto, **non attivarla senza
+secret**: senza chiave in CI le release si romperebbero).
+
+---
+
+## Patch updater firmato Tauri (da applicare con chiave e workflow)
+
+Questo documento
 è la patch esatta per passare all'updater ufficiale
 `tauri-plugin-updater` (download + verifica firma Ed25519 +
 installazione in-app + riavvio), che **non** è ancora attivo perché

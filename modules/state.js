@@ -20,7 +20,7 @@ function configure(deps) {
   if (deps && deps.showGlobalToast) showGlobalToast = deps.showGlobalToast;
 }
 
-/* [verbatim] V22_LIGHT_PRESETS — index.html:34291 */
+/* [verbatim] V22_LIGHT_PRESETS — index.html:38825 */
 var V22_LIGHT_PRESETS = {
   none:       { label:"Nessuna luce", radius:0, minutes:null },
   torcia:     { label:"Torcia",       radius:4, minutes:60 },
@@ -29,20 +29,19 @@ var V22_LIGHT_PRESETS = {
   buio:       { label:"Buio magico",  radius:3, minutes:10 }
 };
 
-/* [verbatim] V22_LIGHT_KINDS — index.html:34298 */
+/* [verbatim] V22_LIGHT_KINDS — index.html:38832 */
 var V22_LIGHT_KINDS = Object.keys(V22_LIGHT_PRESETS);
 
-/* [verbatim] V22_ELEV_MIN — index.html:34300 */
+/* [verbatim] V22_ELEV_MIN — index.html:38834 */
 var V22_ELEV_MIN = -30, V22_ELEV_MAX = 60;
 
-/* [verbatim] v22Clamp — index.html:34302 */
-function v22Clamp(v, lo, hi){
-  v = +v;
-  if(!isFinite(v)) v = lo;
-  return Math.min(hi, Math.max(lo, v));
+/* [verbatim] v22Clamp — index.html:31847 */
+function v22Clamp(v, a, b) {
+  if (typeof clamp === "function") return clamp(v, a, b);
+  return Math.max(a, Math.min(b, v));
 }
 
-/* [verbatim] v22SanitizeLight — index.html:34309 */
+/* [verbatim] v22SanitizeLight — index.html:38843 */
 function v22SanitizeLight(raw){
   raw = (raw && typeof raw === "object") ? raw : {};
   var kind = V22_LIGHT_KINDS.indexOf(raw.kind) >= 0 ? raw.kind : "none";
@@ -63,19 +62,19 @@ function v22SanitizeLight(raw){
   };
 }
 
-/* [verbatim] v22SanitizeElev — index.html:34328 */
+/* [verbatim] v22SanitizeElev — index.html:38862 */
 function v22SanitizeElev(raw){
   if(!isFinite(raw)) return 0;
   return Math.round(v22Clamp(+raw, V22_ELEV_MIN, V22_ELEV_MAX) * 2) / 2;
 }
 
-/* [verbatim] profBonus — index.html:9798 */
+/* [verbatim] profBonus — index.html:11997 */
 function profBonus(level){ return 2 + Math.floor((clamp(level,1,20)-1)/4); }
 
-/* [verbatim] statMod — index.html:9799 */
+/* [verbatim] statMod — index.html:11998 */
 function statMod(score){ return Math.floor((score-10)/2); }
 
-/* [verbatim] defaultCharacters — index.html:9801 */
+/* [verbatim] defaultCharacters — index.html:12000 */
 function defaultCharacters(){
   return [
     { id:uid(), name:"Kael Brumafosca", cls:"Ranger mezzelfo", level:3, color:PALETTE[2],
@@ -105,7 +104,7 @@ function defaultCharacters(){
   ];
 }
 
-/* [verbatim] defaultState — index.html:9829 */
+/* [verbatim] defaultState — index.html:12028 */
 function defaultState(){
   return {
     v:1,
@@ -150,14 +149,14 @@ function defaultState(){
   };
 }
 
-/* [verbatim] numField — index.html:9877 */
+/* [verbatim] numField — index.html:12076 */
 function numField(v, d){
   if(typeof v === "number" && isFinite(v)) return v;
   if(typeof v === "string" && v.trim() !== "" && isFinite(+v)) return +v;
   return d;
 }
 
-/* [verbatim] sliceText — index.html:9883 */
+/* [verbatim] sliceText — index.html:12082 */
 function sliceText(v, n){
   var t = String(v == null ? "" : v);
   if(t.length <= n) return t;
@@ -167,7 +166,7 @@ function sliceText(v, n){
   return t;
 }
 
-/* [verbatim] capReached — index.html:9894 */
+/* [verbatim] capReached — index.html:12126 */
 function capReached(list, cap, what){
   if(list.length < cap) return false;
   if(typeof showGlobalToast === "function")
@@ -176,7 +175,34 @@ function capReached(list, cap, what){
   return true;
 }
 
-/* [verbatim] sanitizeLook3d — index.html:9904 */
+/* [verbatim] sanitizeTokenLoc43 — index.html:12100 */
+function sanitizeTokenLoc43(raw, fallback){
+  if(typeof Scene43 !== "undefined" && Scene43.sanitizeTokenLoc)
+    return Scene43.sanitizeTokenLoc(raw, fallback);
+  var f = fallback || {};
+  var id = function(v){
+    return typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : null;
+  };
+  return {
+    mapId: id(raw && raw.mapId) || id(f.mapId) || null,
+    floorId: id(raw && raw.floorId) || id(f.floorId) || "esterno",
+    x: clamp(numField(raw && raw.x, numField(f.x, 0)), -4000, 12000),
+    y: clamp(numField(raw && raw.y, numField(f.y, 0)), -4000, 12000),
+    rot: ((numField(raw && raw.rot, numField(f.rot, 0)) % 360) + 360) % 360,
+    scalePct: clamp(numField(raw && raw.scalePct, numField(f.scalePct, 100)), 40, 300)
+  };
+}
+
+/* [verbatim] ensureEntryScene43 — index.html:12119 */
+function ensureEntryScene43(entry){
+  if(!entry || typeof entry !== "object") return null;
+  if(typeof Scene43 === "undefined" || !Scene43.migrateEntryScene) return null;
+  entry.scene = Scene43.migrateEntryScene(entry);
+  if(entry.map && typeof entry.map === "object") entry.map.scene = entry.scene;
+  return entry.scene;
+}
+
+/* [verbatim] sanitizeLook3d — index.html:12136 */
 function sanitizeLook3d(raw){
   if(!raw || typeof raw !== "object") return undefined;
   var id = function(v){
@@ -199,10 +225,19 @@ function sanitizeLook3d(raw){
     });
     if(Object.keys(cols).length) out.colors = cols;
   }
+  if(raw.aura && typeof raw.aura === "object" &&
+     ["anello","fiamme","freddo","veleno","sacro","ombra","arcano"]
+       .indexOf(raw.aura.kind) >= 0){
+    var inten = parseFloat(raw.aura.intensity);
+    out.aura = { kind: raw.aura.kind,
+      color: col(raw.aura.color) || "#ffb042",
+      intensity: isFinite(inten)
+        ? clamp(inten > 1 ? inten / 100 : inten, 0, 1) : .7 };
+  }
   return Object.keys(out).length ? out : undefined;
 }
 
-/* [verbatim] sanitizeCharacter — index.html:9928 */
+/* [verbatim] sanitizeCharacter — index.html:12169 */
 function sanitizeCharacter(c, i){
   var d = defaultCharacters()[0];
   c = (c && typeof c === "object") ? c : {};
@@ -268,10 +303,19 @@ function sanitizeCharacter(c, i){
     visible: c.visible !== false,
     conc: String(c.conc || "").slice(0, 80), /* concentrazione attiva */
     look3d: sanitizeLook3d(c.look3d),
-    token:{ x:isFinite((c.token||{}).x) ? clamp(+c.token.x,-200,8200) : WORLD.w/2,
-            y:isFinite((c.token||{}).y) ? clamp(+c.token.y,-200,8200) : WORLD.h/2,
-            rot:((numField((c.token||{}).rot,0)%360)+360)%360,
-            scalePct:clamp(numField((c.token||{}).scalePct,100),40,300) }
+    token:(function(){
+      var t = (c.token && typeof c.token === "object") ? c.token : {};
+      var tok = { x:isFinite(t.x) ? clamp(+t.x,-200,8200) : WORLD.w/2,
+            y:isFinite(t.y) ? clamp(+t.y,-200,8200) : WORLD.h/2,
+            rot:((numField(t.rot,0)%360)+360)%360,
+            scalePct:clamp(numField(t.scalePct,100),40,300) };
+      /* 4.3: posizione canonica token.loc {mapId,floorId,x,y,rot,scalePct};
+         x/y sopra restano specchi canvas per il rendering legacy.
+         Campagne 4.2.1 senza loc: migrazione a piano esterno, la mappa
+         la assegna il tavolo (currentMapId) alla prima sincronizzazione. */
+      tok.loc = sanitizeTokenLoc43(t.loc, tok);
+      return tok;
+    })()
   };
   STATS.forEach(function(s){
     out.stats[s.k] = clamp(intOr((c.stats||{})[s.k], 10), 1, 30);
@@ -282,11 +326,11 @@ function sanitizeCharacter(c, i){
   return out;
 }
 
-/* [verbatim] sanitizeDrawing — index.html:10012 */
+/* [verbatim] sanitizeDrawing — index.html:12262 */
 function sanitizeDrawing(raw){
   var out = { objects: [] };
   if(!raw || !Array.isArray(raw.objects)) return out;
-  raw.objects.slice(0,600).forEach(function(o){
+  raw.objects.slice(0,CAPS.drawing).forEach(function(o){
     if(!o || DRAW_TYPES.indexOf(o.type) < 0) return;
     var num = function(v, d){ return isFinite(v) ? clamp(+v, -4000, 12000) : d; };
     var obj = { id: typeof o.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(o.id) ? o.id : uid(),
@@ -327,9 +371,38 @@ function sanitizeDrawing(raw){
         if(!obj.text.trim()) return;
       }
     }
+    /* 4.3: campi scena nella proiezione del piano (portale/piano/
+       struttura/stanza): sopravvivono a undo editor e reload. */
+    if(o.portal && typeof o.portal === "object" &&
+       ["porta","scala","cancello","segreta"].indexOf(o.portal.kind) >= 0){
+      var por = { kind:o.portal.kind,
+        x:clamp(isFinite(o.portal.x) ? +o.portal.x : 0, -4000, 12000),
+        y:clamp(isFinite(o.portal.y) ? +o.portal.y : 0, -4000, 12000),
+        open:o.portal.open === true };
+      if(typeof o.portal.toMapId === "string" &&
+         /^[A-Za-z0-9_-]{1,64}$/.test(o.portal.toMapId)) por.toMapId = o.portal.toMapId;
+      if(typeof o.portal.toFloorId === "string" &&
+         /^[A-Za-z0-9_-]{1,64}$/.test(o.portal.toFloorId)) por.toFloorId = o.portal.toFloorId;
+      if(o.portal.locked === true) por.locked = true;
+      if(o.portal.secret === true) por.secret = true;
+      if(o.portal.label) por.label = String(o.portal.label).slice(0,60);
+      obj.portal = por;
+    }
+    ["floorId","structureId"].forEach(function(k){
+      if(typeof o[k] === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(o[k])) obj[k] = o[k];
+    });
+    if(["stanza","corridoio","strada","acqua","muro","porta","portale",
+        "finestra","struttura","oggetto","etichetta"].indexOf(o.sceneKind) >= 0)
+      obj.sceneKind = o.sceneKind;
+    if(o.room && typeof o.room === "object")
+      obj.room = { name:String(o.room.name || "Stanza").slice(0,60),
+                   purpose:String(o.room.purpose || "").slice(0,40) };
+    if(o.label) obj.label = String(o.label).slice(0,60);
+    if(o.secret === true && o.type !== "etichetta") obj.secret = true;
+    if(o.hidden === true) obj.hidden = true;
     /* 3.2: campi costruzione 3D opzionali. Assenti nei vecchi file
        (restano identici); valori fuori range scartati, mai bloccanti. */
-    if(o.type === "oggetto" || o.type === "porta" || o.type === "muro"){
+    if(o.type === "oggetto" || o.type === "porta" || o.type === "muro" || o.type === "stanza"){
       if(isFinite(o.rot)) obj.rot = ((Math.round(+o.rot) % 360) + 360) % 360;
       if(isFinite(o.lvl)) obj.lvl = clamp(Math.round(+o.lvl * 2) / 2, -1, 8);
       if(typeof o.col === "string" && /^#[0-9a-f]{6}$/i.test(o.col))
@@ -342,7 +415,7 @@ function sanitizeDrawing(raw){
   return out;
 }
 
-/* [verbatim] sanitizeMap — index.html:10070 */
+/* [verbatim] sanitizeMap — index.html:12349 */
 function sanitizeMap(raw, fallback){
   if(!raw || typeof raw !== "object") return fallback;
   var type = raw.type === "image" && typeof raw.image === "string" &&
@@ -358,10 +431,18 @@ function sanitizeMap(raw, fallback){
     h: clamp(+raw.h || WORLD.h, 100, 8000)
   };
   if(m.type !== "image"){ m.image = ""; }
+  /* 4.3: specchio della scena v2 (fonte canonica entry.scene; questo
+     mirror fa sopravvivere la scena a sanitizeMapEntry, che ancora
+     non copia entry.scene: integrazione segnalata al coordinatore).
+     Validata da Scene43: mai oggetti liberi in campagna. */
+  if(raw.scene && typeof Scene43 !== "undefined" && Scene43.sanitizeScene){
+    var sc = Scene43.sanitizeScene(raw.scene);
+    if(sc) m.scene = sc;
+  }
   return m;
 }
 
-/* [verbatim] sanitizeInitiative — index.html:10087 */
+/* [verbatim] sanitizeInitiative — index.html:12374 */
 function sanitizeInitiative(raw, characters, creatures){
   var out = { entries: [], activeId: null, round: 1 };
   if(!raw || typeof raw !== "object") return out;
@@ -415,7 +496,7 @@ function sanitizeInitiative(raw, characters, creatures){
   return out;
 }
 
-/* [verbatim] presetMonsters — index.html:10140 */
+/* [verbatim] presetMonsters — index.html:12427 */
 function presetMonsters(){
   function mon(name, type, cr, ac, hp, speed, color, stats, saves, attacks, traits, prof){
     var saveProf = {};
@@ -477,7 +558,7 @@ function presetMonsters(){
   ];
 }
 
-/* [verbatim] v22ProvenanceFields — index.html:10200 */
+/* [verbatim] v22ProvenanceFields — index.html:12487 */
 function v22ProvenanceFields(raw){
   if(!raw || raw.homebrew !== true) return {};
   return { homebrew:true,
@@ -485,7 +566,7 @@ function v22ProvenanceFields(raw){
     license:String(raw.license || "Licenza non dichiarata").slice(0,120) };
 }
 
-/* [verbatim] sanitizeMonster — index.html:10206 */
+/* [verbatim] sanitizeMonster — index.html:12493 */
 function sanitizeMonster(m, i){
   m = (m && typeof m === "object") ? m : {};
   var out = {
@@ -523,7 +604,7 @@ function sanitizeMonster(m, i){
   return out;
 }
 
-/* [verbatim] sanitizeCreature — index.html:10242 */
+/* [verbatim] sanitizeCreature — index.html:12529 */
 function sanitizeCreature(c, i){
   c = (c && typeof c === "object") ? c : {};
   var out = {
@@ -543,17 +624,28 @@ function sanitizeCreature(c, i){
     conc: String(c.conc || "").slice(0, 80), /* concentrazione attiva */
     look3d: sanitizeLook3d(c.look3d),
     initMod: clamp(numField(c.initMod, 0), -10, 15),
-    token:{ x:isFinite((c.token||{}).x) ? clamp(+c.token.x,-200,8200) : WORLD.w/2,
-            y:isFinite((c.token||{}).y) ? clamp(+c.token.y,-200,8200) : WORLD.h/2,
-            rot:((numField((c.token||{}).rot,0)%360)+360)%360,
-            scalePct:clamp(numField((c.token||{}).scalePct,100),40,300) }
+    token:(function(){
+      var t = (c.token && typeof c.token === "object") ? c.token : {};
+      var tok = { x:isFinite(t.x) ? clamp(+t.x,-200,8200) : WORLD.w/2,
+            y:isFinite(t.y) ? clamp(+t.y,-200,8200) : WORLD.h/2,
+            rot:((numField(t.rot,0)%360)+360)%360,
+            scalePct:clamp(numField(t.scalePct,100),40,300) };
+      /* 4.3: posizione canonica token.loc {mapId,floorId,x,y,rot,
+         scalePct}, come i personaggi: una creatura dentro un
+         edificio resta dentro al reload e negli snapshot per piano.
+         x/y sopra restano specchi canvas. Campagne 4.2.1 senza loc:
+         migrazione a piano esterno (la mappa la assegna il tavolo). */
+      if(typeof sanitizeTokenLoc43 === "function")
+        tok.loc = sanitizeTokenLoc43(t.loc, tok);
+      return tok;
+    })()
   };
   out.hp = clamp(out.hp, 0, out.hpMax);
   if(typeof v22SanitizeLight==="function"){ out.light=v22SanitizeLight(c.light); out.elev=v22SanitizeElev(c.elev); }
   return out;
 }
 
-/* [verbatim] sanitizeNpc — index.html:10270 */
+/* [verbatim] sanitizeNpc — index.html:12568 */
 function sanitizeNpc(n, i){
   n = (n && typeof n === "object") ? n : {};
   var numOpt = function(v, lo, hi){
@@ -587,7 +679,7 @@ function sanitizeNpc(n, i){
   };
 }
 
-/* [verbatim] sanitizeFog — index.html:10302 */
+/* [verbatim] sanitizeFog — index.html:12600 */
 function sanitizeFog(raw){
   var out = { mode:"none", ops:[] };
   if(!raw || raw.mode !== "fog" || !Array.isArray(raw.ops)) return out;
@@ -619,7 +711,7 @@ function sanitizeFog(raw){
   return out;
 }
 
-/* [verbatim] sanitizeTemplates — index.html:10332 */
+/* [verbatim] sanitizeTemplates — index.html:12630 */
 function sanitizeTemplates(raw){
   if(!Array.isArray(raw)) return [];
   return raw.slice(0,60).filter(function(t){
@@ -634,7 +726,7 @@ function sanitizeTemplates(raw){
   });
 }
 
-/* [verbatim] sanitizePins — index.html:10345 */
+/* [verbatim] sanitizePins — index.html:12643 */
 function sanitizePins(raw){
   if(!Array.isArray(raw)) return [];
   return raw.slice(0,200).filter(function(p){ return p && String(p.text||"").trim(); })
@@ -646,7 +738,7 @@ function sanitizePins(raw){
     });
 }
 
-/* [verbatim] sanitizeMapEntry — index.html:10355 */
+/* [verbatim] sanitizeMapEntry — index.html:12653 */
 function sanitizeMapEntry(raw, i){
   raw = (raw && typeof raw === "object") ? raw : {};
   var map = sanitizeMap(raw.map, { type:"sketch", seed:20261225,
@@ -660,6 +752,19 @@ function sanitizeMapEntry(raw, i){
     templates: sanitizeTemplates(raw.templates),
     dmPins: sanitizePins(raw.dmPins)
   };
+  /* 4.3: scena a piani in UN solo posto, entry.scene (fonte
+     canonica). migrateEntryScene legge raw.scene e, in compatibilità
+     con le campagne salvate dalle ondate precedenti, lo specchio
+     raw.map.scene (già validato da sanitizeMap in map.scene); se
+     mancano entrambi la costruisce da drawing/fog sanificati.
+     Lo specchio viene poi tolto da map: niente entry.scene +
+     entry.map.scene duplicati in campagna. */
+  if(typeof Scene43 !== "undefined" && Scene43.migrateEntryScene){
+    entry.scene = Scene43.migrateEntryScene({
+      id: entry.id, name: entry.name, map: map, scene: raw.scene,
+      drawing: entry.drawing, fog: entry.fog });
+  }
+  if(map && typeof map === "object") delete map.scene;
   /* 4.2: posizioni delle pedine ricordate per piano/mappa (opzionale,
      usato dalle mappe a piani con scale). */
   if(raw.tokenPositions && typeof raw.tokenPositions === "object" &&
@@ -679,7 +784,7 @@ function sanitizeMapEntry(raw, i){
   return entry;
 }
 
-/* [verbatim] sanitizeDiceCustom — index.html:10387 */
+/* [verbatim] sanitizeDiceCustom — index.html:12698 */
 function sanitizeDiceCustom(raw){
   if(!Array.isArray(raw)) return [];
   var hex = function(v, d){ return /^#[0-9a-f]{6}$/i.test(v || "") ? v : d; };
@@ -698,7 +803,7 @@ function sanitizeDiceCustom(raw){
   });
 }
 
-/* [verbatim] sanitizeDiary — index.html:10408 */
+/* [verbatim] sanitizeDiary — index.html:12719 */
 function sanitizeDiary(raw){
   if(!Array.isArray(raw)) return [];
   return raw.filter(function(e){
@@ -720,7 +825,7 @@ function sanitizeDiary(raw){
   });
 }
 
-/* [verbatim] sanitizeState — index.html:10428 */
+/* [verbatim] sanitizeState — index.html:12739 */
 function sanitizeState(raw){
   var s = defaultState();
   if(!raw || typeof raw !== "object") return s;
@@ -802,9 +907,14 @@ function sanitizeState(raw){
     var active = s.maps.filter(function(m){ return m.id === raw.currentMapId; })[0];
     if(!active && raw.map){
       /* id attivo invalido ma mappa di lavoro presente: nuova voce per
-         lei, senza sovrascrivere la prima della libreria al salvataggio */
-      active = { id:uid(), name:s.map.name, map:s.map, drawing:s.drawing,
-                 fog:s.fog, templates:s.templates, dmPins:s.dmPins };
+         lei, senza sovrascrivere la prima della libreria al salvataggio.
+         Passa da sanitizeMapEntry: scena canonica in entry.scene,
+         niente specchio map.scene (4.3). */
+      active = sanitizeMapEntry({ id:uid(), name:s.map.name, map:s.map,
+                 drawing:s.drawing, fog:s.fog, templates:s.templates,
+                 dmPins:s.dmPins });
+      s.map = active.map; s.drawing = active.drawing; s.fog = active.fog;
+      s.templates = active.templates; s.dmPins = active.dmPins;
       if(s.maps.length >= 40) s.maps = s.maps.slice(0, 39);
       s.maps.push(active);
     }
@@ -828,11 +938,21 @@ function sanitizeState(raw){
       }
     }
   }else{
-    var entry = { id:uid(), name:s.map.name, map:s.map, drawing:s.drawing,
-                  fog:s.fog, templates:s.templates, dmPins:s.dmPins };
+    /* campagna senza libreria: la voce nasce da sanitizeMapEntry,
+       così ha subito entry.scene e nessuno specchio map.scene */
+    var entry = sanitizeMapEntry({ id:uid(), name:s.map.name, map:s.map,
+                  drawing:s.drawing, fog:s.fog, templates:s.templates,
+                  dmPins:s.dmPins });
+    s.map = entry.map; s.drawing = entry.drawing; s.fog = entry.fog;
+    s.templates = entry.templates; s.dmPins = entry.dmPins;
     s.maps = [entry];
     s.currentMapId = entry.id;
   }
+  /* 4.3: la scena vive solo in entry.scene; la mappa di lavoro e il
+     backup di base non ne portano una seconda copia */
+  if(s.map && typeof s.map === "object") delete s.map.scene;
+  if(s.baseBackup && typeof s.baseBackup === "object")
+    delete s.baseBackup.scene;
   s.handouts = Array.isArray(raw.handouts) ? raw.handouts.slice(0,60)
     .filter(function(h){ return h && (String(h.title || "").trim() ||
       String(h.text || "").trim() || h.image); })
@@ -907,7 +1027,7 @@ function sanitizeState(raw){
   return s;
 }
 
-/* [verbatim] parseCampaignText — index.html:17179 */
+/* [verbatim] parseCampaignText — index.html:20806 */
 function parseCampaignText(text){
   var data;
   try{ data = JSON.parse(text); }

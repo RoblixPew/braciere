@@ -1,9 +1,12 @@
 
 /* Braciere 3.2 — filone 3D (evoluzione slice-e 3.0) */
 /* =====================================================================
-   Braciere 4.0.1 — mappa 3D (Three.js): sinistro pedine/oggetti,
-   destro ruota camera, centrale sposta, rotella zoom sul cursore,
-   WASD e Spazio reset; touch un dito ruota, due dita pan/pizzico.
+   Braciere 4.3.0 — mappa 3D (Three.js), schema unico DM=giocatori:
+   sinistro seleziona/trascina pedina-oggetto (sul vuoto ruota),
+   DESTRO trascinato ruota camera, centrale o Maiusc+sinistro
+   sposta, rotella/pizzico zoom sul cursore; touch un dito
+   ruota/trascina se consentito, due dita pan/pizzico. Gli eventi
+   3D non bubblano mai nel gestore 2D sottostante.
    inerzia, zoom verso il cursore, preset vista, modelli procedurali
    leggeri (personaggi/mostri/oggetti), editor di costruzione in 3D
    che scrive in state.drawing.objects (campi rot/lvl/col/mat
@@ -88,7 +91,17 @@
       ["elementale-aria","Elementale dell'aria"],
       ["pianta","Pianta carnivora"],["fungo","Fungo ambulante"],
       ["lich","Lich"],["occhio","Occhio fluttuante"],
-      ["elementale","Elementale"],
+      ["elementale","Elementale"],["gnoll","Gnoll"],
+      ["lucertoloide","Lucertoloide"],["mephit","Mephit"],
+      ["genio","Genio"],["aboleth","Aboleth"],["verme","Verme"],
+      ["chimera","Chimera"],["manticora","Manticora"],
+      ["yeti","Yeti"],["spaventapasseri","Spaventapasseri"],
+      ["armatura-animata","Armatura animata"],["strega","Strega"],
+      ["driade","Driade / fata"],["rakshasa","Rakshasa"],
+      ["xorn","Xorn"],["roper","Roper"],["bulette","Bulette"],
+      ["basilisco","Basilisco"],["sfinge","Sfinge"],
+      ["kraken","Kraken"],["tarrasque","Tarrasque"],
+      ["sciame","Sciame"],["bestia","Bestia"],
       ["mostro","Mostro"],["viverna","Viverna"],["grifone","Grifone"],
       ["unicorno","Unicorno"],["idra","Idra"],["drago","Drago"]] },
     { label: "Animali", models: [
@@ -98,7 +111,10 @@
       ["corvo","Corvo"],["falco","Falco"],["pipistrello","Pipistrello"],
       ["serpente","Serpente"],["rana","Rana"],["ragno","Ragno"],
       ["scorpione","Scorpione"],["granchio","Granchio"],
-      ["squalo","Squalo"],["tartaruga","Tartaruga"]] }
+      ["squalo","Squalo"],["tartaruga","Tartaruga"],
+      ["ratto","Ratto"],["coccodrillo","Coccodrillo"],
+      ["elefante","Elefante"],["scimmia","Scimmia"],
+      ["lucertola","Lucertola"],["polpo","Polpo"]] }
   ];
   var MODELS = [], MODEL_LABELS = {};
   MODEL_GROUPS.forEach(function (g) {
@@ -110,12 +126,25 @@
      "predefinita" = arma propria del modello; "nessuna" = mani vuote. */
   var WEAPONS = [
     ["predefinita","Arma del modello"],["nessuna","Nessuna"],
-    ["spada","Spada"],["spadone","Spadone"],["ascia","Ascia"],
-    ["ascia-doppia","Ascia doppia"],["arco","Arco"],
-    ["balestra","Balestra"],["bastone","Bastone"],["scettro","Scettro"],
-    ["lancia","Lancia"],["alabarda","Alabarda"],["daga","Daga"],
-    ["mazza","Mazza"],["martello","Martello"],["falce","Falce"],
-    ["frusta","Frusta"],["fionda","Fionda"]];
+    ["spada","Spada"],["spadone","Spadone"],["spada-corta","Spada corta"],
+    ["stocco","Stocco"],["scimitarra","Scimitarra"],
+    ["ascia","Ascia"],["ascia-mano","Ascia da mano"],
+    ["ascia-doppia","Ascia doppia"],
+    ["arco","Arco"],["arco-corto","Arco corto"],
+    ["arco-lungo","Arco lungo"],
+    ["balestra","Balestra"],["balestra-mano","Balestra a mano"],
+    ["balestra-pesante","Balestra pesante"],
+    ["bastone","Bastone"],["scettro","Scettro"],
+    ["lancia","Lancia"],["picca","Picca"],
+    ["lancia-cavaliere","Lancia da cavaliere"],
+    ["alabarda","Alabarda"],["tridente","Tridente"],
+    ["giavellotto","Giavellotto"],["daga","Daga"],
+    ["mazza","Mazza"],["randello","Randello"],
+    ["martello","Martello"],["martello-guerra","Martello da guerra"],
+    ["maglio","Maglio"],["piccone","Piccone"],
+    ["falcetto","Falcetto"],["falce","Falce"],
+    ["frusta","Frusta"],["fionda","Fionda"],
+    ["cerbottana","Cerbottana"],["dardo","Dardo"],["rete","Rete"]];
   var OFFHANDS = [
     ["predefinita","Seconda mano del modello"],["nessuna","Nessuna"],
     ["scudo","Scudo"],["scudo-torre","Scudo torre"],["daga","Daga"],
@@ -127,6 +156,18 @@
   var COLOR_PARTS = [
     ["corpo","Corpo"],["vesti","Vesti"],["armatura","Armatura"],
     ["capelli","Capelli"],["arma","Arma"]];
+  /* Aure pedina (4.3): anello/disco traslucido + particelle leggere
+     con tetto, nessuna luce per pedina. look3d.aura =
+     {kind, color, intensity 0..1}; "nessuna" = assente. */
+  var AURA_KINDS = [
+    ["nessuna","Nessuna"],["anello","Anello"],["fiamme","Fiamme"],
+    ["freddo","Freddo"],["veleno","Veleno"],["sacro","Sacro"],
+    ["ombra","Ombra"],["arcano","Arcano"]];
+  var AURA_IDS = AURA_KINDS.map(function (a) { return a[0]; });
+  var AURA_COLORS = { anello: "#ffb042", fiamme: "#ff7a2a",
+    freddo: "#7fd4ff", veleno: "#8ae063", sacro: "#ffd97a",
+    ombra: "#8a6ae8", arcano: "#e86ad4" };
+  var AURA_MAX_PARTICLES = 10;
   /* Oggetto tenuto in mano, scelto per pedina (override). */
   var HELD_ITEMS = ["", "spada", "scudo", "arco", "balestra",
     "bastone", "ascia", "pugnale", "lancia", "mazza", "libro",
@@ -173,6 +214,8 @@
     { id: "torcia",  label: "Torcia",  type: "oggetto", kind: "torcia",  col: "#e86e28", mat: "ferro", cat: "Luci e fuoco" },
     { id: "braciere",label: "Braciere",type: "oggetto", kind: "braciere",col: "#e86e28", mat: "ferro", cat: "Luci e fuoco" },
     { id: "lampione",label: "Lampione",type: "oggetto", kind: "lampione",col: "#ffd97a", mat: "ferro", cat: "Luci e fuoco" },
+    { id: "bancarella",label: "Bancarella",type: "oggetto", kind: "bancarella",col: "#a03a2a", mat: "legno", cat: "Arredi" },
+    { id: "recinzione",label: "Recinzione",type: "oggetto", kind: "recinzione",col: "#9a6f3e", mat: "legno", cat: "Strutture" },
     { id: "altare",  label: "Altare",  type: "oggetto", kind: "altare",  col: "#cbb693", mat: "marmo", cat: "Luoghi speciali" },
     { id: "statua",  label: "Statua",  type: "oggetto", kind: "statua",  col: "#b8b0a0", mat: "marmo", cat: "Luoghi speciali" },
     { id: "sarcofago",label: "Sarcofago",type: "oggetto", kind: "sarcofago",col: "#c9a227", mat: "oro", cat: "Luoghi speciali" },
@@ -275,99 +318,233 @@
   /* Classificazione modello dai dati esistenti. `kind` è "char" o
      "creature" lato DM; nello snapshot giocatori c'è solo isChar e
      il nome (niente npcId/monsterId: NPC e mostri sono entrambi
-     "mostro" finché l'utente non sceglie un modello a mano). */
+     "mostro" finché l'utente non sceglie un modello a mano).
+     4.3: prima il NOME (specifico), poi il TIPO come ripiego.
+     Così "Ratto gigante" è un ratto (non un gigante), "Troll"
+     (tipo Gigante) è un troll, "Fungo viola" (tipo Pianta) è un
+     fungo e "Gladiatore" non è un nobile (confini di parola:
+     prima /re\b/ pescava Gladiato-re, ma-re, vapo-re...). */
+  function normName(v) {
+    return String(v || "").toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+  /* Regole sul nome, in ordine: famiglie specifiche, animali,
+     mostri noti, mestieri/classi, specie. La prima che matcha vince. */
+  var NAME_RULES = [
+    [/sciame/, "sciame"],
+    [/aboleth/, "aboleth"], [/tarrasque/, "tarrasque"],
+    [/kraken/, "kraken"], [/chimera/, "chimera"],
+    [/manticora/, "manticora"], [/basilisco/, "basilisco"],
+    [/bulette/, "bulette"], [/roper/, "roper"],
+    [/xorn/, "xorn"], [/rakshasa/, "rakshasa"],
+    [/sfinge/, "sfinge"], [/yeti/, "yeti"],
+    [/spaventapasseri/, "spaventapasseri"],
+    [/armatura animata/, "armatura-animata"],
+    [/spada volante/, "armatura-animata"],
+    [/tappeto soffocante/, "mimic"],
+    [/homunculus/, "mephit"], [/mephit/, "mephit"],
+    [/^(dao|djinni|efreeti|marid)\b|genio/, "genio"],
+    [/gnoll/, "gnoll"],
+    [/uomo lucertola|lucertoloide|troglodita|sahuagin|popolo del mare|merrow/, "lucertoloide"],
+    [/driade|pixie|sprite|satiro/, "driade"],
+    [/strega/, "strega"],
+    [/lich|signore dei segreti/, "lich"],
+    [/occhio|beholder|cervello anziano|grande antico/, "occhio"],
+    [/signore delle mummie|mummia/, "mummia"],
+    [/idra|hydra/, "idra"],
+    [/viverna|wyvern/, "viverna"],
+    [/pseudodrago|drago|dragon|dragone/, "drago"],
+    [/grifone|griffon|ippogrifo/, "grifone"],
+    [/unicorno/, "unicorno"],
+    [/elementale.*fuoco|fuoco.*elementale|azer/, "elementale-fuoco"],
+    [/elementale.*acqua|acqua.*elementale/, "elementale-acqua"],
+    [/elementale.*terra|terra.*elementale/, "elementale-terra"],
+    [/elementale.*aria|aria.*elementale|inseguitore invisibile/, "elementale-aria"],
+    [/golem|gargoyle/, "golem"],
+    [/mimic/, "mimic"],
+    [/succube|diavolo|devil|erinni|lemure/, "diavolo"],
+    [/demone|demon/, "demone"],
+    [/angelo|celestiale|deva/, "angelo"],
+    [/medusa|lamia/, "medusa"],
+    [/arpia|harpy/, "arpia"],
+    [/centauro/, "centauro"],
+    [/minotauro|gorgone/, "minotauro"],
+    [/ciclope/, "ciclope"],
+    [/troll/, "troll"],
+    [/ogre|oni\b/, "ogre"],
+    [/bugbear/, "bugbear"],
+    [/hobgoblin/, "hobgoblin"],
+    [/coboldo|kobold/, "coboldo"],
+    [/goblin/, "goblin"],
+    [/orco|\borc\b/, "orco"],
+    [/scheletro|skeleton/, "scheletro"],
+    [/zombie/, "zombie"],
+    [/ghoul|ghast|grimlock/, "ghoul"],
+    [/vampiro/, "vampiro"],
+    [/fantasma|spettro|wight|banshee|wraith|fuoco fatuo|\bombra\b/, "fantasma"],
+    [/slime|melma|gelatinoso|gelatina|ooze|bocca gorgogliante/, "slime"],
+    [/fungo|miconide|spore/, "fungo"],
+    [/pianta|arbusto|vigna|treant|albero risvegliato|ramo maledetto|ago maledetto|vite maledetta|cumulo strisciante/, "pianta"],
+    [/verme|remorhaz|grick/, "verme"],
+    [/otyugh/, "roper"],
+    [/chuul/, "granchio"],
+    [/cloaker|darkmantle/, "pipistrello"],
+    [/ettercap|ankheg|centopiedi|scarabeo|vespa|formica/, "ragno"],
+    [/cockatrice/, "falco"],
+    [/mostro ruggine/, "bestia"],
+    [/doppelganger/, "npc"],
+    /* animali (prima di "gigante": l'aggettivo non cambia specie) */
+    [/coccodrillo/, "coccodrillo"],
+    [/elefante|mammut/, "elefante"],
+    [/scimmia|babbuino/, "scimmia"],
+    [/ratto/, "ratto"],
+    [/lucertola/, "lucertola"],
+    [/polpo/, "polpo"],
+    [/cammello/, "cavallo"],
+    [/rinoceronte/, "cinghiale"],
+    [/capra/, "cervo"],
+    [/iena|sciacallo/, "lupo"],
+    [/segugio infernale|lupo|wolf|worg/, "lupo"],
+    [/incubo|cavallo|horse|pony|mulo/, "cavallo"],
+    [/orca|squalo|shark|quipper|cavalluccio marino/, "squalo"],
+    [/avvoltoio|\broc\b/, "falco"],
+    [/donnola|tasso/, "volpe"],
+    [/stirge/, "pipistrello"],
+    [/ragno|spider/, "ragno"],
+    [/scorpione/, "scorpione"],
+    [/serpente|snake|vipera|salamandra/, "serpente"],
+    [/granchio|crab/, "granchio"],
+    [/tartaruga/, "tartaruga"],
+    [/pipistrello|\bbat\b/, "pipistrello"],
+    [/gufo|owl/, "gufo"],
+    [/corvo|raven/, "corvo"],
+    [/falco|aquila|hawk/, "falco"],
+    [/orso|bear/, "orso"],
+    [/cinghiale|boar/, "cinghiale"],
+    [/cervo|alce|deer/, "cervo"],
+    [/volpe|fox/, "volpe"],
+    [/coniglio|lepre/, "coniglio"],
+    [/cane|\bdog\b|mastino/, "cane"],
+    [/gatto|\bcat\b|pantera|leone|tigre/, "gatto"],
+    [/rana|rospo|frog/, "rana"],
+    [/ettin|fomorian|^gigante\b/, "gigante"],
+    /* mestieri, classi, specie (confini di parola veri) */
+    [/cultista|accolito/, "cultista"],
+    [/bandito|brigante|bruto/, "bandito"],
+    [/pirata|marinaio/, "pirata"],
+    [/mercante|commerciante/, "mercante"],
+    [/fabbro/, "fabbro"],
+    [/\b(nobile|re|regina|principe|principessa|signore|signora|duca|duchessa|conte|contessa)\b/, "nobile"],
+    [/contadino|villico|cittadino/, "contadino"],
+    [/locandiere|oste/, "locandiere"],
+    [/paladino/, "paladino"],
+    [/ranger|esploratore/, "ranger"],
+    [/stregone|sorcerer/, "stregone"],
+    [/warlock/, "warlock"],
+    [/druido/, "druido"],
+    [/monaco|monk/, "monaco"],
+    [/bardo|bard/, "bardo"],
+    [/mago|incantatore|wizard/, "mago"],
+    [/arciere|cacciatore/, "arciere"],
+    [/chierico|sacerdote/, "chierico"],
+    [/barbaro|berserker/, "barbaro"],
+    [/ladro|rogue|assassino|furtivo|spia/, "ladro"],
+    [/cavaliere|guerriero|fighter|gladiatore|veterano/, "cavaliere"],
+    [/guardia|soldato|sentinella/, "guardia"],
+    [/elfo|\belf\b/, "elfo"],
+    [/nano|dwarf/, "nano"],
+    [/halfling/, "halfling"],
+    [/gnomo|gnome/, "gnomo"],
+    [/tiefling/, "tiefling"],
+    [/dragonide/, "dragonide"]
+  ];
+  /* Ripiego per tipo (bestiario): mai "mostro" se il tipo è noto. */
+  var TYPE_RULES = [
+    [/bestia/, "bestia"], [/umanoide/, "npc"],
+    [/non morto/, "fantasma"], [/immondo.*diavolo|diavolo/, "diavolo"],
+    [/immondo/, "demone"], [/fatato/, "driade"],
+    [/elementale/, "elementale"], [/costrutto/, "golem"],
+    [/aberrazione/, "occhio"], [/pianta/, "pianta"],
+    [/melma/, "slime"], [/celestiale/, "angelo"],
+    [/drago/, "drago"], [/gigante/, "gigante"],
+    [/mostruosita/, "mostro"]
+  ];
   function classifyToken(t) {
     t = t || {};
     if (t.kind === "char" || t.isChar) return "eroe";
     if (t.npcId) return "npc";
-    var hay = ((t.name || "") + " " + (t.monsterName || "") + " " +
-               (t.monsterType || "")).toLowerCase();
-    if (/idra|hydra/.test(hay)) return "idra";
-    if (/viverna|wyvern/.test(hay)) return "viverna";
-    if (/drago|dragon|dragone/.test(hay)) return "drago";
-    if (/grifone|griffon/.test(hay)) return "grifone";
-    if (/unicorno/.test(hay)) return "unicorno";
-    if (/elementale.*fuoco|fuoco.*elementale/.test(hay)) return "elementale-fuoco";
-    if (/elementale.*acqua|acqua.*elementale/.test(hay)) return "elementale-acqua";
-    if (/elementale.*terra|terra.*elementale/.test(hay)) return "elementale-terra";
-    if (/elementale.*aria|aria.*elementale/.test(hay)) return "elementale-aria";
-    if (/golem/.test(hay)) return "golem";
-    if (/mimic/.test(hay)) return "mimic";
-    if (/demone|demon/.test(hay)) return "demone";
-    if (/diavolo|devil/.test(hay)) return "diavolo";
-    if (/angelo|celestiale|deva/.test(hay)) return "angelo";
-    if (/medusa/.test(hay)) return "medusa";
-    if (/arpia|harpy/.test(hay)) return "arpia";
-    if (/centauro/.test(hay)) return "centauro";
-    if (/minotauro/.test(hay)) return "minotauro";
-    if (/ciclope/.test(hay)) return "ciclope";
-    if (/ragno|spider/.test(hay)) return "ragno";
-    if (/gigante|giant/.test(hay)) return "gigante";
-    if (/troll/.test(hay)) return "troll";
-    if (/ogre/.test(hay)) return "ogre";
-    if (/bugbear/.test(hay)) return "bugbear";
-    if (/hobgoblin/.test(hay)) return "hobgoblin";
-    if (/coboldo|kobold/.test(hay)) return "coboldo";
-    if (/goblin/.test(hay)) return "goblin";
-    if (/orco|orc\b/.test(hay)) return "orco";
-    if (/scheletro|skeleton/.test(hay)) return "scheletro";
-    if (/zombie/.test(hay)) return "zombie";
-    if (/ghoul/.test(hay)) return "ghoul";
-    if (/mummia/.test(hay)) return "mummia";
-    if (/vampiro/.test(hay)) return "vampiro";
-    if (/fantasma|spettro|wight|ombra|banshee/.test(hay)) return "fantasma";
-    if (/slime|melma|gelatinoso|gelatina|ooze/.test(hay)) return "slime";
-    if (/pianta|arbusto|vigna/.test(hay)) return "pianta";
-    if (/fungo|miconide/.test(hay)) return "fungo";
-    if (/ragno|spider/.test(hay)) return "ragno";
-    if (/scorpione/.test(hay)) return "scorpione";
-    if (/serpente|snake|vipera/.test(hay)) return "serpente";
-    if (/squalo|shark/.test(hay)) return "squalo";
-    if (/granchio|crab/.test(hay)) return "granchio";
-    if (/tartaruga/.test(hay)) return "tartaruga";
-    if (/pipistrello|bat\b/.test(hay)) return "pipistrello";
-    if (/gufo|owl/.test(hay)) return "gufo";
-    if (/corvo|raven/.test(hay)) return "corvo";
-    if (/falco|aquila|hawk/.test(hay)) return "falco";
-    if (/lupo|wolf|worg/.test(hay)) return "lupo";
-    if (/orso|bear/.test(hay)) return "orso";
-    if (/cavallo|horse|pony|mulo/.test(hay)) return "cavallo";
-    if (/cinghiale|boar/.test(hay)) return "cinghiale";
-    if (/cervo|alce|deer/.test(hay)) return "cervo";
-    if (/volpe|fox/.test(hay)) return "volpe";
-    if (/coniglio|lepre/.test(hay)) return "coniglio";
-    if (/cane|dog|mastino/.test(hay)) return "cane";
-    if (/gatto|cat\b|pantera|leone|tigre/.test(hay)) return "gatto";
-    if (/rana|rospo|frog/.test(hay)) return "rana";
-    if (/cultista/.test(hay)) return "cultista";
-    if (/bandito|brigante/.test(hay)) return "bandito";
-    if (/pirata|marinaio/.test(hay)) return "pirata";
-    if (/mercante|commerciante/.test(hay)) return "mercante";
-    if (/fabbro/.test(hay)) return "fabbro";
-    if (/nobile|re\b|regina|principe|signore/.test(hay)) return "nobile";
-    if (/contadino|villico/.test(hay)) return "contadino";
-    if (/locandiere|oste/.test(hay)) return "locandiere";
-    if (/paladino/.test(hay)) return "paladino";
-    if (/ranger/.test(hay)) return "ranger";
-    if (/stregone|sorcerer/.test(hay)) return "stregone";
-    if (/warlock/.test(hay)) return "warlock";
-    if (/druido/.test(hay)) return "druido";
-    if (/monaco|monk/.test(hay)) return "monaco";
-    if (/bardo|bard/.test(hay)) return "bardo";
-    if (/mago|incantatore|wizard/.test(hay)) return "mago";
-    if (/arciere|cacciatore/.test(hay)) return "arciere";
-    if (/chierico|sacerdote/.test(hay)) return "chierico";
-    if (/barbaro|berserker/.test(hay)) return "barbaro";
-    if (/ladro|rogue|assassino|furtivo/.test(hay)) return "ladro";
-    if (/cavaliere|guerriero|fighter/.test(hay)) return "cavaliere";
-    if (/guardia|soldato|sentinella/.test(hay)) return "guardia";
-    if (/elfo|elf\b/.test(hay)) return "elfo";
-    if (/nano|dwarf/.test(hay)) return "nano";
-    if (/halfling/.test(hay)) return "halfling";
-    if (/gnomo|gnome/.test(hay)) return "gnomo";
-    if (/tiefling/.test(hay)) return "tiefling";
-    if (/dragonide/.test(hay)) return "dragonide";
+    var name = normName(t.monsterName || t.name);
+    for (var i = 0; i < NAME_RULES.length; i++)
+      if (NAME_RULES[i][0].test(name)) return NAME_RULES[i][1];
+    var type = normName(t.monsterType);
+    for (var j = 0; j < TYPE_RULES.length; j++)
+      if (TYPE_RULES[j][0].test(type)) return TYPE_RULES[j][1];
     return "mostro";
+  }
+  /* Scala visiva da taglia: dal tipo bestiario ("Bestia enorme")
+     o, nello snapshot senza tipo, dagli aggettivi nel nome.
+     Il fattore applicato è smorzato (metà strada) e limitato,
+     perché alcuni builder sono già grandi/piccoli di loro. */
+  function sizeScaleFor(name, type) {
+    var hay = normName(type) || normName(name);
+    if (/gargantuesc/.test(hay)) return 2.4;
+    if (/\benorme\b/.test(hay)) return 1.8;
+    if (/\bgrande\b/.test(hay)) return 1.35;
+    if (/\bmedia\b|\bmedio\b/.test(hay)) return 1;
+    if (/\bpiccola\b|\bpiccolo\b/.test(hay)) return 0.7;
+    if (/minuscol/.test(hay)) return 0.45;
+    var n = normName(name);
+    if (/antico drago|drago antico/.test(n)) return 1.8;
+    if (/\bgigante\b/.test(n)) return 1.35;
+    if (/cucciolo/.test(n)) return 0.7;
+    if (/minuscol/.test(n)) return 0.45;
+    return 1;
+  }
+  function tokenSizeFactor(name, type) {
+    return clamp(1 + (sizeScaleFor(name, type) - 1) * 0.5, 0.62, 1.38);
+  }
+  /* Aura sanificata: kind noto, colore hex (o predefinito del
+     tipo), intensità 0..1. null = nessuna aura. */
+  function sanitizeAura(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var kind = String(raw.kind || "");
+    if (AURA_IDS.indexOf(kind) <= 0) return null;
+    var inten = parseFloat(raw.intensity);
+    if (!isFinite(inten)) inten = 0.7;
+    if (inten > 1) inten = inten / 100; /* tollera 0..100 */
+    return { kind: kind,
+             color: cleanColor(raw.color, AURA_COLORS[kind]),
+             intensity: clamp(Math.round(inten * 100) / 100, 0, 1) };
+  }
+  /* Decisione gesto pura (schema unico DM=giocatori), usata dal
+     gestore pointer e dai test. ctx: {button, pointerType,
+     shiftKey, altKey, audience, buildOn, buildTool, hitToken,
+     hitProp, propKind ("porta"|"scala"|altro), canDragToken,
+     pingTool}. Ritorna l'intento; il pinch a due dita è gestito
+     prima, fuori da qui. */
+  function pointerIntent(ctx) {
+    ctx = ctx || {};
+    var touch = ctx.pointerType === "touch";
+    if (ctx.button === 2) return "orbit";       /* destro: ruota */
+    if (ctx.button === 1) return "pan";         /* centrale: sposta */
+    if (ctx.button !== 0) return "none";
+    if (ctx.audience === "dm" && !ctx.buildOn &&
+        (ctx.pingTool || (ctx.altKey && !ctx.hitToken)))
+      return "ping";
+    if (ctx.buildOn && ctx.audience === "dm") {
+      if (ctx.buildTool && ctx.buildTool !== "seleziona")
+        return "build-place";
+      if (ctx.hitProp) return "build-drag";
+      if (ctx.shiftKey && !touch) return "pan";
+      return "orbit"; /* Seleziona sul vuoto: ruota (clic secco deseleziona) */
+    }
+    if (ctx.shiftKey && !touch && !ctx.hitToken) return "pan";
+    if (ctx.audience === "dm" && !ctx.hitToken &&
+        (ctx.propKind === "porta" || ctx.propKind === "scala"))
+      return ctx.propKind === "porta" ? "door" : "stairs";
+    if (ctx.hitToken)
+      return ctx.canDragToken ? "token-drag" : "token-select";
+    return "orbit"; /* sinistro/tocco sul vuoto: ruota */
   }
   function sanitizePrefs(raw) {
     var out = { mode: "2d", overrides: {}, cameras: {},
@@ -397,8 +574,10 @@
           });
           if (Object.keys(cols).length) e.colors = cols;
         }
+        var aura = sanitizeAura(o.aura);
+        if (aura) e.aura = aura;
         if (e.model || e.color || e.color2 || e.item || e.weapon ||
-            e.offhand || e.colors)
+            e.offhand || e.colors || e.aura)
           out.overrides[String(k).slice(0, 120)] = e;
       });
     }
@@ -422,7 +601,7 @@
      weapon/offhand anche se weapon vale "predefinita". */
   function sanitizeLook(raw) {
     var out = { weapon: "predefinita", offhand: "predefinita",
-                colors: {} };
+                colors: {}, aura: null };
     if (!raw || typeof raw !== "object") return out;
     if (MODELS.indexOf(raw.model) >= 0) out.model = raw.model;
     if (/^#[0-9a-f]{6}$/i.test(raw.color || ""))
@@ -433,6 +612,7 @@
     if (WEAPON_IDS.indexOf(raw.weapon) >= 0) out.weapon = raw.weapon;
     if (OFFHAND_IDS.indexOf(raw.offhand) >= 0)
       out.offhand = raw.offhand;
+    out.aura = sanitizeAura(raw.aura);
     if (raw.colors && typeof raw.colors === "object")
       COLOR_PARTS.forEach(function (cp) {
         var v = raw.colors[cp[0]];
@@ -461,6 +641,7 @@
     if (look.weapon !== "predefinita") out.weapon = look.weapon;
     if (look.offhand !== "predefinita") out.offhand = look.offhand;
     if (Object.keys(look.colors).length) out.colors = look.colors;
+    if (look.aura) out.aura = look.aura;
     return out;
   }
   /* Normalizza le pedine DM da `state` (personaggi + creature). */
@@ -493,6 +674,8 @@
                       : (kind === "char" && c.id === state.selectedId)
       };
       t.model = classifyToken(t);
+      t.sizeFactor = tokenSizeFactor(t.monsterName || t.name,
+                                     t.monsterType);
       return t;
     }
     return (state.characters || []).map(function (c) {
@@ -532,6 +715,7 @@
         selected: own
       };
       out.model = classifyToken(out);
+      out.sizeFactor = tokenSizeFactor(out.name, "");
       return out;
     });
   }
@@ -905,6 +1089,10 @@
     sceneToWorld: sceneToWorld, clampTokenPos: clampTokenPos,
     snapToCell: snapToCell, pointInShape: pointInShape,
     pointFogged: pointFogged, classifyToken: classifyToken,
+    sizeScaleFor: sizeScaleFor, tokenSizeFactor: tokenSizeFactor,
+    sanitizeAura: sanitizeAura, pointerIntent: pointerIntent,
+    AURA_KINDS: AURA_KINDS, AURA_COLORS: AURA_COLORS,
+    AURA_MAX_PARTICLES: AURA_MAX_PARTICLES,
     sanitizePrefs: sanitizePrefs, sanitizeLook: sanitizeLook,
     lookOverride: lookOverride, tokensFromState: tokensFromState,
     tokensFromSnapshot: tokensFromSnapshot, capTokens: capTokens,
@@ -917,7 +1105,7 @@
     autoQualityStep: autoQualityStep, normalizeRot: normalizeRot,
     buildTool: buildTool, buildObject: buildObject,
     snapWorld: snapWorld, snapDoorPlacement: snapDoorPlacement,
-    buildModel: buildModel,
+    buildModel: buildModel, buildProp: buildProp,
     segmentDoorGaps: segmentDoorGaps,
     MODELS: MODELS, MODEL_LABELS: MODEL_LABELS,
     MODEL_GROUPS: MODEL_GROUPS, WEAPONS: WEAPONS,
@@ -1022,6 +1210,7 @@
     "box-shadow:0 10px 28px rgba(0,0,0,.45)}",
     ".b3d-build.on{display:block}",
     ".b3d-build h3{margin:0 0 4px;font-family:Cinzel,Georgia,serif;font-size:15px}",
+    ".b3d-build .b3d-custom-btn{border:1px solid #6b4d26;background:rgba(54,40,24,.95);color:#f6e8cb;border-radius:9px;padding:7px 10px;font-weight:800;font-size:12.5px;min-height:38px;cursor:pointer;flex:0 0 auto}",
     ".b3d-build .sub{font-size:11.5px;color:#d8c49c;font-weight:600;margin-bottom:8px;line-height:1.4}",
     ".b3d-palette{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}",
     ".b3d-palette button,.b3d-build .row button{border:1px solid #6b4d26;",
@@ -1842,6 +2031,340 @@
         break; }
       case "tartaruga": quad({ body: M("#5a8a4a"), shell: M("#4a6a34"),
         ears: false, scale: 0.9, tail: false }); break;
+      /* --- 4.3: famiglie prima generiche (builder leggeri,
+         max 15 mesh inclusa la base, geo/mat condivisi) --- */
+      case "ratto": {
+        var rm = M("#8a7a6a");
+        part(g, U.capsule, rm, 0, 0.3, -0.05, 0.44, 0.7, 0.44,
+             Math.PI / 2, 0, 0);
+        part(g, U.sphere, rm, 0, 0.38, 0.42, 0.34, 0.3, 0.34);
+        part(g, U.cone, M("#c8a898"), 0, 0.32, 0.68, 0.2, 0.34, 0.2,
+             Math.PI / 2);
+        [-1, 1].forEach(function (sd) {
+          part(g, U.sphere, rm, 0.16 * sd, 0.56, 0.34, 0.16, 0.16, 0.07);
+          part(g, U.sphere, M("#1a120a"), 0.11 * sd, 0.44, 0.56,
+               0.06, 0.06, 0.04);
+        });
+        part(g, U.cyl, M("#c8a898"), 0, 0.22, -0.72, 0.06, 0.72, 0.06,
+             Math.PI / 2 - 0.35);
+        g.scale.setScalar(0.85);
+        break; }
+      case "coccodrillo": {
+        var cm2 = M("#5a7a4a");
+        part(g, U.capsule, cm2, 0, 0.3, -0.1, 0.56, 1.0, 0.4,
+             Math.PI / 2, 0, 0);
+        part(g, U.box, cm2, 0, 0.34, 0.62, 0.4, 0.24, 0.62);
+        part(g, U.box, light, 0, 0.2, 0.64, 0.36, 0.12, 0.58);
+        [-1, 1].forEach(function (sd) {
+          part(g, U.sphere, M("#ffd94a", { emissive: "#8a6a00" }),
+               0.14 * sd, 0.52, 0.44, 0.09, 0.09, 0.07);
+          part(g, U.cyl, cm2, 0.34 * sd, 0.16, 0.3, 0.15, 0.32, 0.15);
+          part(g, U.cyl, cm2, 0.34 * sd, 0.16, -0.48, 0.15, 0.32, 0.15);
+        });
+        part(g, U.cone, cm2, 0, 0.28, -0.95, 0.3, 0.85, 0.24,
+             -Math.PI / 2 - 0.15);
+        [0.25, -0.05, -0.35].forEach(function (zz) {
+          part(g, U.cone, dark, 0, 0.56, zz, 0.12, 0.2, 0.12);
+        });
+        break; }
+      case "elefante": {
+        var em2 = M("#9aa0a8");
+        part(g, U.sphere, em2, 0, 0.66, -0.08, 0.92, 0.86, 1.1);
+        part(g, U.sphere, em2, 0, 0.82, 0.62, 0.62, 0.62, 0.58);
+        [-1, 1].forEach(function (sd) {
+          part(g, U.sphere, M("#b8bcc2"), 0.46 * sd, 0.84, 0.5,
+               0.14, 0.62, 0.52);
+          part(g, U.cone, bone, 0.2 * sd, 0.52, 0.98, 0.09, 0.52, 0.09,
+               Math.PI / 2 - 0.35, 0, 0.15 * sd);
+          part(g, U.cyl, em2, 0.3 * sd, 0.28, 0.36, 0.24, 0.56, 0.24);
+          part(g, U.cyl, em2, 0.3 * sd, 0.28, -0.52, 0.24, 0.56, 0.24);
+        });
+        part(g, U.cyl, em2, 0, 0.58, 0.92, 0.2, 0.72, 0.2, 0.5);
+        part(g, U.cyl, em2, 0, 0.22, 1.08, 0.15, 0.44, 0.15, 0.15);
+        g.scale.setScalar(1.18);
+        break; }
+      case "scimmia":
+        figure({ skin: M("#a87a52"), torso: M("#7a5a3a"),
+                 legs: M("#7a5a3a"), bulk: 0.92, scale: 0.82,
+                 ears: true });
+        part(g, U.cone, M("#7a5a3a"), 0, 0.4, -0.44, 0.1, 0.8, 0.1,
+             -Math.PI / 2 - 0.9);
+        break;
+      case "lucertola": {
+        var lm = M("#6aa84a");
+        part(g, U.capsule, lm, 0, 0.3, -0.05, 0.42, 0.8, 0.36,
+             Math.PI / 2, 0, 0);
+        part(g, U.sphere, lm, 0, 0.38, 0.48, 0.36, 0.28, 0.44);
+        [-1, 1].forEach(function (sd) {
+          part(g, U.sphere, M("#ffd94a", { emissive: "#8a6a00" }),
+               0.13 * sd, 0.48, 0.6, 0.07, 0.07, 0.05);
+          part(g, U.cyl, lm, 0.32 * sd, 0.18, 0.3, 0.12, 0.36, 0.12,
+               0, 0, 0.5 * sd);
+          part(g, U.cyl, lm, 0.32 * sd, 0.18, -0.4, 0.12, 0.36, 0.12,
+               0, 0, 0.5 * sd);
+        });
+        part(g, U.cone, lm, 0, 0.26, -0.82, 0.22, 0.9, 0.18,
+             -Math.PI / 2 - 0.2);
+        part(g, U.cone, M("#c85a4a"), 0, 0.58, 0.1, 0.1, 0.3, 0.3,
+             -0.4);
+        break; }
+      case "polpo": {
+        var om = M("#c86a8a");
+        part(g, U.sphere, om, 0, 0.68, 0, 0.72, 0.78, 0.72);
+        [-1, 1].forEach(function (sd) {
+          part(g, U.sphere, M("#1a120a"), 0.18 * sd, 0.72, 0.3,
+               0.1, 0.12, 0.06);
+        });
+        for (var oi2 = 0; oi2 < 6; oi2++) {
+          var oa2 = oi2 / 6 * Math.PI * 2;
+          part(g, U.cyl, om, Math.cos(oa2) * 0.42, 0.24,
+               Math.sin(oa2) * 0.42, 0.13, 0.58, 0.13,
+               Math.sin(oa2) * 0.65, 0, -Math.cos(oa2) * 0.65);
+        }
+        break; }
+      case "sciame": {
+        var swm = M(colors.corpo || "#5a4a3a");
+        [[0, 0.55, 0, 0.3], [-0.32, 0.4, 0.18, 0.24],
+         [0.3, 0.44, 0.14, 0.26], [-0.2, 0.72, -0.2, 0.22],
+         [0.24, 0.76, -0.16, 0.2], [0.02, 0.34, 0.34, 0.22],
+         [-0.38, 0.62, -0.3, 0.18]].forEach(function (p) {
+          part(g, U.sphere, swm, p[0], p[1], p[2], p[3], p[3] * 0.85,
+               p[3] * 1.25);
+        });
+        break; }
+      case "gnoll":
+        figure({ skin: M("#c8a868"), snout: true, ears: true,
+                 tail: true, bulk: 1.08, eyes: "#ff5a3c" });
+        break;
+      case "lucertoloide":
+        figure({ skin: M("#5a9a6a"), snout: true, tail: true,
+                 eyes: "#ffd94a" });
+        break;
+      case "mephit":
+        figure({ skin: main, wings: dark,
+                 bulk: 0.85, scale: 0.62, eyes: "#ffd94a" });
+        break;
+      case "genio":
+        figure({ robe: true, skin: main, eyes: "#ffffff" });
+        part(g, U.cone, main, 0, 0.16, 0, 0.34, 0.5, 0.34, Math.PI);
+        part(g, U.torus, gold, 0, 1.06, 0, 0.34, 0.34, 0.34,
+             Math.PI / 2);
+        part(g, U.sphere, M("#c83a4a", { emissive: "#7a1428" }),
+             0, 1.12, 0.16, 0.11, 0.13, 0.08);
+        g.scale.setScalar(1.14);
+        break;
+      case "aboleth": {
+        var am = M("#4a6a7a");
+        part(g, U.capsule, am, 0, 0.55, -0.1, 0.62, 1.05, 0.56,
+             Math.PI / 2, 0, 0);
+        part(g, U.sphere, am, 0, 0.6, 0.55, 0.56, 0.5, 0.5);
+        [-0.16, 0, 0.16].forEach(function (ex) {
+          part(g, U.sphere, M("#ff5a3c", { emissive: "#b52a12" }),
+               ex, 0.72, 0.82, 0.08, 0.1, 0.05);
+        });
+        [-1, 0, 1].forEach(function (sd) {
+          part(g, U.cyl, am, 0.34 * sd, 0.34, 0.72, 0.1, 0.66, 0.1,
+               0.9, 0, 0.45 * sd);
+        });
+        [-1, 1].forEach(function (sd) {
+          part(g, U.box, dark, 0.56 * sd, 0.62, -0.2, 0.62, 0.04, 0.5,
+               0, 0.4 * sd, -0.35 * sd);
+        });
+        g.scale.setScalar(1.12);
+        break; }
+      case "verme": {
+        var vm = M("#b85a7a");
+        [[0, 0.42, 0.5, 0.62], [0, 0.4, 0.05, 0.7],
+         [0, 0.36, -0.42, 0.62], [0, 0.3, -0.82, 0.48]]
+          .forEach(function (p) {
+            part(g, U.sphere, vm, p[0], p[1], p[2], p[3], p[3] * 0.9,
+                 p[3]);
+          });
+        part(g, U.torus, M("#7a2a3a"), 0, 0.44, 0.82, 0.42, 0.42, 0.42);
+        [-1, 1].forEach(function (sd) {
+          part(g, U.sphere, M("#1a120a"), 0.14 * sd, 0.66, 0.72,
+               0.07, 0.07, 0.05);
+        });
+        g.scale.setScalar(1.1);
+        break; }
+      case "chimera": {
+        var chm = M("#c8a868");
+        part(g, U.capsule, chm, 0, 0.54, -0.05, 0.56, 0.95, 0.56,
+             Math.PI / 2, 0, 0);
+        [-1, 1].forEach(function (sd) {
+          part(g, U.cyl, chm, 0.22 * sd, 0.24, 0.34, 0.17, 0.48, 0.17);
+          part(g, U.cyl, chm, 0.22 * sd, 0.24, -0.44, 0.17, 0.48, 0.17);
+          part(g, U.box, dark, 0.66 * sd, 0.94, -0.3, 1.0, 0.04, 0.56,
+               0, 0.5 * sd, 0.42 * sd);
+        });
+        part(g, U.sphere, chm, -0.24, 0.86, 0.58, 0.4, 0.4, 0.42);
+        part(g, U.sphere, M("#e8e0cc"), 0.26, 0.98, 0.5, 0.3, 0.34, 0.36);
+        part(g, U.cyl, M("#7a9a58"), 0, 1.06, 0.28, 0.16, 0.56, 0.16,
+             0.5);
+        part(g, U.box, M("#7a9a58"), 0, 1.32, 0.48, 0.26, 0.24, 0.42);
+        part(g, U.cone, dark, 0, 0.6, -0.82, 0.14, 0.7, 0.14,
+             -Math.PI / 2 - 0.5);
+        break; }
+      case "manticora": {
+        var mm = M("#b87a4a");
+        part(g, U.capsule, mm, 0, 0.54, -0.05, 0.56, 0.95, 0.56,
+             Math.PI / 2, 0, 0);
+        [-1, 1].forEach(function (sd) {
+          part(g, U.cyl, mm, 0.22 * sd, 0.24, 0.34, 0.17, 0.48, 0.17);
+          part(g, U.cyl, mm, 0.22 * sd, 0.24, -0.44, 0.17, 0.48, 0.17);
+          part(g, U.box, M("#5a3a2a"), 0.66 * sd, 0.94, -0.3,
+               1.0, 0.04, 0.56, 0, 0.5 * sd, 0.42 * sd);
+        });
+        part(g, U.sphere, sk, 0, 0.92, 0.56, 0.36, 0.4, 0.36);
+        part(g, U.torus, M("#7a4a22"), 0, 0.92, 0.44, 0.46, 0.46, 0.46);
+        part(g, U.cyl, mm, 0, 0.72, -0.78, 0.13, 0.66, 0.13, -0.8);
+        part(g, U.sphere, dark, 0, 1.02, -1.0, 0.3, 0.3, 0.3);
+        break; }
+      case "yeti":
+        figure({ skin: M("#e8ecf0"), torso: M("#dfe6ec"),
+                 legs: M("#dfe6ec"), bulk: 1.42, scale: 1.28,
+                 horns: true, eyes: "#7fd4ff" });
+        break;
+      case "spaventapasseri":
+        figure({ robe: true, hat: "tesa", eyes: "#ffd94a" });
+        part(g, U.sphere, M("#e8862a"), 0, 0.94, 0.03, 0.36, 0.38, 0.36);
+        [-1, 1].forEach(function (sd) {
+          part(g, U.cone, M("#e8c85a"), 0.42 * sd, 0.52, 0.06,
+               0.16, 0.4, 0.16, 0, 0, 0.9 * sd);
+        });
+        break;
+      case "armatura-animata":
+        figure({ armor: true, hat: "elmo", bulk: 1.12,
+                 eyes: "#7fd4ff" });
+        break;
+      case "strega":
+        figure({ robe: true, hat: "punta", eyes: "#a8e063",
+                 skin: M("#b8c898") });
+        part(g, U.cone, M("#b8c898"), 0, 0.9, 0.22, 0.09, 0.3, 0.09,
+             Math.PI / 2 + 0.3);
+        break;
+      case "driade":
+        figure({ robe: true, hair: M("#4a7a34"), wings: light,
+                 skin: M("#c8e0b8") });
+        part(g, U.torus, M("#4a7a34"), 0, 1.08, 0, 0.32, 0.32, 0.32,
+             Math.PI / 2.2);
+        break;
+      case "rakshasa":
+        figure({ robe: true, skin: M("#e8862a"), ears: true,
+                 tail: true, eyes: "#ffd94a" });
+        break;
+      case "xorn": {
+        var xm = M("#8a7a6a", { flat: true });
+        part(g, U.rock, xm, 0, 0.62, 0, 0.86, 0.92, 0.86, 0.2, 0.5, 0);
+        part(g, U.sphere, M("#ffffff"), 0, 0.88, 0.36, 0.3, 0.3, 0.18);
+        part(g, U.sphere, M("#1a120a"), 0, 0.88, 0.5, 0.14, 0.14, 0.08);
+        part(g, U.box, M("#3a2c1c"), 0, 0.44, 0.4, 0.44, 0.16, 0.14);
+        for (var xi = 0; xi < 3; xi++) {
+          var xa = xi / 3 * Math.PI * 2 + 0.5;
+          part(g, U.cyl, xm, Math.cos(xa) * 0.52, 0.62,
+               Math.sin(xa) * 0.52, 0.15, 0.62, 0.15,
+               Math.sin(xa) * 0.8, 0, -Math.cos(xa) * 0.8);
+          part(g, U.cyl, xm, Math.cos(xa + 1) * 0.34, 0.18,
+               Math.sin(xa + 1) * 0.34, 0.18, 0.36, 0.18);
+        }
+        break; }
+      case "roper": {
+        var rpm = M("#7a7a72", { flat: true });
+        part(g, U.cone, rpm, 0, 0.58, 0, 0.78, 1.16, 0.78);
+        part(g, U.sphere, M("#ffd94a", { emissive: "#8a6a00" }),
+             0, 0.96, 0.3, 0.16, 0.16, 0.1);
+        part(g, U.box, M("#3a2c1c"), 0, 0.62, 0.36, 0.4, 0.18, 0.14);
+        [-1, -0.35, 0.35, 1].forEach(function (sd) {
+          part(g, U.cyl, rpm, 0.5 * sd, 0.72, 0.24, 0.09, 0.72, 0.09,
+               0.7, 0, 0.75 * sd);
+        });
+        part(g, U.rock, dark, 0, 0.14, -0.2, 0.7, 0.3, 0.7, 0, 0.7, 0);
+        break; }
+      case "bulette": {
+        var bum = M("#9a8a72", { flat: true });
+        part(g, U.sphere, bum, 0, 0.52, -0.1, 0.9, 0.78, 1.15);
+        part(g, U.box, bum, 0, 0.48, 0.66, 0.62, 0.5, 0.5);
+        part(g, U.box, M("#7a1a2a"), 0, 0.34, 0.86, 0.5, 0.18, 0.3);
+        [-1, 1].forEach(function (sd) {
+          part(g, U.cyl, bum, 0.38 * sd, 0.22, 0.34, 0.2, 0.44, 0.2);
+          part(g, U.cyl, bum, 0.38 * sd, 0.22, -0.52, 0.2, 0.44, 0.2);
+        });
+        [0.3, -0.05, -0.4].forEach(function (zz) {
+          part(g, U.box, dark, 0, 0.92, zz, 0.5, 0.16, 0.3, -0.3);
+        });
+        part(g, U.cone, bum, 0, 0.44, -0.95, 0.3, 0.7, 0.3,
+             -Math.PI / 2 - 0.2);
+        break; }
+      case "basilisco": {
+        var bam = M("#7a8a5a");
+        part(g, U.capsule, bam, 0, 0.44, -0.05, 0.54, 0.95, 0.5,
+             Math.PI / 2, 0, 0);
+        part(g, U.sphere, bam, 0, 0.62, 0.58, 0.44, 0.4, 0.5);
+        [-1, 1].forEach(function (sd) {
+          part(g, U.sphere, M("#ffd94a", { emissive: "#c98a00" }),
+               0.15 * sd, 0.72, 0.78, 0.09, 0.09, 0.06);
+          part(g, U.cyl, bam, 0.3 * sd, 0.2, 0.32, 0.16, 0.4, 0.16);
+          part(g, U.cyl, bam, 0.3 * sd, 0.2, -0.44, 0.16, 0.4, 0.16);
+        });
+        [0.35, 0.05, -0.25].forEach(function (zz) {
+          part(g, U.cone, M("#c85a4a"), 0, 0.78, zz, 0.14, 0.3, 0.2,
+               -0.3);
+        });
+        part(g, U.cone, bam, 0, 0.4, -0.9, 0.26, 0.8, 0.22,
+             -Math.PI / 2 - 0.2);
+        break; }
+      case "sfinge": {
+        var sfm = M("#c8a868");
+        part(g, U.capsule, sfm, 0, 0.54, -0.05, 0.56, 0.95, 0.56,
+             Math.PI / 2, 0, 0);
+        [-1, 1].forEach(function (sd) {
+          part(g, U.cyl, sfm, 0.22 * sd, 0.24, 0.34, 0.17, 0.48, 0.17);
+          part(g, U.cyl, sfm, 0.22 * sd, 0.24, -0.44, 0.17, 0.48, 0.17);
+          part(g, U.box, light, 0.66 * sd, 0.94, -0.3, 1.0, 0.04, 0.56,
+               0, 0.5 * sd, 0.42 * sd);
+        });
+        part(g, U.sphere, sk, 0, 0.98, 0.56, 0.36, 0.42, 0.36);
+        part(g, U.box, M("#3a6a8a"), 0, 1.06, 0.42, 0.52, 0.62, 0.18);
+        part(g, U.cone, sfm, 0, 0.6, -0.82, 0.14, 0.7, 0.14,
+             -Math.PI / 2 - 0.5);
+        break; }
+      case "kraken": {
+        var km = M("#5a4a7a");
+        part(g, U.sphere, km, 0, 0.78, 0, 0.88, 0.95, 0.88);
+        [-1, 1].forEach(function (sd) {
+          part(g, U.sphere, M("#ffd94a", { emissive: "#8a6a00" }),
+               0.24 * sd, 0.86, 0.38, 0.13, 0.15, 0.08);
+        });
+        for (var ki = 0; ki < 6; ki++) {
+          var ka = ki / 6 * Math.PI * 2;
+          part(g, U.cyl, km, Math.cos(ka) * 0.56, 0.3,
+               Math.sin(ka) * 0.56, 0.16, 0.78, 0.16,
+               Math.sin(ka) * 0.75, 0, -Math.cos(ka) * 0.75);
+        }
+        g.scale.setScalar(1.28);
+        break; }
+      case "tarrasque": {
+        var tm = M("#8a6a4a", { flat: true });
+        part(g, U.capsule, tm, 0, 0.6, -0.08, 0.78, 1.05, 0.72,
+             Math.PI / 2, 0, 0);
+        part(g, U.box, tm, 0, 0.66, 0.72, 0.58, 0.5, 0.62);
+        part(g, U.sphere, dark, 0, 0.82, -0.18, 0.86, 0.6, 1.0);
+        [-1, 1].forEach(function (sd) {
+          part(g, U.cone, bone, 0.34 * sd, 0.98, 0.62, 0.13, 0.52, 0.13,
+               -0.4, 0, -0.6 * sd);
+          part(g, U.cyl, tm, 0.36 * sd, 0.26, 0.4, 0.24, 0.52, 0.24);
+          part(g, U.cyl, tm, 0.36 * sd, 0.26, -0.56, 0.24, 0.52, 0.24);
+        });
+        [0.25, -0.12, -0.48].forEach(function (zz) {
+          part(g, U.cone, bone, 0, 1.18, zz, 0.16, 0.42, 0.16, -0.3);
+        });
+        part(g, U.cone, tm, 0, 0.5, -1.02, 0.34, 0.85, 0.3,
+             -Math.PI / 2 - 0.2);
+        g.scale.setScalar(1.3);
+        break; }
+      case "bestia":
+        quad({ body: M(colors.corpo || "#9a7a52"), tailLen: 0.65 });
+        break;
       default: return false;
       }
       return true;
@@ -1910,6 +2433,20 @@
                   "elementale-terra","elementale-aria"].indexOf(kind) >= 0) {
         r = { x: 0.44, y: 0.5, z: 0.16, s: 0.94 };
         l = { x: -0.44, y: 0.5, z: 0.16, s: 0.94 };
+      } else if (["ratto","coccodrillo","elefante","lucertola",
+                  "polpo","sciame","bestia","chimera","manticora",
+                  "sfinge","basilisco","bulette","tarrasque",
+                  "aboleth","verme","kraken"].indexOf(kind) >= 0) {
+        r = { x: 0.44, y: 0.44, z: 0.36, s: 0.92 };
+        l = { x: -0.44, y: 0.44, z: 0.36, s: 0.92 };
+      } else if (["gnoll","lucertoloide","yeti","rakshasa",
+                  "armatura-animata","spaventapasseri"]
+                 .indexOf(kind) >= 0) {
+        r.x = 0.5; l.x = -0.5; r.s = l.s = 1.06;
+      } else if (["mephit","scimmia","driade","strega","genio",
+                  "xorn","roper"].indexOf(kind) >= 0) {
+        r = { x: 0.4, y: 0.52, z: 0.18, s: 0.9 };
+        l = { x: -0.4, y: 0.52, z: 0.18, s: 0.9 };
       } else if (kind === "zombie") {
         r = { x: 0.36, y: 0.62, z: 0.52, s: 1 };
         l = { x: -0.36, y: 0.62, z: 0.52, s: 1 };
@@ -1928,26 +2465,38 @@
     }
     function handWeapon(id) {
       var a = handAnchors(), anchor = a.right;
-      if (id === "arco") {
+      if (id.indexOf("arco") === 0) {
         anchor = { x: a.left.x, y: a.left.y + 0.08,
                    z: a.left.z + 0.1, s: a.left.s * 0.96 };
-      } else if (id === "balestra") {
+      } else if (id.indexOf("balestra") === 0) {
         anchor = { x: 0.1, y: a.right.y + 0.14,
                    z: a.right.z + 0.16, s: a.right.s * 0.96 };
       }
       var h = heldGroup("weapon", id, anchor);
-      if (id === "spada" || id === "spadone") {
-        var len = id === "spadone" ? 0.86 : 0.58;
-        h.rotation.z = -0.16;
+      if (["spada","spadone","spada-corta","stocco","scimitarra"]
+          .indexOf(id) >= 0) {
+        var len = id === "spadone" ? 0.86 : id === "stocco" ? 0.68
+          : id === "spada-corta" ? 0.42 : 0.58;
+        var bladeW = id === "stocco" ? 0.045 : 0.11;
+        h.rotation.z = id === "scimitarra" ? -0.34 : -0.16;
         part(h, U.box, weaponMat, 0, len / 2 + 0.08, 0,
-             0.11, len, 0.035);
-        part(h, U.cone, weaponMat, 0, len + 0.15, 0,
-             0.11, 0.16, 0.04);
+             bladeW, len, 0.035,
+             0, 0, id === "scimitarra" ? 0.22 : 0);
+        part(h, U.cone, weaponMat,
+             id === "scimitarra" ? -0.13 : 0, len + 0.15, 0,
+             bladeW, 0.16, 0.04, 0, 0,
+             id === "scimitarra" ? 0.55 : 0);
+        if (id === "stocco")
+          part(h, U.torus, gold, 0, 0.06, 0, 0.2, 0.2, 0.2,
+               Math.PI / 2.4);
         part(h, U.box, gold, 0, 0.04, 0, 0.24, 0.05, 0.08);
         part(h, U.cyl, heldWood, 0, -0.08, 0, 0.065, 0.2, 0.065);
         part(h, U.sphere, gold, 0, -0.2, 0, 0.09, 0.09, 0.09);
-      } else if (id === "ascia" || id === "ascia-doppia") {
+      } else if (["ascia","ascia-doppia","ascia-mano"]
+                 .indexOf(id) >= 0) {
+        var aScale = id === "ascia-mano" ? 0.72 : 1;
         h.rotation.z = -0.2;
+        h.scale.multiplyScalar(aScale);
         part(h, U.cyl, heldWood, 0, 0.18, 0, 0.07, 0.8, 0.07);
         part(h, U.box, weaponMat, 0.17, 0.48, 0, 0.32, 0.38, 0.05);
         part(h, U.cone, weaponMat, 0.34, 0.48, 0, 0.12, 0.34, 0.05,
@@ -1957,11 +2506,14 @@
           part(h, U.cone, weaponMat, -0.32, 0.44, 0, 0.11, 0.3, 0.05,
                0, 0, Math.PI / 2);
         }
-      } else if (id === "arco") {
-        /* arco nella sinistra, corda e freccia rivolte in avanti */
-        part(h, U.torus, heldWood, 0, 0.22, 0, 0.58, 0.86, 0.58,
+      } else if (id.indexOf("arco") === 0) {
+        /* arco nella sinistra, corda e freccia rivolte in avanti;
+           corto/lungo cambiano solo la silhouette */
+        var bowH = id === "arco-lungo" ? 1.08
+          : id === "arco-corto" ? 0.66 : 0.86;
+        part(h, U.torus, heldWood, 0, 0.22, 0, 0.58, bowH, 0.58,
              0, 0.42, 0);
-        part(h, U.box, bone, -0.1, 0.22, 0.1, 0.02, 0.82, 0.02,
+        part(h, U.box, bone, -0.1, 0.22, 0.1, 0.02, bowH * 0.95, 0.02,
              0, 0.42);
         part(h, U.cyl, heldWood, 0.08, 0.22, 0.2, 0.035, 0.66, 0.035,
              Math.PI / 2 - 0.08, 0.25);
@@ -1969,7 +2521,9 @@
              0.08, 0.17, 0.08, Math.PI / 2 - 0.08);
         part(h, U.box, main, -0.02, 0.22, -0.12, 0.05, 0.16, 0.12,
              0.4, 0.25);
-      } else if (id === "balestra") {
+      } else if (id.indexOf("balestra") === 0) {
+        if (id === "balestra-mano") h.scale.multiplyScalar(0.68);
+        if (id === "balestra-pesante") h.scale.multiplyScalar(1.22);
         part(h, U.box, heldWood, 0, 0, 0.16, 0.11, 0.13, 0.74, -0.06);
         part(h, U.torus, heldWood, 0, 0.05, 0.48,
              0.66, 0.3, 0.66, Math.PI / 2, 0, 0);
@@ -1989,11 +2543,29 @@
         part(h, U.torus, gold, 0, bl - 0.2, 0, 0.25, 0.25, 0.25,
              0.6, 0.4);
         part(h, U.cyl, gold, 0, bl - 0.38, 0, 0.09, 0.08, 0.09);
-      } else if (id === "lancia" || id === "alabarda") {
-        h.rotation.z = -0.08;
-        part(h, U.cyl, heldWood, 0, 0.55, 0, 0.06, 1.58, 0.06);
-        part(h, U.cone, weaponMat, 0, 1.48, 0, 0.12, 0.38, 0.12);
-        part(h, U.cyl, gold, 0, 1.26, 0, 0.09, 0.08, 0.09);
+      } else if (["lancia","alabarda","picca","lancia-cavaliere",
+                   "tridente","giavellotto"].indexOf(id) >= 0) {
+        h.rotation.z = id === "lancia-cavaliere" ? -0.5 : -0.08;
+        var shaft = id === "picca" ? 2.0
+          : id === "giavellotto" ? 1.05 : 1.58;
+        part(h, U.cyl, heldWood, 0, shaft / 2 - 0.24, 0,
+             0.06, shaft, 0.06);
+        if (id === "tridente") {
+          [-0.14, 0, 0.14].forEach(function (px) {
+            part(h, U.cone, weaponMat, px, shaft - 0.02, 0,
+                 0.07, 0.44, 0.07);
+          });
+          part(h, U.box, weaponMat, 0, shaft - 0.26, 0,
+               0.36, 0.06, 0.06);
+        } else {
+          part(h, U.cone, weaponMat, 0, shaft - 0.1, 0,
+               id === "lancia-cavaliere" ? 0.2 : 0.12,
+               id === "giavellotto" ? 0.26 : 0.38, 0.12);
+        }
+        part(h, U.cyl, gold, 0, shaft - 0.32, 0, 0.09, 0.08, 0.09);
+        if (id === "lancia-cavaliere")
+          part(h, U.cone, heldMain, 0, 0.18, 0, 0.34, 0.42, 0.34,
+               Math.PI);
         if (id === "alabarda") {
           part(h, U.box, weaponMat, 0.18, 1.18, 0, 0.3, 0.36, 0.05);
           part(h, U.cone, weaponMat, 0.34, 1.18, 0, 0.12, 0.32, 0.05,
@@ -2005,21 +2577,40 @@
         part(h, U.cone, weaponMat, 0, 0.46, 0.02, 0.09, 0.14, 0.04);
         part(h, U.box, gold, 0, 0.02, 0, 0.18, 0.04, 0.07);
         part(h, U.cyl, heldWood, 0, -0.08, 0, 0.055, 0.16, 0.055);
-      } else if (id === "mazza") {
+      } else if (id === "mazza" || id === "randello") {
         h.rotation.z = -0.22;
         part(h, U.cyl, heldWood, 0, 0.18, 0, 0.07, 0.58, 0.07);
-        part(h, U.sphere, weaponMat, 0, 0.56, 0, 0.27, 0.29, 0.27);
-        for (var wi = 0; wi < 6; wi++) {
+        part(h, U.sphere, id === "randello" ? heldWood : weaponMat,
+             0, 0.56, 0, id === "randello" ? 0.3 : 0.27,
+             id === "randello" ? 0.38 : 0.29, 0.27);
+        for (var wi = 0; wi < (id === "randello" ? 0 : 6); wi++) {
           var wa = wi / 6 * Math.PI * 2;
           part(h, U.cone, weaponMat, Math.cos(wa) * 0.15,
                0.56 + Math.sin(wa) * 0.15, 0, 0.06, 0.15, 0.06,
                0, 0, wa - Math.PI / 2);
         }
-      } else if (id === "martello") {
+      } else if (["martello","martello-guerra","maglio","piccone"]
+                 .indexOf(id) >= 0) {
         h.rotation.z = -0.18;
-        part(h, U.cyl, heldWood, 0, 0.22, 0, 0.07, 0.76, 0.07);
-        part(h, U.box, weaponMat, 0, 0.62, 0, 0.44, 0.23, 0.23);
-        part(h, U.box, gold, 0, 0.62, 0.13, 0.3, 0.12, 0.04);
+        var hLen = id === "maglio" ? 1.05 : 0.76;
+        part(h, U.cyl, heldWood, 0, hLen / 2 - 0.16, 0,
+             0.07, hLen, 0.07);
+        var headY = hLen - 0.14;
+        if (id === "piccone") {
+          part(h, U.cone, weaponMat, 0.3, headY, 0, 0.14, 0.62, 0.14,
+               0, 0, -Math.PI / 2 - 0.35);
+          part(h, U.cone, weaponMat, -0.3, headY, 0, 0.14, 0.62, 0.14,
+               0, 0, Math.PI / 2 + 0.35);
+        } else {
+          var headW = id === "maglio" ? 0.62
+            : id === "martello-guerra" ? 0.54 : 0.44;
+          part(h, U.box, weaponMat, 0, headY, 0, headW,
+               id === "maglio" ? 0.34 : 0.23, 0.23);
+          part(h, U.box, gold, 0, headY, 0.13, headW * 0.68, 0.12, 0.04);
+          if (id === "martello-guerra")
+            part(h, U.cone, weaponMat, 0, headY + 0.24, 0,
+                 0.09, 0.3, 0.09);
+        }
       } else if (id === "falce") {
         h.rotation.z = -0.06;
         part(h, U.cyl, heldWood, 0, 0.62, 0, 0.06, 1.55, 0.06);
@@ -2027,6 +2618,33 @@
              0.54, 0.54, 0.2, 0, 0, 2.25);
         part(h, U.cone, weaponMat, 0.72, 1.08, 0, 0.1, 0.3, 0.05,
              0, 0, -2.25);
+      } else if (id === "falcetto") {
+        h.rotation.z = -0.3;
+        part(h, U.cyl, heldWood, 0, 0.05, 0, 0.06, 0.42, 0.06);
+        part(h, U.torus, weaponMat, 0.16, 0.34, 0,
+             0.34, 0.34, 0.16, 0, 0, 2.4);
+        part(h, U.cone, weaponMat, 0.42, 0.2, 0, 0.08, 0.22, 0.04,
+             0, 0, -2.2);
+      } else if (id === "cerbottana" || id === "dardo") {
+        h.rotation.set(0.5, 0, -0.25);
+        var tubeLen = id === "cerbottana" ? 0.95 : 0.34;
+        part(h, U.cyl, heldWood, 0, tubeLen / 2, 0.08,
+             id === "cerbottana" ? 0.055 : 0.04, tubeLen,
+             id === "cerbottana" ? 0.055 : 0.04);
+        part(h, U.cone, weaponMat, 0, tubeLen + 0.1, 0.08,
+             0.06, 0.2, 0.06);
+        part(h, U.box, heldMain, 0, -0.04, 0.08, 0.16, 0.1, 0.03);
+      } else if (id === "rete") {
+        h.rotation.z = 0.2;
+        part(h, U.torus, heldWood, 0, 0.34, 0.06, 0.62, 0.62, 0.62,
+             0.4, 0.2);
+        [-0.2, 0, 0.2].forEach(function (px) {
+          part(h, U.box, bone, px, 0.34, 0.1, 0.025, 0.56, 0.025,
+               0.4, 0.2);
+          part(h, U.box, bone, 0, 0.34 + px, 0.1, 0.56, 0.025, 0.025,
+               0.4, 0.2);
+        });
+        part(h, U.cyl, heldWood, 0, -0.08, 0, 0.06, 0.3, 0.06);
       } else if (id === "frusta") {
         part(h, U.cyl, heldWood, 0, 0, 0, 0.065, 0.28, 0.065,
              0, 0, -0.35);
@@ -2060,7 +2678,8 @@
       var a = handAnchors(), anchor = a.left;
       /* arco/balestra occupano già il centro-sinistra: sposta
          l'oggetto secondario fuori, senza sovrapporlo */
-      if (look.weapon === "arco" || look.weapon === "balestra")
+      if (look.weapon.indexOf("arco") === 0 ||
+          look.weapon.indexOf("balestra") === 0)
         anchor = { x: a.left.x - 0.14, y: a.left.y - 0.04,
                    z: a.left.z + 0.16, s: a.left.s * 0.94 };
       if (id === "liuto")
@@ -2595,21 +3214,64 @@
       handWeapon(look.weapon);
     if (suppressOff && look.offhand !== "nessuna")
       offHand(look.offhand);
+    /* Aura 4.3: anello + disco traslucido + particelle con tetto.
+       Nessuna luce per pedina (costo zero in illuminazione);
+       qualità Bassa = solo anello/disco; reduced-motion le lascia
+       ferme (le anima renderSurface solo se consentito). */
+    if (look.aura) {
+      var aura = look.aura;
+      var aOp = op * (0.45 + aura.intensity * 0.45);
+      var aMat = M(aura.color, { emissive: aura.color,
+                                 opacity: aOp, rough: 0.35 });
+      var disc = part(g, U.cyl, M(aura.color,
+        { emissive: aura.color, opacity: op * (0.12 + aura.intensity * 0.2) }),
+        0, 0.1, 0, 0.98, 0.035, 0.98);
+      disc.castShadow = false;
+      var ring = part(g, U.torus, aMat, 0, 0.12, 0,
+                      0.92, 0.92, 0.92, Math.PI / 2);
+      ring.castShadow = false;
+      var quality = (opts && opts.auraQuality) || "media";
+      var pCount = quality === "bassa" ? 0
+        : Math.min(AURA_MAX_PARTICLES,
+                   Math.round(3 + aura.intensity * 7));
+      if (aura.kind === "anello") pCount = Math.min(pCount, 4);
+      for (var ai = 0; ai < pCount; ai++) {
+        var phase = ai / Math.max(1, pCount) * Math.PI * 2;
+        var radius = 0.46 + (ai % 3) * 0.07;
+        var baseY = 0.28 + (ai % 4) * 0.2;
+        var pGeo = (aura.kind === "fiamme" || aura.kind === "freddo")
+          ? U.cone : U.sphere;
+        var pSize = 0.09 + aura.intensity * 0.07;
+        var pm = part(g, pGeo, aMat, Math.cos(phase) * radius, baseY,
+                      Math.sin(phase) * radius, pSize,
+                      pSize * (aura.kind === "fiamme" ? 2.1 : 1.25),
+                      pSize, aura.kind === "freddo" ? Math.PI : 0);
+        pm.castShadow = false;
+        pm.userData = { auraParticle: true, phase: phase,
+                        radius: radius, baseY: baseY,
+                        speed: 0.7 + (ai % 5) * 0.13 };
+      }
+      g.userData.aura = aura.kind;
+    }
     if (ghost) g.traverse(function (o) { o.castShadow = false; });
     return g;
   }
   /* Altezza etichetta per modello. */
   function modelLabelY(kind) {
-    if (["drago","idra","gigante","ciclope"].indexOf(kind) >= 0)
+    if (["drago","idra","gigante","ciclope","kraken","tarrasque",
+         "elefante","yeti"].indexOf(kind) >= 0)
       return 2.0;
     if (["ogre","troll","minotauro","centauro","grifone","viverna",
-         "golem","demone"].indexOf(kind) >= 0) return 1.72;
+         "golem","demone","chimera","manticora","sfinge",
+         "aboleth","genio"].indexOf(kind) >= 0) return 1.72;
     if (["orco","barbaro","bugbear","cavallo","orso","cervo",
          "unicorno"].indexOf(kind) >= 0) return 1.5;
     if (["slime","rana","gatto","coniglio","volpe","corvo","cane",
-         "tartaruga","granchio"].indexOf(kind) >= 0) return 0.92;
+         "tartaruga","granchio","ratto","lucertola","coccodrillo",
+         "sciame"].indexOf(kind) >= 0) return 0.92;
     if (["goblin","coboldo","halfling","gnomo","nano","fungo",
-         "serpente","ragno","scorpione"].indexOf(kind) >= 0) return 1.12;
+         "serpente","ragno","scorpione","mephit","scimmia",
+         "polpo"].indexOf(kind) >= 0) return 1.12;
     return 1.36;
   }
 
@@ -2753,11 +3415,6 @@
         part(g, U.cone, steel, p[0], 0.18, p[1], 0.13, 0.3, 0.13);
       });
 
-    } else if (kind === "letto") {
-      part(g, U.box, wood, 0, 0.22, 0, 0.9, 0.22, 1.5);
-      part(g, U.box, main, 0, 0.38, 0.12, 0.82, 0.14, 1.1);
-      part(g, U.box, M("#f6e8cb"), 0, 0.42, -0.52, 0.6, 0.14, 0.36);
-      part(g, U.box, wood, 0, 0.55, -0.74, 0.9, 0.75, 0.09);
     } else if (kind === "libreria") {
       part(g, U.box, main, 0, 0.75, 0, 1.15, 1.5, 0.34);
       [0.38, 0.78, 1.18].forEach(function (yy) {
@@ -2767,34 +3424,6 @@
                xx, yy + 0.17, 0.18, 0.16, 0.3, 0.06);
         });
       });
-    } else if (kind === "pozzo") {
-      part(g, U.cyl, main, 0, 0.34, 0, 0.95, 0.68, 0.95);
-      part(g, U.cyl, M("#14202c"), 0, 0.66, 0, 0.72, 0.06, 0.72);
-      part(g, U.box, wood, -0.48, 0.85, 0, 0.1, 1.05, 0.1);
-      part(g, U.box, wood, 0.48, 0.85, 0, 0.1, 1.05, 0.1);
-      part(g, U.prism, dark, 0, 1.32, 0, 1.3, 0.42, 1.05);
-    } else if (kind === "tenda") {
-      part(g, U.prism, main, 0, 0.02, 0, 1.35, 0.95, 1.5);
-      part(g, U.box, dark, 0, 0.34, 0.76, 0.44, 0.66, 0.04);
-    } else if (kind === "fuoco") {
-      for (var fi = 0; fi < 7; fi++) {
-        var fa = fi / 7 * Math.PI * 2;
-        part(g, U.rock, stone, Math.cos(fa) * 0.42, 0.12,
-             Math.sin(fa) * 0.42, 0.26, 0.22, 0.26, 0, fa, 0);
-      }
-      part(g, U.cyl, wood, 0, 0.14, 0, 0.11, 0.72, 0.11, Math.PI / 2, 0, 0.5);
-      part(g, U.cyl, wood, 0, 0.14, 0, 0.11, 0.72, 0.11, Math.PI / 2, 0, -0.6);
-      flame(0, 0.48, 0, 0.42); flame(0.14, 0.36, 0.1, 0.26);
-    } else if (kind === "statua") {
-      part(g, U.box, dark, 0, 0.18, 0, 0.72, 0.36, 0.72);
-      part(g, U.capsule, main, 0, 0.82, 0, 0.44, 0.62, 0.38);
-      part(g, U.sphere, main, 0, 1.32, 0, 0.32, 0.34, 0.32);
-      part(g, U.cyl, main, 0.4, 1.0, 0.1, 0.12, 0.62, 0.12, 0, 0, -0.7);
-    } else if (kind === "fontana") {
-      part(g, U.cyl, dark, 0, 0.28, 0, 1.15, 0.5, 1.15);
-      part(g, U.cyl, M("#3a7ab5", { rough: 0.2 }), 0, 0.52, 0, 0.98, 0.07, 0.98);
-      part(g, U.cyl, main, 0, 0.78, 0, 0.24, 0.62, 0.24);
-      part(g, U.sphere, M("#7ac9e8", { rough: 0.2 }), 0, 1.2, 0, 0.26, 0.34, 0.26);
     } else if (kind === "carro") {
       part(g, U.box, main, 0, 0.62, 0, 0.95, 0.42, 1.45);
       part(g, U.box, M("#e8dcc0"), 0, 1.02, -0.1, 0.88, 0.5, 1.05);
@@ -2815,14 +3444,6 @@
         part(g, U.cyl, main, 0.44, 0.58, xx, 0.045, 1.05, 0.045);
         part(g, U.cyl, main, -0.44, 0.58, xx, 0.045, 1.05, 0.045);
       });
-    } else if (kind === "ponte") {
-      part(g, U.box, main, 0, 0.34, 0, 1.0, 0.14, 2.1);
-      [-1, 1].forEach(function (sd) {
-        part(g, U.box, wood, 0.46 * sd, 0.72, 0, 0.08, 0.1, 2.1);
-        [-0.9, 0, 0.9].forEach(function (zz) {
-          part(g, U.box, wood, 0.46 * sd, 0.52, zz, 0.09, 0.5, 0.09);
-        });
-      });
     } else if (kind === "finestra") {
       part(g, U.box, wood, -0.46, 0.62, 0, 0.14, 1.24, 0.22);
       part(g, U.box, wood, 0.46, 0.62, 0, 0.14, 1.24, 0.22);
@@ -2832,6 +3453,15 @@
            emissive: "#2a4a5a" }), 0, 0.64, 0, 0.8, 1.06, 0.04);
       part(g, U.box, wood, 0, 0.64, 0.03, 0.07, 1.06, 0.05);
       part(g, U.box, wood, 0, 0.64, 0.03, 0.8, 0.07, 0.05);
+      /* ante aperte verso l'esterno + davanzale con fiori */
+      part(g, U.box, main, -0.72, 0.64, 0.22, 0.42, 1.06, 0.05,
+           0, 0.85);
+      part(g, U.box, main, 0.72, 0.64, 0.22, 0.42, 1.06, 0.05,
+           0, -0.85);
+      part(g, U.box, wood, 0, 0.02, 0.2, 1.1, 0.09, 0.34);
+      part(g, U.sphere, M("#c83a6a", { emissive: "#6a1430" }),
+           -0.3, 0.14, 0.24, 0.2, 0.16, 0.2);
+      part(g, U.sphere, M("#4a7a34"), 0.28, 0.14, 0.24, 0.24, 0.18, 0.22);
     } else if (kind === "cancello") {
       [-0.52, 0.52].forEach(function (px) {
         part(g, U.box, stone, px, 0.62, 0, 0.22, 1.24, 0.3);
@@ -2924,25 +3554,6 @@
       part(g, U.box, bone, 0, 0.58, -0.6, 0.66, 0.16, 0.42);
       part(g, U.box, wood, 0, 0.66, -0.86, 1.0, 0.95, 0.12);
       part(g, U.box, wood, 0, 0.42, 0.86, 1.0, 0.55, 0.12);
-    } else if (kind === "libreria") {
-      part(g, U.box, main, 0, 0.85, -0.16, 1.25, 1.7, 0.14);
-      [-0.6, 0.6].forEach(function (px) {
-        part(g, U.box, main, px, 0.85, 0, 0.1, 1.7, 0.44);
-      });
-      var bookCols = ["#a03a2a", "#3a6a8a", "#4a7a34", "#c9a227",
-                      "#7a3a6a", "#e8e0cc"];
-      [0.18, 0.62, 1.06, 1.5].forEach(function (y, shelf) {
-        part(g, U.box, dark, 0, y, 0, 1.24, 0.08, 0.44);
-        for (var bi = 0; bi < 7; bi++) {
-          if ((bi + shelf) % 6 === 5) continue;
-          part(g, U.box,
-               M(bookCols[(bi + shelf * 2) % bookCols.length]),
-               -0.48 + bi * 0.16, y + 0.22, 0.02, 0.12,
-               0.36 + ((bi * 7 + shelf) % 3) * 0.05, 0.3,
-               0, 0, (bi === 6 ? -0.18 : 0));
-        }
-      });
-      part(g, U.box, dark, 0, 1.74, 0, 1.34, 0.1, 0.5);
     } else if (kind === "tappeto") {
       var tp = part(g, U.box, main, 0, 0.035, 0, 1.5, 0.05, 1.05);
       tp.castShadow = false;
@@ -2971,33 +3582,6 @@
       });
       flame(-0.3, 0.22, 0.42, 0.24);
       flame(0.3, 0.22, 0.42, 0.24);
-    } else if (kind === "gabbia") {
-      part(g, U.box, dark, 0, 0.06, 0, 1.05, 0.12, 1.05);
-      part(g, U.box, dark, 0, 1.28, 0, 1.05, 0.12, 1.05);
-      for (var ci2 = -2; ci2 <= 2; ci2++) {
-        part(g, U.cyl, main, ci2 * 0.24, 0.67, 0.5, 0.05, 1.22, 0.05);
-        part(g, U.cyl, main, ci2 * 0.24, 0.67, -0.5, 0.05, 1.22, 0.05);
-        part(g, U.cyl, main, 0.5, 0.67, ci2 * 0.24, 0.05, 1.22, 0.05);
-        part(g, U.cyl, main, -0.5, 0.67, ci2 * 0.24, 0.05, 1.22, 0.05);
-      }
-      part(g, U.torus, main, 0, 1.46, 0, 0.24, 0.24, 0.24);
-      part(g, U.box, gold, 0.28, 0.67, 0.54, 0.16, 0.22, 0.06);
-    } else if (kind === "carro") {
-      part(g, U.box, main, 0, 0.62, 0, 1.25, 0.5, 1.8);
-      part(g, U.box, light, 0, 0.9, 0, 1.32, 0.1, 1.86);
-      part(g, U.box, dark, 0, 0.98, -0.4, 0.8, 0.3, 0.8);
-      part(g, U.sphere, M("#b08954"), 0.25, 1.0, 0.45, 0.55, 0.45, 0.55);
-      [[-0.68, -0.62], [0.68, -0.62], [-0.68, 0.62], [0.68, 0.62]]
-        .forEach(function (p) {
-          part(g, U.torus, wood, p[0], 0.42, p[1], 0.78, 0.78, 0.78,
-               0, Math.PI / 2);
-          part(g, U.cyl, dark, p[0], 0.42, p[1], 0.16, 0.1, 0.16,
-               0, 0, Math.PI / 2);
-        });
-      [-0.3, 0.3].forEach(function (px) {
-        part(g, U.cyl, wood, px, 0.55, 1.35, 0.07, 1.1, 0.07,
-             Math.PI / 2 - 0.18);
-      });
     } else if (kind === "barca") {
       part(g, U.box, main, 0, 0.34, 0, 0.95, 0.5, 1.9);
       part(g, U.cone, main, 0, 0.4, 1.15, 0.9, 0.62, 0.9,
@@ -3175,6 +3759,30 @@
         });
       part(g, U.capsule, bone, 0.52, 0.24, 0.34, 0.3, 0.3, 0.3);
       part(g, U.sphere, light, 0.52, 0.52, 0.34, 0.62, 0.34, 0.62);
+    } else if (kind === "bancarella") {
+      part(g, U.box, wood, 0, 0.52, 0.1, 1.5, 0.12, 0.9);
+      part(g, U.box, dark, 0, 0.3, 0.42, 1.5, 0.5, 0.1);
+      [-0.68, 0.68].forEach(function (px) {
+        part(g, U.cyl, wood, px, 0.85, 0.42, 0.08, 1.7, 0.08);
+        part(g, U.cyl, wood, px, 0.72, -0.36, 0.08, 1.44, 0.08);
+      });
+      part(g, U.box, main, 0, 1.78, 0.02, 1.72, 0.08, 1.2, 0.28);
+      part(g, U.box, bone, 0, 1.8, 0.02, 0.44, 0.09, 1.2, 0.28);
+      [[-0.45, "#e8862a"], [0, "#c83a4a"], [0.45, "#8ae063"]]
+        .forEach(function (p) {
+          part(g, U.sphere, M(p[1]), p[0], 0.68, 0.18,
+               0.34, 0.26, 0.34);
+        });
+      part(g, U.box, wood, -0.5, 0.18, 0.62, 0.44, 0.36, 0.4);
+      part(g, U.cyl, wood, 0.55, 0.24, 0.62, 0.42, 0.48, 0.42);
+    } else if (kind === "recinzione") {
+      [-0.66, -0.22, 0.22, 0.66].forEach(function (px) {
+        part(g, U.box, main, px, 0.42, 0, 0.14, 0.84, 0.08);
+        part(g, U.cone, main, px, 0.92, 0, 0.15, 0.18, 0.09);
+      });
+      [0.28, 0.62].forEach(function (y) {
+        part(g, U.box, dark, 0, y, -0.06, 1.62, 0.1, 0.06);
+      });
     } else { /* ripiego: cassa */
       part(g, U.box, main, 0, 0.36, 0, 0.84, 0.72, 0.84);
       part(g, U.box, dark, 0, 0.74, 0, 0.88, 0.07, 0.88);
@@ -3402,14 +4010,20 @@
       container.style.position = "relative";
     s.wrap = el("div", "b3d-wrap");
     s.wrap.setAttribute("aria-label",
-      "Mappa 3D: trascina per ruotare, rotella o pizzico per zoom " +
-      "verso il cursore, tasto destro, centrale o Maiusc per " +
-      "spostare la vista, frecce e Q E R F da tastiera");
+      "Mappa 3D: sinistro seleziona e trascina pedine, sul vuoto " +
+      "ruota; destro trascinato ruota la camera, centrale o " +
+      "Maiusc+sinistro sposta, rotella o pizzico zoom verso il " +
+      "cursore; WASD e frecce da tastiera, H per l'aiuto");
     container.appendChild(s.wrap);
     function mkBtn(label, title, fn) {
       var b = el("button", "", label);
       b.type = "button"; b.title = title;
-      b.addEventListener("click", function () { fn(); b.blur(); });
+      b.addEventListener("click", function () {
+        fn();
+        /* fuoco sul canvas: la tastiera 3D resta attiva */
+        if (s.renderer) s.renderer.domElement.focus();
+        else b.blur();
+      });
       return b;
     }
     s.bar = el("div", "b3d-bar");
@@ -3465,7 +4079,8 @@
     s.selQuality.value = prefs.quality;
     s.selQuality.addEventListener("change", function () {
       setQuality(s.selQuality.value);
-      s.selQuality.blur();
+      if (s.renderer) s.renderer.domElement.focus();
+      else s.selQuality.blur();
     });
     barAdd(s.selQuality);
     s.btnHelp = barAdd(mkBtn("Aiuto", "Elenco dei controlli (tasto H)",
@@ -3486,6 +4101,7 @@
       var open = s.panel.classList.toggle("open");
       s.btnCustom.setAttribute("aria-expanded", open ? "true" : "false");
       s.btnCustom.textContent = open ? "Chiudi" : "✦ Personalizza";
+      if (open && s.data) updatePanel(s, s.data);
       s.dirty = true;
     });
     panelHead.appendChild(s.panelWho);
@@ -3538,6 +4154,21 @@
       "Arma visibile in mano alla pedina");
     s.selOffhand = lookSelect("Seconda mano", OFFHANDS,
       "Scudo o oggetto nella seconda mano");
+    s.selAura = lookSelect("Aura", AURA_KINDS,
+      "Aura luminosa intorno alla pedina");
+    var labAuraColor = el("label", "", "Colore aura ");
+    s.inpAuraColor = document.createElement("input");
+    s.inpAuraColor.type = "color";
+    s.inpAuraColor.setAttribute("aria-label", "Colore dell'aura");
+    labAuraColor.appendChild(s.inpAuraColor);
+    lookGrid.appendChild(labAuraColor);
+    var labAuraInt = el("label", "", "Intensità aura ");
+    s.auraRange = document.createElement("input");
+    s.auraRange.type = "range";
+    s.auraRange.min = "0"; s.auraRange.max = "100"; s.auraRange.step = "5";
+    s.auraRange.setAttribute("aria-label", "Intensità dell'aura");
+    labAuraInt.appendChild(s.auraRange);
+    lookGrid.appendChild(labAuraInt);
     s.partColors = {};
     COLOR_PARTS.forEach(function (cp) {
       var lab = el("label", "", cp[1] + " ");
@@ -3596,7 +4227,16 @@
     /* pannello costruzione (solo DM) */
     s.buildPanel = el("div", "b3d-build");
     if (audience === "dm") {
-      s.buildPanel.appendChild(el("h3", "", "Costruisci in 3D"));
+      var buildHead = el("div", "b3d-panel-head");
+      buildHead.appendChild(el("h3", "", "Costruisci in 3D"));
+      s.btnBuildClose = el("button", "b3d-custom-btn", "Chiudi");
+      s.btnBuildClose.type = "button";
+      s.btnBuildClose.title = "Chiudi l'editor di costruzione (B)";
+      s.btnBuildClose.addEventListener("click", function () {
+        if (s.build.on) toggleBuild(s);
+      });
+      buildHead.appendChild(s.btnBuildClose);
+      s.buildPanel.appendChild(buildHead);
       s.buildPanel.appendChild(el("div", "sub",
         "Scegli un oggetto e clicca sulla mappa per piazzarlo. " +
         "Con «Seleziona / sposta» trascini quelli già piazzati. " +
@@ -3638,7 +4278,9 @@
         b.setAttribute("aria-pressed",
           t.id === s.build.tool ? "true" : "false");
         b.addEventListener("click", function () {
-          setBuildTool(s, t.id); b.blur();
+          setBuildTool(s, t.id);
+          if (s.renderer) s.renderer.domElement.focus();
+          else b.blur();
         });
         s.paletteBtns[t.id] = b;
         palette.appendChild(b);
@@ -3653,7 +4295,11 @@
       function rowBtn(row, label, title, fn) {
         var b = el("button", "", label);
         b.type = "button"; b.title = title;
-        b.addEventListener("click", function () { fn(); b.blur(); });
+        b.addEventListener("click", function () {
+          fn();
+          if (s.renderer) s.renderer.domElement.focus();
+          else b.blur();
+        });
         row.appendChild(b);
         return b;
       }
@@ -3732,9 +4378,8 @@
     }
     container.appendChild(s.buildPanel);
     s.hint = el("div", "b3d-hint",
-      audience === "dm"
-        ? "Sinistro sul vuoto: ruota · pedina/oggetto: seleziona e trascina · pedina selezionata: clic per spostarla · destro/centrale/Maiusc: sposta · rotella: zoom · H: aiuto"
-        : "Trascina sul vuoto: ruota · pedina: seleziona e trascina · due dita: sposta/pizzica · rotella: zoom");
+      "Sinistro: pedina/oggetto o ruota sul vuoto · destro: ruota " +
+      "camera · centrale/Maiusc: sposta · rotella/pizzico: zoom · H: aiuto");
     container.appendChild(s.hint);
     s.resizeHandle = el("button", "b3d-resize-handle", "⤢");
     s.resizeHandle.type = "button";
@@ -3749,6 +4394,7 @@
       s.handleDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
     });
     s.resizeHandle.addEventListener("pointermove", function (e) {
+      e.stopPropagation();
       var d = s.handleDrag;
       if (!d || d.id !== e.pointerId) return;
       var delta = (e.clientX - d.x) + (e.clientY - d.y);
@@ -3757,42 +4403,57 @@
     });
     ["pointerup","pointercancel"].forEach(function (ev) {
       s.resizeHandle.addEventListener(ev, function (e) {
+        e.stopPropagation();
         if (s.handleDrag && s.handleDrag.id === e.pointerId) {
           s.handleDrag = null; resizeSelected(s, 1, true);
         }
       });
     });
     s.help = el("div", "b3d-help");
+    /* Aiuto unico (stesso schema per DM e giocatori) + sezione
+       Solo DM con gli strumenti che i giocatori non hanno. */
     s.help.innerHTML =
       "<h3>Controlli mappa 3D</h3><ul>" +
-      "<li><b>Trascina sul vuoto</b> (tasto sinistro o un dito): ruota la vista</li>" +
-      "<li><b>Pedina / oggetto</b>: clic o tocco per selezionare e trascinare" +
-      (audience === "dm" ? "; in Costruisci trascini gli oggetti piazzati" : "") +
-      ". Con una pedina selezionata, un <b>clic sinistro</b> sulla mappa la sposta lì (Maiusc inverte l'aggancio)</li>" +
-      "<li><b>Tasto destro</b>, <b>tasto centrale</b> o <b>Maiusc + sinistro</b> trascina: sposta la vista</li>" +
+      "<li><b>Sinistro su pedina/oggetto</b>: seleziona e trascina " +
+      "(i giocatori solo la propria pedina, se il DM lo consente)</li>" +
+      "<li><b>Sinistro sul vuoto</b> o <b>un dito</b>: ruota la vista</li>" +
+      "<li><b>Destro trascinato</b>: ruota la camera · " +
+      "<b>centrale</b> o <b>Maiusc+sinistro</b>: sposta la vista</li>" +
       "<li><b>Due dita</b>: sposta la vista e pizzica per lo zoom</li>" +
-      "<li><b>Rotella / pizzico</b>: zoom verso il cursore / tra le dita · pulsanti <b>− / +</b> nella barra</li>" +
+      "<li><b>Rotella / pizzico</b>: zoom verso il cursore / tra le " +
+      "dita · pulsanti <b>− / +</b> nella barra</li>" +
       "<li><b>Doppio clic</b>: centra la vista lì</li>" +
-      (audience === "dm"
-        ? "<li><b>Porta</b>: clic/tocco la apre o la chiude; in Costruisci si aggancia ai muri</li>" +
-          "<li><b>Scala</b>: clic/tocco passa al piano collegato, se la mappa è a piani</li>" : "") +
-      "<li><b>W A S D / frecce</b>: muovi la vista (tieni premuto) · " +
-      "<b>Spazio</b>: reset vista</li>" +
-      "<li><b>Q / E</b>: ruota vista · <b>F</b>: vista più bassa · <b>R</b>: ruota pedina 15° (Maiusc+R indietro) · <b>Alt+rotella</b>: ridimensiona · <b>Alt+trascina pedina</b>: ruotala</li>" +
+      "<li><b>W A S D</b>: sposta la vista (tieni premuto) · " +
+      "<b>frecce</b>: ruota/inclina · <b>Maiusc+frecce</b>: sposta</li>" +
+      "<li><b>Q / E</b>: ruota vista · <b>F</b>: vista più bassa " +
+      "(Maiusc+F più alta) · <b>Spazio</b>: reset vista</li>" +
       "<li><b>+ / −</b>: zoom · <b>1</b> Alto · <b>2</b> Iso · " +
-      "<b>3</b> Bassa · <b>0</b> Reset</li>" +
-      "<li><b>G</b>: aggancia al quadretto on/off (Maiusc inverte al volo)</li>" +
-      (audience === "dm"
-        ? "<li><b>B</b>: costruisci · <b>T</b>: ruota oggetto · " +
-          "<b>Ctrl+D</b>: duplica · <b>Canc</b>: elimina · " +
-          "<b>Esc</b>: annulla</li>"
-        : "") +
+      "<b>3</b> Bassa · <b>0</b> Reset · <b>G</b>: aggancia al " +
+      "quadretto on/off (Maiusc inverte durante il trascinamento)</li>" +
       "<li><b>H</b>: questo aiuto</li></ul>" +
+      (audience === "dm"
+        ? "<h3>Solo DM</h3><ul>" +
+          "<li><b>Porta / scala</b>: clic singolo (senza trascinare) " +
+          "la apre/chiude o cambia piano; trascinando ruoti la vista</li>" +
+          "<li><b>R</b>: ruota la pedina selezionata di 15° " +
+          "(Maiusc+R indietro) · <b>Alt+trascina pedina</b>: ruotala · " +
+          "<b>Alt+rotella</b>: ridimensionala · maniglia ⤢ sulla pedina</li>" +
+          "<li><b>✦ Personalizza</b>: modello, armi, colori e aura " +
+          "della pedina selezionata</li>" +
+          "<li><b>B</b>: costruisci (sinistro sul vuoto ruota anche " +
+          "con «Seleziona / sposta»; clic secco deseleziona) · " +
+          "<b>T</b>: ruota oggetto · <b>O</b>: apri/chiudi porta · " +
+          "<b>Ctrl+D</b>: duplica · <b>Canc</b>: elimina · " +
+          "<b>Esc</b>: annulla/chiudi</li>" +
+          "<li>Strumento <b>Ping</b> o <b>Alt+clic sul vuoto</b>: ping " +
+          "ai giocatori</li></ul>"
+        : "") +
       "<p>Se il 3D va a scatti, imposta <b>Qualità: Bassa</b> " +
       "(su monitor 5K l'Auto riduce da sola la risoluzione).</p>";
     container.appendChild(s.help);
-    [s.bar, s.panel, s.buildPanel, s.help].forEach(function (n) {
-      ["pointerdown", "pointerup", "click", "wheel"].forEach(
+    [s.bar, s.panel, s.buildPanel, s.help, s.hint].forEach(function (n) {
+      ["pointerdown", "pointermove", "pointerup", "pointercancel",
+       "click", "dblclick", "wheel", "contextmenu"].forEach(
         function (ev) {
           n.addEventListener(ev, function (e) {
             e.stopPropagation();
@@ -3812,6 +4473,28 @@
     });
     s.selOffhand.addEventListener("change", function () {
       setOverride(s, { offhand: s.selOffhand.value });
+    });
+    function auraPatch() {
+      var node = s.selectedKey && s.tokenNodes[s.selectedKey];
+      var cur = node && node.token.look && node.token.look.aura;
+      if (s.selAura.value === "nessuna") return { aura: null };
+      return { aura: { kind: s.selAura.value,
+        color: s.inpAuraColor.value ||
+          (cur && cur.color) || AURA_COLORS[s.selAura.value],
+        intensity: (+s.auraRange.value || 70) / 100 } };
+    }
+    s.selAura.addEventListener("change", function () {
+      if (s.selAura.value !== "nessuna" &&
+          !s.inpAuraColor.dataset.touched)
+        s.inpAuraColor.value = AURA_COLORS[s.selAura.value];
+      setOverride(s, auraPatch());
+    });
+    s.inpAuraColor.addEventListener("input", function () {
+      s.inpAuraColor.dataset.touched = "1";
+      if (s.selAura.value !== "nessuna") setOverride(s, auraPatch());
+    });
+    s.auraRange.addEventListener("input", function () {
+      if (s.selAura.value !== "nessuna") setOverride(s, auraPatch());
     });
     COLOR_PARTS.forEach(function (cp) {
       var pc = s.partColors[cp[0]];
@@ -4111,6 +4794,10 @@
         o.offhand = patch.offhand;
       else delete o.offhand;
     }
+    if ("aura" in patch) {
+      var aura = sanitizeAura(patch.aura);
+      if (aura) o.aura = aura; else delete o.aura;
+    }
     if (patch.colors) {
       o.colors = o.colors || {};
       Object.keys(patch.colors).forEach(function (k) {
@@ -4168,10 +4855,11 @@
     canvas.tabIndex = 0;
     canvas.setAttribute("role", "application");
     canvas.setAttribute("aria-label",
-      "Mappa 3D interattiva. Trascina sul vuoto per ruotare, tasto destro, " +
-      "centrale o Maiusc per spostare la vista, rotella o pizzico per lo zoom " +
-      "verso il cursore, frecce e Q E R F per la vista, 1 2 3 0 per i preset, " +
-      "H per l'aiuto.");
+      "Mappa 3D interattiva. Sinistro: seleziona e trascina pedine, " +
+      "sul vuoto ruota. Destro trascinato: ruota camera. Centrale o " +
+      "Maiusc+sinistro: sposta vista. Rotella o pizzico: zoom verso " +
+      "il cursore. WASD, frecce, Q E da tastiera; 1 2 3 0 preset; " +
+      "H aiuto.");
     s.wrap.appendChild(canvas);
     canvas.addEventListener("webglcontextlost", function (e) {
       e.preventDefault();
@@ -4557,6 +5245,7 @@
       var node = s.tokenNodes[t.key];
       var sig = [t.model, t.color, t.color2, t.item, t.visible,
                  t.name, t.hp, t.hpMax, t.hpPct, t.hpBand, t.defeated,
+                 s.qualityName === "bassa" ? "bassa" : "std",
                  JSON.stringify(t.look || {})].join("|");
       if (!node) {
         node = { group: new T.Group(), sig: "", token: t };
@@ -4578,8 +5267,18 @@
             node.group.remove(ch);
           }
         });
+        var modelOpts = {};
+        Object.keys(t.look || {}).forEach(function (k) {
+          modelOpts[k] = t.look[k];
+        });
+        modelOpts.auraQuality = s.qualityName;
         var model = buildModel(t.model, t.color,
-                               t.visible === false, t.look);
+                               t.visible === false, modelOpts);
+        node.auraParts = [];
+        model.traverse(function (o) {
+          if (o.userData && o.userData.auraParticle)
+            node.auraParts.push(o);
+        });
         if (t.defeated || (t.hp != null && t.hp <= 0))
           model.rotation.z = Math.PI / 2.4; /* a terra */
         node.group.add(model);
@@ -4589,7 +5288,8 @@
       }
       node.token = t;
       node.group.rotation.y = -(t.rot || 0) * Math.PI / 180;
-      var tsc = clamp(t.scalePct || 100, 40, 300) / 100;
+      var tsc = clamp(t.scalePct || 100, 40, 300) / 100 *
+        (t.sizeFactor || 1);
       node.group.scale.set(tsc, tsc, tsc);
       if (!(s.drag && s.drag.key === t.key)) {
         var p = worldToScene(t.x, t.y, data.map, data.grid);
@@ -4623,6 +5323,10 @@
      principale, nessun loop extra. */
   function updatePreview(s, t) {
     if (!s.previewCanvas) return;
+    /* anteprima sospesa se il pannello è chiuso o la superficie
+       non è visibile: niente secondo render sprecato */
+    if (!s.panel.classList.contains("open") ||
+        !surfaceVisible(s) || document.hidden) return;
     var sig = t ? [t.model, t.color, JSON.stringify(t.look || {})]
       .join("|") : "";
     if (sig === s.previewSig) return;
@@ -4672,7 +5376,9 @@
   }
   function renderPreview(s, now) {
     if (!s.previewRenderer || !s.previewGroup ||
-        !s.previewGroup.visible || document.hidden) return;
+        !s.previewGroup.visible || document.hidden ||
+        !s.panel.classList.contains("open") ||
+        !surfaceVisible(s) || !surfaceActive(s)) return;
     if (!s.reducedMotion)
       s.previewGroup.rotation.y = now / 1400;
     s.previewRenderer.render(s.previewScene, s.previewCamera);
@@ -4681,7 +5387,8 @@
     var node = s.selectedKey && s.tokenNodes[s.selectedKey];
     var t = node ? node.token : null;
     var lookCtrls = [s.selModel, s.inpColor, s.selWeapon,
-                     s.selOffhand];
+                     s.selOffhand, s.selAura, s.inpAuraColor,
+                     s.auraRange];
     COLOR_PARTS.forEach(function (cp) {
       lookCtrls.push(s.partColors[cp[0]].input);
       lookCtrls.push(s.partColors[cp[0]].clear);
@@ -4726,6 +5433,16 @@
         pc.input.style.opacity = val ? "1" : "0.45";
         pc.clear.disabled = !val;
       });
+      var aura = sanitizeAura(o.aura);
+      if (document.activeElement !== s.selAura)
+        s.selAura.value = aura ? aura.kind : "nessuna";
+      if (document.activeElement !== s.inpAuraColor)
+        s.inpAuraColor.value = aura ? aura.color
+          : AURA_COLORS[s.selAura.value] || "#ffb042";
+      if (document.activeElement !== s.auraRange)
+        s.auraRange.value = Math.round((aura ? aura.intensity : 0.7) * 100);
+      s.inpAuraColor.disabled = !aura;
+      s.auraRange.disabled = !aura;
       updatePreview(s, t);
     }
     if (s.omitted > 0)
@@ -4769,7 +5486,8 @@
         if (node && !(s.drag && s.drag.key === t.key)) {
           var p = worldToScene(t.x, t.y, data.map, data.grid);
           node.group.rotation.y = -(t.rot || 0) * Math.PI / 180;
-          var tsc2 = clamp(t.scalePct || 100, 40, 300) / 100;
+          var tsc2 = clamp(t.scalePct || 100, 40, 300) / 100 *
+            (t.sizeFactor || 1);
           node.group.scale.set(tsc2, tsc2, tsc2);
           if (node.group.position.x !== p.x ||
               node.group.position.z !== p.z) {
@@ -5201,7 +5919,8 @@
     var node = s.tokenNodes[t.key];
     if (node) {
       node.group.rotation.y = -(t.rot || 0) * Math.PI / 180;
-      var sc = clamp(t.scalePct || 100, 40, 300) / 100;
+      var sc = clamp(t.scalePct || 100, 40, 300) / 100 *
+        (t.sizeFactor || 1);
       node.group.scale.set(sc, sc, sc);
     }
     var list = t.kind === "creature" ? G.state.creatures : G.state.characters;
@@ -5258,8 +5977,17 @@
     s.dragObj = null;
     s.dirty = true;
   }
+  /* Schema unico DM=giocatori (4.3), decisione in pointerIntent:
+     sinistro seleziona/trascina pedina-oggetto (DM tutte, giocatori
+     solo propria+permesso), sinistro sul vuoto orbita, DESTRO
+     trascinato orbita, centrale/Maiusc+sinistro pan, rotella e
+     pinch zoom sul cursore, touch 1 dito orbita/drag consentito,
+     2 dita pan/pinch. OGNI evento del canvas fa stopPropagation:
+     niente bubbling nel gestore 2D (tool nebbia/spilli/pan fantasma,
+     doppio toggle porte). Niente teletrasporto a clic secco. */
   function bindPointer(s, canvas) {
     var T = G.THREE;
+    var CLICK_PX = 7; /* soglia clic porta/scala, stessa per entrambe */
     function ndc(e) {
       var r = canvas.getBoundingClientRect();
       return { x: ((e.clientX - r.left) / r.width) * 2 - 1,
@@ -5304,39 +6032,23 @@
       s.vel = { az: 0, pol: 0, tx: 0, tz: 0 };
       canvas.style.cursor = "grabbing";
     }
-    function snapFloorWorld(e, shiftKey) {
-      var w = floorWorld(e);
-      if (!w || !s.data || !s.data.map) return null;
-      w = snapWorld(w.x, w.y, s.data.grid, prefs.snap, shiftKey);
-      return clampTokenPos(w.x, w.y, s.data.map);
-    }
-    function moveSelectedTo(e, shiftKey) {
-      var selNode = s.selectedKey && s.tokenNodes[s.selectedKey];
-      var selTok = selNode && selNode.token;
-      if (!selTok || !draggable(s, selTok)) return false;
-      var w = snapFloorWorld(e, shiftKey);
-      if (!w) return false;
-      writeTokenPos(s, selTok, w.x, w.y, true);
-      s.sigTokens = "";
-      s.dirty = true;
-      return true;
+    function propObject(id) {
+      if (!id || !G.state || !G.state.drawing) return null;
+      return (G.state.drawing.objects || []).filter(function (o) {
+        return o.id === id;
+      })[0] || null;
     }
     canvas.addEventListener("contextmenu", function (e) {
       e.preventDefault();
+      e.stopPropagation();
+    });
+    canvas.addEventListener("click", function (e) {
+      e.stopPropagation();
     });
     canvas.addEventListener("pointerdown", function (e) {
+      e.stopPropagation();
       canvas.focus();
       if (e.button === 1) e.preventDefault(); /* niente autoscroll */
-      /* DM: strumento Ping (o Alt+clic sul vuoto) anche in 3D */
-      if (s.audience === "dm" && e.button === 0 && !s.build.on &&
-          typeof G.v22DmPingAt === "function" &&
-          ((typeof toolMode !== "undefined" && toolMode === "ping") ||
-           (e.altKey && !pickToken(e)))) {
-        var pingWorld = floorWorld(e);
-        if (pingWorld) G.v22DmPingAt({ x: pingWorld.x, y: pingWorld.y });
-        e.preventDefault();
-        return;
-      }
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       s.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
       var pts = Object.keys(s.pointers);
@@ -5349,122 +6061,90 @@
         s.orbit = null;
         s.pendingDoor = null;
         s.pendingStairs = null;
-        s.pendingTokenMove = null;
-        s.pendingPlace = null;
         hidePreview(s);
-        return;
-      }
-      if (pts.length > 2) return;
-      /* Mouse: sinistro = pedine/oggetti, destro = ruota camera,
-         centrale = sposta vista. Touch: un dito sul vuoto ruota,
-         due dita spostano/pizzicano (gestito sopra). */
-      var isTouch = e.pointerType === "touch";
-      var cameraButton = e.button === 2 || e.button === 1;
-      /* --- costruzione: solo tasto sinistro / tocco --- */
-      if (s.build.on && s.audience === "dm" && e.button === 0 &&
-          !cameraButton) {
-        if (s.build.tool !== "seleziona") {
-          var w = floorWorld(e);
-          if (w) updatePreviewAt(s, w, e.shiftKey);
-          if (s.build.previewValid && s.build.previewPos)
-            placeBuildAt(s, s.build.previewPos);
-          e.preventDefault();
-          return;
-        }
-        var objId = pickProp(e);
-        if (objId) {
-          s.build.selId = objId;
-          s.build._styleUndo = false;
-          var sel = selectedBuildObj(s);
-          var fp = floorPoint(e);
-          var grp = s.propGroups && s.propGroups[objId];
-          s.dragObj = { id: e.pointerId, objId: objId, moved: false,
-            undoPushed: false,
-            origX: sel ? sel.x : 0, origY: sel ? sel.y : 0,
-            origRot: sel ? sel.rot : null,
-            origDir: sel ? sel.dir : null,
-            dx: (fp && grp) ? grp.position.x - fp.x : 0,
-            dz: (fp && grp) ? grp.position.z - fp.z : 0 };
-          canvas.style.cursor = "grabbing";
-          updateBuildUI(s);
-          s.dirty = true;
-          e.preventDefault();
-          return;
-        }
-        /* Sinistro sul vuoto in costruzione: deseleziona l'oggetto,
-           non muove la camera. Touch sul vuoto: ruota la vista. */
-        if (isTouch) startOrbit(e, false);
-        else if (s.build.selId) {
-          s.build.selId = null;
-          updateBuildUI(s);
-          s.dirty = true;
-        }
         e.preventDefault();
         return;
       }
-      /* --- porta/staffa DM fuori costruzione: tocco/clic apre o usa --- */
-      if (s.audience === "dm" && !s.build.on && e.button === 0) {
-        var propId = pickProp(e);
-        var propObj = propId && G.state && G.state.drawing
-          ? (G.state.drawing.objects || []).filter(function(o){
-              return o.id === propId;
-            })[0] : null;
-        if (propObj && propObj.type === "porta" && !pickToken(e)) {
-          s.pendingDoor = { id:e.pointerId, objId:propId,
-                            x:e.clientX, y:e.clientY };
-          if (isTouch) startOrbit(e, false);
-          e.preventDefault();
-          return;
-        }
-        if (propObj && propObj.type === "oggetto" &&
-            propObj.kind === "scala" && propObj.link && !pickToken(e)) {
-          s.pendingStairs = { id:e.pointerId, objId:propId,
-                              x:e.clientX, y:e.clientY };
-          if (isTouch) startOrbit(e, false);
-          e.preventDefault();
-          return;
-        }
-      }
-      /* --- pedine: sinistro/tocco (Maiusc inverte l'aggancio) --- */
+      if (pts.length > 2) { e.preventDefault(); return; }
+      var isTouch = e.pointerType === "touch";
       var key = e.button === 0 ? pickToken(e) : null;
-      if (key) {
+      var token = key ? s.tokenNodes[key].token : null;
+      var propId = (e.button === 0 && s.audience === "dm")
+        ? pickProp(e) : null;
+      var propObj = propObject(propId);
+      var propKind = !propObj ? null
+        : propObj.type === "porta" ? "porta"
+        : (propObj.type === "oggetto" && propObj.kind === "scala" &&
+           propObj.link) ? "scala" : "oggetto";
+      var intent = pointerIntent({
+        button: e.button, pointerType: e.pointerType,
+        shiftKey: e.shiftKey, altKey: e.altKey,
+        audience: s.audience, buildOn: s.build.on,
+        buildTool: s.build.tool, hitToken: !!key,
+        hitProp: !!propId, propKind: propKind,
+        canDragToken: !!(token && draggable(s, token)),
+        pingTool: typeof toolMode !== "undefined" &&
+          toolMode === "ping"
+      });
+      if (intent === "ping") {
+        var pingWorld = floorWorld(e);
+        if (pingWorld && typeof G.v22DmPingAt === "function")
+          G.v22DmPingAt({ x: pingWorld.x, y: pingWorld.y });
+      } else if (intent === "build-place") {
+        var w = floorWorld(e);
+        if (w) updatePreviewAt(s, w, e.shiftKey);
+        if (s.build.previewValid && s.build.previewPos)
+          placeBuildAt(s, s.build.previewPos);
+      } else if (intent === "build-drag") {
+        s.build.selId = propId;
+        s.build._styleUndo = false;
+        var sel = selectedBuildObj(s);
+        var fp = floorPoint(e);
+        var grp = s.propGroups && s.propGroups[propId];
+        s.dragObj = { id: e.pointerId, objId: propId, moved: false,
+          undoPushed: false,
+          origX: sel ? sel.x : 0, origY: sel ? sel.y : 0,
+          origRot: sel ? sel.rot : null,
+          origDir: sel ? sel.dir : null,
+          dx: (fp && grp) ? grp.position.x - fp.x : 0,
+          dz: (fp && grp) ? grp.position.z - fp.z : 0 };
+        canvas.style.cursor = "grabbing";
+        updateBuildUI(s);
+        s.dirty = true;
+      } else if (intent === "door" || intent === "stairs") {
+        /* clic singolo = toggle/usa; se trascini, orbita la vista
+           e il toggle non scatta (stessa soglia per entrambe) */
+        var pending = { id: e.pointerId, objId: propId,
+                        x: e.clientX, y: e.clientY };
+        if (intent === "door") s.pendingDoor = pending;
+        else s.pendingStairs = pending;
+        startOrbit(e, false);
+      } else if (intent === "token-drag") {
         selectToken(s, key, true);
-        var t = s.tokenNodes[key].token;
-        if (draggable(s, t)) {
-          var fp2 = floorPoint(e);
-          var node = s.tokenNodes[key];
-          s.drag = { key: key, id: e.pointerId, moved: false, rotate: !!e.altKey, lastX: e.clientX,
-                     startX: e.clientX, startY: e.clientY,
-                     origX: t.x, origY: t.y,
-                     dx: fp2 ? node.group.position.x - fp2.x : 0,
-                     dz: fp2 ? node.group.position.z - fp2.z : 0 };
-          canvas.style.cursor = "grabbing";
-          e.preventDefault();
-          return;
-        }
-        /* Pedina selezionata ma non muovibile: col mouse il sinistro
-           resta selezione e non ruota; col dito si può ruotare. */
-        if (!isTouch) { e.preventDefault(); return; }
-      }
-      /* Camera (stile editor 3D/OrbitControls):
-         - sinistro sul vuoto: ruota la vista (anche con una pedina
-           selezionata, senza spostarla finché non è un clic secco);
-         - destro, centrale o Maiusc+sinistro: sposta la vista;
-         - tocco sul vuoto: ruota; due dita: sposta/pizzica. */
-      if (e.button === 2 || e.button === 1 ||
-          (e.button === 0 && e.shiftKey && !isTouch)) {
+        var fp2 = floorPoint(e);
+        var node = s.tokenNodes[key];
+        s.drag = { key: key, id: e.pointerId, moved: false,
+                   rotate: !!e.altKey && s.audience === "dm",
+                   lastX: e.clientX,
+                   startX: e.clientX, startY: e.clientY,
+                   origX: token.x, origY: token.y,
+                   dx: fp2 ? node.group.position.x - fp2.x : 0,
+                   dz: fp2 ? node.group.position.z - fp2.z : 0 };
+        canvas.style.cursor = "grabbing";
+      } else if (intent === "token-select") {
+        /* selezionata ma non muovibile (giocatore senza permesso):
+           trascinando si orbita, come sul vuoto */
+        selectToken(s, key, true);
+        startOrbit(e, false);
+      } else if (intent === "pan") {
         startOrbit(e, true);
-      } else if (e.button === 0) {
-        if (!isTouch && s.selectedKey && !s.build.on) {
-          s.pendingTokenMove = { id: e.pointerId, shiftKey: false };
-        }
+      } else if (intent === "orbit") {
         startOrbit(e, false);
       }
       e.preventDefault();
     });
-    canvas.addEventListener("pointermove", function (e) {      e.preventDefault();
-    });
     canvas.addEventListener("pointermove", function (e) {
+      e.stopPropagation();
       if (s.pointers[e.pointerId])
         s.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
       var pts = Object.keys(s.pointers);
@@ -5480,6 +6160,7 @@
         s.pinch = { d: d, cx: cx, cy: cy };
         s.vel = { az: 0, pol: 0, tx: 0, tz: 0 };
         s.dirty = true;
+        e.preventDefault();
         return;
       }
       if (s.dragObj && e.pointerId === s.dragObj.id) {
@@ -5528,19 +6209,24 @@
             s.dirty = true;
           }
         }
+        e.preventDefault();
         return;
       }
       if (s.drag && e.pointerId === s.drag.id) {
         if (s.drag.rotate) {
           var rt = s.tokenNodes[s.drag.key].token;
-          writeTokenTransform(s, rt, (rt.rot || 0) + (e.clientX - s.drag.lastX) * 0.6, null, false);
+          writeTokenTransform(s, rt, (rt.rot || 0) +
+            (e.clientX - s.drag.lastX) * 0.6, null, false);
           s.drag.lastX = e.clientX; s.drag.moved = true;
+          e.preventDefault();
           return;
         }
         if (!s.drag.moved &&
             Math.hypot(e.clientX - s.drag.startX,
-                       e.clientY - s.drag.startY) < 4)
+                       e.clientY - s.drag.startY) < 4) {
+          e.preventDefault();
           return; /* clic di selezione, non ancora trascinamento */
+        }
         var fp3 = floorPoint(e);
         if (fp3 && s.data) {
           var w3 = sceneToWorld(fp3.x + s.drag.dx,
@@ -5559,14 +6245,13 @@
             s.dragRing.position.z = node.group.position.z;
           }
         }
+        e.preventDefault();
         return;
       }
       if (s.orbit && e.pointerId === s.orbit.id) {
         var dx = e.clientX - s.orbit.x, dy = e.clientY - s.orbit.y;
         s.orbit.x = e.clientX; s.orbit.y = e.clientY;
         s.orbit.moved += Math.abs(dx) + Math.abs(dy);
-        if (s.pendingPlace && s.orbit.moved > 7)
-          s.pendingPlace = null; /* era un pan, non un piazzamento */
         var now = performance.now();
         var dt = Math.max(8, now - s.orbit.lastT) / 1000;
         s.orbit.lastT = now;
@@ -5589,15 +6274,16 @@
           s.vel.tx = 0; s.vel.tz = 0;
         }
         s.dirty = true;
+        e.preventDefault();
         return;
       }
       /* passaggio del mouse senza pulsanti */
-      if (!pts.length) {
-        if (s.build.on && s.audience === "dm") {
+      if (!pts.length && e.pointerType !== "touch") {
+        if (s.build.on && s.audience === "dm" &&
+            s.build.tool !== "seleziona") {
           var w4 = floorWorld(e);
           if (w4) updatePreviewAt(s, w4, e.shiftKey);
-          canvas.style.cursor =
-            s.build.tool === "seleziona" ? "default" : "crosshair";
+          canvas.style.cursor = "crosshair";
         } else {
           var nowH = performance.now();
           if (nowH - (s.lastHover || 0) > 70) {
@@ -5609,6 +6295,7 @@
       }
     });
     function endPointer(e) {
+      e.stopPropagation();
       delete s.pointers[e.pointerId];
       var remaining = Object.keys(s.pointers);
       if (s.pinch && remaining.length < 2) {
@@ -5617,20 +6304,20 @@
         if (remaining.length === 1) {
           /* continua con un dito senza salti */
           var p = s.pointers[remaining[0]];
-          s.orbit = { id: Number(remaining[0]), x: p.x, y: p.y, pan: false,
-                      moved: 99, lastT: performance.now() };
+          s.orbit = { id: Number(remaining[0]), x: p.x, y: p.y,
+                      startX: p.x, startY: p.y, pan: false,
+                      moved: 99, lastT: performance.now(),
+                      touch: true };
           s.vel = { az: 0, pol: 0, tx: 0, tz: 0 };
         }
       }
       if (s.pendingDoor && e.pointerId === s.pendingDoor.id) {
         var pd = s.pendingDoor; s.pendingDoor = null;
         if (e.type === "pointerup" &&
-            Math.hypot(e.clientX-pd.x, e.clientY-pd.y) < 7 &&
-            G.state && G.state.drawing) {
-          var pdObj = (G.state.drawing.objects || []).filter(function(o){
-            return o.id === pd.objId && o.type === "porta";
-          })[0];
-          if (pdObj) {
+            Math.hypot(e.clientX - pd.x, e.clientY - pd.y) < CLICK_PX) {
+          var pdObj = propObject(pd.objId);
+          if (pdObj && pdObj.type === "porta") {
+            s.vel = { az: 0, pol: 0, tx: 0, tz: 0 };
             pushBuildUndo();
             pdObj.open = !pdObj.open;
             s.build.selId = pdObj.id;
@@ -5641,21 +6328,14 @@
       if (s.pendingStairs && e.pointerId === s.pendingStairs.id) {
         var ps = s.pendingStairs; s.pendingStairs = null;
         if (e.type === "pointerup" &&
-            Math.hypot(e.clientX-ps.x, e.clientY-ps.y) < 7 &&
-            G.state && G.state.drawing) {
-          var stObj = (G.state.drawing.objects || []).filter(function(o){
-            return o.id === ps.objId && o.type === "oggetto" &&
-              o.kind === "scala";
-          })[0];
-          if (stObj && typeof G.__braciereUseStairs === "function")
+            Math.hypot(e.clientX - ps.x, e.clientY - ps.y) < CLICK_PX) {
+          var stObj = propObject(ps.objId);
+          if (stObj && stObj.type === "oggetto" &&
+              stObj.kind === "scala" &&
+              typeof G.__braciereUseStairs === "function") {
+            s.vel = { az: 0, pol: 0, tx: 0, tz: 0 };
             G.__braciereUseStairs(stObj);
-        }
-      }
-      if (s.pendingTokenMove && e.pointerId === s.pendingTokenMove.id) {
-        var pm = s.pendingTokenMove; s.pendingTokenMove = null;
-        if (e.type === "pointerup" && s.orbit &&
-            s.orbit.moved < 6 && !s.orbit.pan) {
-          moveSelectedTo(e, pm.shiftKey);
+          }
         }
       }
       if (s.dragObj && e.pointerId === s.dragObj.id) {
@@ -5666,17 +6346,11 @@
       }
       if (s.drag && e.pointerId === s.drag.id)
         endDrag(s, e.type === "pointercancel");
-      if (s.pendingPlace && e.pointerId === s.pendingPlace.id) {
-        s.pendingPlace = null;
-        s.vel = { az: 0, pol: 0, tx: 0, tz: 0 };
-        if (s.build.previewValid && s.build.previewPos)
-          placeBuildAt(s, s.build.previewPos);
-      }
       if (s.orbit && e.pointerId === s.orbit.id) {
+        /* Build «Seleziona»: clic secco sul vuoto deseleziona,
+           trascinamento orbita (fallback camera) */
         var clickEmpty = s.build.on && s.build.tool === "seleziona" &&
           s.orbit.moved < 5 && !s.orbit.pan;
-        if (e.type !== "pointerup") s.pendingTokenMove = null;
-        /* inerzia solo se il dito/mouse si muoveva ancora */
         if (performance.now() - s.orbit.lastT > 90 ||
             s.reducedMotion)
           s.vel = { az: 0, pol: 0, tx: 0, tz: 0 };
@@ -5688,14 +6362,18 @@
           s.dirty = true;
         }
       }
-      canvas.style.cursor = "default";
+      canvas.style.cursor = "grab";
+      e.preventDefault();
     }
     canvas.addEventListener("pointerup", endPointer);
     canvas.addEventListener("pointercancel", endPointer);
-    canvas.addEventListener("pointerleave", function () {
+    canvas.addEventListener("pointerleave", function (e) {
+      e.stopPropagation();
       hidePreview(s);
     });
     canvas.addEventListener("dblclick", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
       var fp = floorPoint(e);
       if (!fp) return;
       s.goal.tx = clamp(fp.x, -CAM.target, CAM.target);
@@ -5703,16 +6381,14 @@
       s.vel = { az: 0, pol: 0, tx: 0, tz: 0 };
       rememberCamera(s);
       s.dirty = true;
-      e.preventDefault();
     });
     canvas.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
       if (e.altKey && s.audience === "dm") {
-        e.preventDefault(); e.stopPropagation();
         resizeSelected(s, Math.exp(-e.deltaY * 0.0016), true);
         return;
       }
-      e.preventDefault();
-      e.stopPropagation();
       var delta = e.deltaY;
       if (e.deltaMode === 1) delta *= 16;
       else if (e.deltaMode === 2) delta *= 400;
@@ -5727,70 +6403,74 @@
       rememberCamera(s);
     }, { passive: false });
   }
-  /* Tastiera sul contenitore (funziona anche dopo un clic sui
-     pulsanti della barra), mai mentre si scrive in un campo. */
+  /* Tastiera (4.3, riscritta senza rami morti): agisce solo se la
+     superficie è attiva, visibile e focalizzata (fuoco dentro
+     canvas/barra/pannelli 3D), mai mentre si scrive in un campo.
+     Continui (tieni premuto, gestiti in stepCamera): W A S D
+     sposta, frecce ruota/inclina, Maiusc+frecce sposta, Q/E ruota,
+     F inclina in giù (Maiusc+F in su). Discreti: Spazio/0 reset,
+     1/2/3 preset, +/- zoom, G aggancia, H aiuto; Solo DM: R ruota
+     pedina 15° (Maiusc+R indietro, fuori da Costruisci), B
+     costruisci, T ruota oggetto, O porta, Ctrl+D duplica, Canc
+     elimina, Esc annulla/chiudi. */
   function bindKeys(s) {
+    var CONTINUOUS = ["w", "a", "s", "d", "q", "e", "f",
+      "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+    function focusedIn3d() {
+      var ae = document.activeElement;
+      if (!ae) return false;
+      return s.wrap.contains(ae) || s.bar.contains(ae) ||
+        s.panel.contains(ae) || s.buildPanel.contains(ae) ||
+        s.help.contains(ae);
+    }
     s.container.addEventListener("keydown", function (e) {
-      if (!surfaceActive(s)) return;
+      if (!surfaceActive(s) || !surfaceVisible(s) ||
+          document.hidden || !focusedIn3d()) return;
       var tag = (e.target && e.target.tagName) || "";
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") {
         if (e.key === "Escape") e.target.blur();
         return;
       }
-      var k = e.key, handled = true, H = s.container.clientHeight;
+      var k = e.key;
       var moveKey = k.length === 1 ? k.toLowerCase() : k;
-      if (["w","a","s","d","q","e","f","ArrowLeft","ArrowRight",
-           "ArrowUp","ArrowDown"].indexOf(moveKey) >= 0 &&
+      if (CONTINUOUS.indexOf(moveKey) >= 0 &&
           !e.ctrlKey && !e.metaKey && !e.altKey) {
         s.keys[moveKey] = true;
+        s.keyShift = !!e.shiftKey;
         e.preventDefault(); e.stopPropagation();
         s.vel = { az: 0, pol: 0, tx: 0, tz: 0 };
         s.dirty = true;
         return;
       }
-      if ((k === "r" || k === "R") && s.audience === "dm" && !s.build.on) {
+      if (k === "Shift") { s.keyShift = true; return; }
+      var handled = true;
+      if ((k === "r" || k === "R") && s.audience === "dm" &&
+          !s.build.on && !e.ctrlKey && !e.metaKey && !e.altKey) {
         var rn = s.selectedKey && s.tokenNodes[s.selectedKey];
         if (rn) writeTokenTransform(s, rn.token,
           (rn.token.rot || 0) + (e.shiftKey ? -15 : 15), null, true);
+        else handled = false;
       }
-      else if (k === " ") applyPreset(s, "reset");
-      else if (k === "ArrowLeft")
-        e.shiftKey ? applyPan(s.goal, 48, 0, H)
-                   : applyOrbit(s.goal, 0.16, 0);
-      else if (k === "ArrowRight")
-        e.shiftKey ? applyPan(s.goal, -48, 0, H)
-                   : applyOrbit(s.goal, -0.16, 0);
-      else if (k === "ArrowUp")
-        e.shiftKey ? applyPan(s.goal, 0, 48, H)
-                   : applyOrbit(s.goal, 0, -0.11);
-      else if (k === "ArrowDown")
-        e.shiftKey ? applyPan(s.goal, 0, -48, H)
-                   : applyOrbit(s.goal, 0, 0.11);
-      else if (k === "q" || k === "Q") applyOrbit(s.goal, 0.22, 0);
-      else if (k === "e" || k === "E") applyOrbit(s.goal, -0.22, 0);
-      else if (k === "r" || k === "R") applyOrbit(s.goal, 0, -0.14);
-      else if (k === "f" || k === "F") applyOrbit(s.goal, 0, 0.14);
-      else if (k === "w" || k === "W") applyPan(s.goal, 0, 56, H);
-      else if (k === "s" || k === "S") applyPan(s.goal, 0, -56, H);
-      else if (k === "a" || k === "A") applyPan(s.goal, 56, 0, H);
-      else if (k === "d" && (e.ctrlKey || e.metaKey)) {
-        if (s.build.on) duplicateBuild(s); else handled = false;
-      }
-      else if (k === "d" || k === "D") applyPan(s.goal, -56, 0, H);
+      else if (k === " " || k === "0") applyPreset(s, "reset");
       else if (k === "+" || k === "=") applyZoom(s.goal, 0.84);
       else if (k === "-" || k === "_") applyZoom(s.goal, 1.19);
       else if (k === "1") applyPreset(s, "alto");
       else if (k === "2") applyPreset(s, "isometrica");
       else if (k === "3") applyPreset(s, "bassa");
-      else if (k === "0") applyPreset(s, "reset");
-      else if (k === "g" || k === "G") toggleSnap();
-      else if (k === "h" || k === "H") s.help.classList.toggle("on");
-      else if ((k === "b" || k === "B") && s.audience === "dm")
+      else if ((k === "g" || k === "G") && !e.ctrlKey && !e.metaKey)
+        toggleSnap();
+      else if ((k === "h" || k === "H") && !e.ctrlKey && !e.metaKey)
+        s.help.classList.toggle("on");
+      else if ((k === "b" || k === "B") && s.audience === "dm" &&
+               !e.ctrlKey && !e.metaKey)
         toggleBuild(s);
       else if ((k === "t" || k === "T") && s.build.on)
         rotateBuild(s, e.shiftKey ? -45 : 45);
       else if ((k === "o" || k === "O") && s.build.on)
         toggleDoorBuild(s);
+      else if ((k === "d" || k === "D") &&
+               (e.ctrlKey || e.metaKey) && s.build.on)
+        duplicateBuild(s);
       else if ((k === "Delete" || k === "Backspace") && s.build.on)
         deleteBuild(s);
       else if (k === "Escape") {
@@ -5801,6 +6481,11 @@
         else if (s.build.on && s.build.tool !== "seleziona")
           setBuildTool(s, "seleziona");
         else if (s.build.on) toggleBuild(s);
+        else if (s.panel.classList.contains("open")) {
+          s.panel.classList.remove("open");
+          s.btnCustom.setAttribute("aria-expanded", "false");
+          s.btnCustom.textContent = "✦ Personalizza";
+        }
         else handled = false;
       }
       else handled = false;
@@ -5814,11 +6499,15 @@
       }
     });
     s.container.addEventListener("keyup", function (e) {
+      if (e.key === "Shift") s.keyShift = false;
       var mk = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (s.keys[mk]) { delete s.keys[mk]; rememberCamera(s); }
     });
-    s.container.addEventListener("focusout", function () {
-      s.keys = {};
+    s.container.addEventListener("focusout", function (e) {
+      if (!e.relatedTarget || !s.container.contains(e.relatedTarget)) {
+        s.keys = {};
+        s.keyShift = false;
+      }
     });
   }
   /* ================= loop di render + polling ================= */
@@ -5827,16 +6516,31 @@
      continua e si spegne da sola. Ritorna true se si muove ancora. */
   function stepCamera(s, dt) {
     var keys = s.keys || {};
-    if (Object.keys(keys).length && surfaceActive(s)) {
+    if (Object.keys(keys).length && surfaceActive(s) &&
+        surfaceVisible(s) && !document.hidden) {
       var H = s.container.clientHeight || 600;
       var px = dt * 560;
-      if (keys.w || keys.ArrowUp) applyPan(s.goal, 0, -px, H);
-      if (keys.s || keys.ArrowDown) applyPan(s.goal, 0, px, H);
-      if (keys.a || keys.ArrowLeft) applyPan(s.goal, px, 0, H);
-      if (keys.d || keys.ArrowRight) applyPan(s.goal, -px, 0, H);
+      /* WASD: sposta la vista (pan continuo) */
+      if (keys.w) applyPan(s.goal, 0, -px, H);
+      if (keys.s) applyPan(s.goal, 0, px, H);
+      if (keys.a) applyPan(s.goal, px, 0, H);
+      if (keys.d) applyPan(s.goal, -px, 0, H);
+      /* frecce: ruota/inclina; Maiusc+frecce: sposta */
+      if (s.keyShift) {
+        if (keys.ArrowUp) applyPan(s.goal, 0, -px, H);
+        if (keys.ArrowDown) applyPan(s.goal, 0, px, H);
+        if (keys.ArrowLeft) applyPan(s.goal, px, 0, H);
+        if (keys.ArrowRight) applyPan(s.goal, -px, 0, H);
+      } else {
+        if (keys.ArrowLeft) applyOrbit(s.goal, dt * 1.55, 0);
+        if (keys.ArrowRight) applyOrbit(s.goal, -dt * 1.55, 0);
+        if (keys.ArrowUp) applyOrbit(s.goal, 0, -dt * 1.05);
+        if (keys.ArrowDown) applyOrbit(s.goal, 0, dt * 1.05);
+      }
       if (keys.q) applyOrbit(s.goal, dt * 1.55, 0);
       if (keys.e) applyOrbit(s.goal, -dt * 1.55, 0);
-      if (keys.f) applyOrbit(s.goal, 0, dt * 1.05);
+      if (keys.f) applyOrbit(s.goal, 0,
+        (s.keyShift ? -1 : 1) * dt * 1.05);
       clampCam(s.goal);
     }
     var v = s.vel;
@@ -5874,11 +6578,17 @@
     s.lastFrame = now;
     var camMoving = stepCamera(s, dt);
     var selNode = s.selectedKey && s.tokenNodes[s.selectedKey];
+    var hasAuraAnim = !s.reducedMotion && s.qualityName !== "bassa" &&
+      s.cam.dist < 70 && Object.keys(s.tokenNodes).some(function (k) {
+        var n = s.tokenNodes[k];
+        return n.auraParts && n.auraParts.length;
+      });
     var animating = camMoving || !!s.drag || !!s.orbit ||
       Object.keys(s.keys || {}).length > 0 ||
-      !!s.pinch || !!s.dragObj || !!selNode ||
-      (s.flames.length > 0 && s.cam.dist < 70) ||
-      !!(s.previewGroup && s.previewGroup.visible);
+      !!s.pinch || !!s.dragObj || hasAuraAnim ||
+      (s.flames.length > 0 && s.cam.dist < 70 && !s.reducedMotion) ||
+      !!(s.previewGroup && s.previewGroup.visible &&
+         s.panel.classList.contains("open"));
     if (!s.dirty && !animating) return;
     /* tetto FPS (qualità Bassa = 30): niente frame sprecati */
     if (now - s.lastRender < 1000 / (s.fpsCap || 60) - 2) return;
@@ -5911,9 +6621,10 @@
       s.ring.visible = true;
       s.ring.position.x = selNode.group.position.x;
       s.ring.position.z = selNode.group.position.z;
-      var pulse = s.reducedMotion ? 0.95
-        : 0.92 + Math.sin(now / 280) * 0.07;
-      s.ring.scale.set(pulse, pulse, pulse);
+      /* anello statico: pulsare costringeva a renderizzare
+         ogni frame anche a scena ferma (doppio render) */
+      var ringSc = 0.95 * (selNode.token.sizeFactor || 1);
+      s.ring.scale.set(ringSc, ringSc, ringSc);
     } else s.ring.visible = false;
     if (s.resizeHandle) {
       var hObj = s.build.on ? selectedBuildObj(s) : null;
@@ -5951,6 +6662,20 @@
         node.label.visible =
           s.cam.dist < 60 || key === s.selectedKey;
     });
+    if (hasAuraAnim) {
+      var at = now / 1000;
+      Object.keys(s.tokenNodes).forEach(function (key) {
+        var node = s.tokenNodes[key];
+        (node.auraParts || []).forEach(function (pm) {
+          var u = pm.userData;
+          var ang = u.phase + at * u.speed;
+          pm.position.x = Math.cos(ang) * u.radius;
+          pm.position.z = Math.sin(ang) * u.radius;
+          pm.position.y = u.baseY +
+            Math.sin(at * 2.1 + u.phase * 3) * 0.07;
+        });
+      });
+    }
     if (s.cam.dist < 70 && !s.reducedMotion)
       s.flames.forEach(function (f, i) {
         var k2 = 1 + Math.sin(now / 130 + i * 1.7) * 0.13;

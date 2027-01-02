@@ -255,13 +255,35 @@ function tokenHTML(kind, c){
         }).join("") + "</span>" : "") +
     "</button>";
 }
+/* 4.3: una pedina sta sulla mappa/piano del suo token.loc.
+   loc assente (campagne 4.2.1) o senza mapId = mappa corrente,
+   piano esterno: compatibilità piena col comportamento storico.
+   Pura e testabile: mappa/piano attivi passati esplicitamente. */
+function tokenOnFloor43(c, mapId, floorId){
+  var loc = c && c.token && c.token.loc;
+  if(!loc || typeof loc !== "object") return (floorId || "esterno") === "esterno";
+  if(loc.mapId && mapId && loc.mapId !== mapId) return false;
+  return (loc.floorId || "esterno") === (floorId || "esterno");
+}
+function tokensOnFloor43(list, mapId, floorId){
+  return (list || []).filter(function(c){
+    return tokenOnFloor43(c, mapId, floorId);
+  });
+}
 function renderTokens(){
   if(!isShown($("#mapPanel"))) return;
   tokenElsCache = null; tokenElsCacheSize = -1; tokenElsCacheSmall = null;
   var layer = $("#tokenLayer");
+  /* Solo le pedine della mappa e del piano attivi del DM: chi è
+     dentro un edificio (o su un'altra mappa) non compare fuori, e
+     viceversa. Le chip sotto restano l'elenco completo di gestione. */
+  var floorId = typeof activeFloorId !== "undefined" && activeFloorId
+    ? activeFloorId : "esterno";
   layer.innerHTML =
-    state.characters.map(function(c){ return tokenHTML("char", c); }).join("") +
-    state.creatures.map(function(c){ return tokenHTML("creature", c); }).join("");
+    tokensOnFloor43(state.characters, state.currentMapId, floorId)
+      .map(function(c){ return tokenHTML("char", c); }).join("") +
+    tokensOnFloor43(state.creatures, state.currentMapId, floorId)
+      .map(function(c){ return tokenHTML("creature", c); }).join("");
   positionTokens();
   renderTokenChips();
   if(typeof renderTokenQuick === "function") renderTokenQuick();

@@ -40,6 +40,77 @@ function isSingleD20(terms){
 }
 var rollAnimTimer = null;
 var rollToken = 0, rollInFlight = false;
+/* 4.3.0: ciclo di vita del tiro centralizzato qui.
+   - cancelRoll: interruzione esplicita (afferra durante il volo,
+     nuovo tiro che sostituisce, WebGL perso). Token invalidato:
+     finish/onDone del tiro interrotto non girano mai, quindi
+     niente cronologia, niente iniziativa, niente valori parziali.
+   - notifyRollEnd: chi ha una selezione in coda (slice-f) mostra
+     l'anteprima preparato a dadi fermi.
+   - broadcast: hook opzionale per la sessione (canale rt-dice
+     phase start/frame/done in realtime-chat): chi lo collega
+     riceve {phase:"cancelled", reason, formula, label}. */
+var currentRoll = null;
+function diceFlow(){
+  return (typeof BraciereDiceGesture !== "undefined" &&
+          BraciereDiceGesture.flow) || null;
+}
+function notifyRollEnd(info){
+  if(typeof window !== "undefined" &&
+     typeof window.__braciereFlushPendingPreview === "function"){
+    try{ window.__braciereFlushPendingPreview(info || {}); }catch(e){}
+  }
+}
+function cancelRoll(reason){
+  reason = reason || "annullato";
+  if(!rollInFlight){
+    if(typeof Dice3D !== "undefined" && Dice3D.rolling &&
+       Dice3D.rolling() && Dice3D.cancelRoll)
+      Dice3D.cancelRoll(reason);
+    return false;
+  }
+  rollToken++;               /* invalida finish/progress/onDone */
+  rollInFlight = false;
+  var info = currentRoll || {};
+  currentRoll = null;
+  var flow = diceFlow();
+  if(flow) flow.cancel(reason);
+  if(typeof Dice3D !== "undefined" && Dice3D.cancelRoll)
+    Dice3D.cancelRoll(reason);
+  var webgl = reason === "webgl";
+  $("#rollLabel").textContent = webgl
+    ? "Tiro annullato — grafica 3D interrotta"
+    : "Tiro interrotto — nessun risultato";
+  $("#rollDetail").textContent = (info.formula ? info.formula + " · " : "") +
+    "annullato prima che i dadi si fermassero";
+  var overlay = $("#diceOverlay");
+  if(overlay && !overlay.hidden){
+    $("#diceOverlayLabel").textContent = webgl
+      ? "Tiro annullato — grafica 3D interrotta"
+      : "Tiro interrotto — nessun risultato";
+    $("#diceOverlayDetail").textContent = info.formula || "";
+    clearTimeout(openDiceOverlay._t);
+    if(reason !== "afferra" && reason !== "sostituito")
+      openDiceOverlay._t = setTimeout(function(){
+        closeDiceOverlay(false);
+      }, 3500);
+  }
+  if(typeof window !== "undefined"){
+    var payload = { phase:"cancelled", reason:reason,
+                    formula:info.formula || "", label:info.label || "" };
+    try{
+      if(typeof window.__braciereOnRollCancelled === "function")
+        window.__braciereOnRollCancelled(payload);
+    }catch(e){}
+    try{
+      if(typeof window.__braciereBroadcastDicePhase === "function")
+        window.__braciereBroadcastDicePhase("cancelled", payload);
+    }catch(e){}
+  }
+  notifyRollEnd({ cancelled:true, reason:reason });
+  return true;
+}
+if(typeof window !== "undefined") window.__braciereCancelRoll = cancelRoll;
 var STANDARD_DICE = [4,6,8,10,12,20];
 /* Piano di tiro: i dadi logici della formula. Nessun valore viene
    estratto qui: i valori nascono dalla fisica e si leggono a dadi fermi. */
@@ -239,12 +310,33 @@ function doRoll(formula, label, opts, onDone){
   var rollName = opts.name != null ? cleanRollName(opts.name)
     : cleanRollName(($("#rollNameInput") || {}).value || "");
   if(opts.name != null) setRollNameField(rollName);
+  /* 4.3.0: un nuovo tiro durante il volo sostituisce quello in
+     corso come interruzione esplicita (broadcast cancelled,
+     niente risultato parziale), non in silenzio. */
+  if(rollInFlight) cancelRoll("sostituito");
+  /* Ciclo prepared centralizzato: tiro esplicito non da
+     preparato (scheda, mostro, magia, iniziativa, reroll...)
+     azzera la barra preparato; opts.fromPrepared la consuma
+     gia' in slice-f; opts.fromPlayer (tiro giocatore) non la
+     tocca mai. Formula non valida: si esce prima, barra intatta. */
+  var flow = diceFlow();
+  var started = flow ? flow.rollStart(opts) : null;
+  if(started && started.clearPrepared &&
+     typeof window !== "undefined" &&
+     typeof window.__braciereClearPrepared === "function"){
+    try{ window.__braciereClearPrepared(); }catch(e){}
+  }
   var token = ++rollToken;
   rollInFlight = true;
+  currentRoll = { formula:plan.formula, label:rollName || plan.label,
+                  token:token };
   var useOverlay = beginRollUI(plan.formula, rollName);
   function finish(values, specs){
     if(token !== rollToken) return;
     rollInFlight = false;
+    currentRoll = null;
+    var flow2 = diceFlow();
+    if(flow2) flow2.rollFinish();
     var built = entryFromValues(plan, values);
     built.entry.kind = opts.kind === "iniziativa" ? "iniziativa" : "";
     built.entry.name = rollName;
@@ -255,6 +347,8 @@ function doRoll(formula, label, opts, onDone){
     if(specs) Dice3D.markResults(specStatesFor(plan, specs, values, built.logicalState));
     revealRoll(built.entry, useOverlay);
     if(onDone) onDone(built.entry);
+    /* dadi fermi: l'eventuale selezione in coda compare ora */
+    notifyRollEnd({ cancelled:false });
   }
   if(Dice3D.ensure) Dice3D.ensure();
   if(!Dice3D.available() || !plan.logical.length){

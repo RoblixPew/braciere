@@ -14,11 +14,25 @@
 //!    (`https://github.com/RoblixPew/braciere/releases/download/...`),
 //!    verificando la dimensione attesa. Emette eventi di progresso
 //!    `braciere://update-progress` verso la finestra chiamante.
-//! 3. `open_downloaded_update` avvia/apre l'installer scaricato, solo
-//!    su richiesta esplicita e solo per file nella cartella Download
-//!    (o nella cartella temporanea di riserva) con nome installer
-//!    Braciere della piattaforma corrente. Niente esecuzione silenziosa,
-//!    niente aggiornamento senza consenso, dati/campagne intatti.
+//! 3. `install_update_and_restart` (4.3.0) fa tutto da solo, senza
+//!    trascinamenti né chiusure manuali: copia un helper fuori dal
+//!    bundle/eseguibile in uso, l'app si chiude, l'helper aspetta
+//!    l'uscita e poi installa e riapre Braciere aggiornato:
+//!    - macOS: monta il DMG (`hdiutil`), copia `Braciere.app` con
+//!      `ditto` in staging, rimuove la quarantena Gatekeeper SOLO da
+//!      quel bundle (scaricato dalla release ufficiale, dimensione ed
+//!      eventuale SHA-256 verificati; build non firmata Apple, vedi
+//!      docs/aggiornamenti-firmati.md), sostituisce il `.app` con
+//!      backup e rollback in caso di errore, riapre l'app;
+//!    - Windows: setup NSIS `/S` o MSI passivo, poi riavvio
+//!      dell'eseguibile installato (SmartScreen/UAC possono chiedere
+//!      conferma: build non firmata Microsoft, non aggirabile);
+//!    - Linux AppImage: sostituzione atomica del file e riavvio;
+//!      .deb/.rpm: `pkexec` (password dichiarata) e riavvio.
+//!    `open_downloaded_update` resta l'apertura manuale di riserva,
+//!    solo su richiesta esplicita e solo per file nella cartella
+//!    Download (o temporanea di riserva). Dati/campagne intatti: il
+//!    frontend salva la campagna prima di chiamare l'installazione.
 //!
 //! Questo NON è l'updater firmato di Tauri (`tauri-plugin-updater`):
 //! quello richiede una chiave privata di firma custodita come secret
@@ -89,8 +103,11 @@ pub struct UpdateAsset {
     /// Dimensione attesa in byte.
     pub size: u64,
     /// `windows-setup` | `windows-msi` | `macos-dmg` |
-    /// `linux-appimage` | `linux-deb`.
+    /// `linux-appimage` | `linux-deb` | `linux-rpm`.
     pub kind: String,
+    /// SHA-256 atteso (hex minuscolo) dal campo `digest` dell'API
+    /// GitHub, se pubblicato: `download_update` lo verifica.
+    pub sha256: Option<String>,
 }
 
 /// Esito di `check_for_updates`.
@@ -200,6 +217,36 @@ fn running_from_appimage() -> bool {
     std::env::var_os("APPIMAGE").is_some_and(|v| !v.is_empty())
 }
 
+/// Distro RPM (Fedora/RHEL/openSUSE…): da `/etc/os-release`, così su
+/// Fedora non si propone un .deb che non si installa.
+fn linux_prefers_rpm() -> bool {
+    if !cfg!(target_os = "linux") {
+        return false;
+    }
+    let Ok(text) = std::fs::read_to_string("/etc/os-release") else {
+        return false;
+    };
+    os_release_prefers_rpm(&text)
+}
+
+fn os_release_prefers_rpm(text: &str) -> bool {
+    let mut ids = String::new();
+    for line in text.lines() {
+        if let Some(v) = line
+            .strip_prefix("ID=")
+            .or_else(|| line.strip_prefix("ID_LIKE="))
+        {
+            ids.push(' ');
+            ids.push_str(&v.trim_matches('"').to_ascii_lowercase());
+        }
+    }
+    [
+        "fedora", "rhel", "centos", "suse", "rocky", "alma", "mageia",
+    ]
+    .iter()
+    .any(|d| ids.split_whitespace().any(|t| t.contains(d)))
+}
+
 /// Frammenti di nome che indicano l'architettura in un asset.
 fn arch_fragments(arch: &str) -> &'static [&'static str] {
     match arch {
@@ -221,6 +268,18 @@ struct ReleaseAsset {
     name: String,
     url: String,
     size: u64,
+    sha256: Option<String>,
+}
+
+/// Normalizza il `digest` API GitHub (`sha256:<hex>`): solo hex
+/// minuscolo di 64 caratteri, altrimenti `None` (mai fidarsi a metà).
+fn parse_asset_digest(digest: Option<&str>) -> Option<String> {
+    let hex = digest?.strip_prefix("sha256:")?.trim().to_ascii_lowercase();
+    if hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        Some(hex)
+    } else {
+        None
+    }
 }
 
 /// Sceglie l'installer giusto per piattaforma/architettura tra gli
@@ -241,6 +300,7 @@ fn select_asset(
     platform: Platform,
     arch: &str,
     from_appimage: bool,
+    prefer_rpm: bool,
 ) -> Option<UpdateAsset> {
     let candidates: Vec<&ReleaseAsset> = assets
         .iter()
@@ -255,6 +315,7 @@ fn select_asset(
                 url: a.url.clone(),
                 size: a.size,
                 kind: kind.to_string(),
+                sha256: a.sha256.clone(),
             })
     };
     match platform {
@@ -281,10 +342,17 @@ fn select_asset(
         Platform::Linux => {
             let appimage = |n: &str| n.ends_with(".appimage") && name_has_arch(n, arch);
             let deb = |n: &str| n.ends_with(".deb") && name_has_arch(n, arch);
+            let rpm = |n: &str| n.ends_with(".rpm") && name_has_arch(n, arch);
             if from_appimage {
-                pick(&appimage, "linux-appimage").or_else(|| pick(&deb, "linux-deb"))
+                pick(&appimage, "linux-appimage")
+                    .or_else(|| pick(&deb, "linux-deb"))
+                    .or_else(|| pick(&rpm, "linux-rpm"))
+            } else if prefer_rpm {
+                pick(&rpm, "linux-rpm").or_else(|| pick(&appimage, "linux-appimage"))
             } else {
-                pick(&deb, "linux-deb").or_else(|| pick(&appimage, "linux-appimage"))
+                pick(&deb, "linux-deb")
+                    .or_else(|| pick(&appimage, "linux-appimage"))
+                    .or_else(|| pick(&rpm, "linux-rpm"))
             }
         }
         Platform::Other => None,
@@ -346,6 +414,8 @@ struct GithubAsset {
     browser_download_url: String,
     #[serde(default)]
     size: u64,
+    #[serde(default)]
+    digest: Option<String>,
 }
 
 fn truncate_notes(notes: &str) -> String {
@@ -375,6 +445,7 @@ fn info_from_release_json(
     platform: Platform,
     arch: &str,
     from_appimage: bool,
+    prefer_rpm: bool,
 ) -> Result<UpdateInfo, String> {
     let release: GithubRelease = serde_json::from_slice(json).map_err(|e| {
         format!("Risposta di GitHub non valida durante il controllo aggiornamenti: {e}")
@@ -394,13 +465,14 @@ fn info_from_release_json(
         .into_iter()
         .filter(|a| validate_download_url(&a.browser_download_url, &version, &a.name).is_ok())
         .map(|a| ReleaseAsset {
+            sha256: parse_asset_digest(a.digest.as_deref()),
             name: a.name,
             url: a.browser_download_url,
             size: a.size,
         })
         .collect();
     let asset = if available {
-        select_asset(&assets, &version, platform, arch, from_appimage)
+        select_asset(&assets, &version, platform, arch, from_appimage, prefer_rpm)
     } else {
         None
     };
@@ -477,7 +549,7 @@ fn tag_from_redirect_location(location: &str) -> Result<String, String> {
 /// delle release rispettano già queste regole.
 fn validate_installer_name(name: &str) -> Result<(), String> {
     let lower = name.to_ascii_lowercase();
-    let ext_ok = [".exe", ".msi", ".dmg", ".deb", ".appimage"]
+    let ext_ok = [".exe", ".msi", ".dmg", ".deb", ".rpm", ".appimage"]
         .iter()
         .any(|ext| lower.ends_with(ext));
     let chars_ok = !name.is_empty()
@@ -623,6 +695,7 @@ fn check_via_api(
     platform: Platform,
     arch: &str,
     from_appimage: bool,
+    prefer_rpm: bool,
 ) -> Result<UpdateInfo, String> {
     let agent = http_agent(5, true, Some(Duration::from_secs(30)));
     let mut response = agent
@@ -639,7 +712,7 @@ fn check_via_api(
             .limit(MAX_RELEASE_JSON_BYTES)
             .read_to_vec()
             .map_err(|e| network_error("Controllo aggiornamenti", &e))?;
-        return info_from_release_json(&body, current, platform, arch, from_appimage);
+        return info_from_release_json(&body, current, platform, arch, from_appimage, prefer_rpm);
     }
     // Corpo piccolo, solo per riconoscere il rate-limit.
     let body = response
@@ -721,7 +794,13 @@ fn check_blocking() -> Result<UpdateInfo, String> {
     let current = current_version()?;
     let platform = Platform::current();
     let arch = std::env::consts::ARCH;
-    match check_via_api(&current, platform, arch, running_from_appimage()) {
+    match check_via_api(
+        &current,
+        platform,
+        arch,
+        running_from_appimage(),
+        linux_prefers_rpm(),
+    ) {
         Ok(info) => Ok(info),
         Err(api_error) => match check_via_redirect(&current, platform, arch) {
             Ok(info) => {
@@ -771,6 +850,7 @@ fn download_to_dir(
     url: &str,
     name: &str,
     expected_size: u64,
+    expected_sha256: Option<&str>,
     dir: &Path,
     on_progress: &dyn Fn(u64, u64),
 ) -> Result<(PathBuf, u64, bool), String> {
@@ -785,12 +865,26 @@ fn download_to_dir(
     let dest = dir.join(name);
     if let Ok(meta) = std::fs::metadata(&dest) {
         if meta.is_file() && meta.len() == expected_size {
-            on_progress(expected_size, expected_size);
-            return Ok((dest, expected_size, true));
+            // Riuso solo se anche l'hash combacia (se pubblicato):
+            // un file con la stessa dimensione ma contenuto diverso
+            // viene riscaricato, mai installato.
+            let hash_ok = match expected_sha256 {
+                Some(hex) => verify_file_sha256(&dest, hex).is_ok(),
+                None => true,
+            };
+            if hash_ok {
+                on_progress(expected_size, expected_size);
+                return Ok((dest, expected_size, true));
+            }
         }
     }
     let part = dir.join(format!(".{name}.part-{}", std::process::id()));
-    let result = download_to_part(url, expected_size, &part, on_progress);
+    let result = download_to_part(url, expected_size, &part, on_progress).and_then(|size| {
+        if let Some(hex) = expected_sha256 {
+            verify_file_sha256(&part, hex)?;
+        }
+        Ok(size)
+    });
     match result {
         Ok(size) => {
             // Sostituzione del file finale: su Windows rename non
@@ -909,6 +1003,102 @@ fn download_to_part(
 }
 
 // ---------------------------------------------------------------------------
+// SHA-256 (implementazione locale: niente nuova dipendenza solo per
+// verificare il digest pubblicato da GitHub; vettori di test sotto)
+// ---------------------------------------------------------------------------
+
+fn sha256_hex(data: &[u8]) -> String {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+        0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+        0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+        0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+        0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+        0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+        0xc67178f2,
+    ];
+    let mut h: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
+    ];
+    let bit_len = (data.len() as u64).wrapping_mul(8);
+    let mut msg = data.to_vec();
+    msg.push(0x80);
+    while msg.len() % 64 != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&bit_len.to_be_bytes());
+    for chunk in msg.chunks_exact(64) {
+        let mut w = [0u32; 64];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([
+                chunk[i * 4],
+                chunk[i * 4 + 1],
+                chunk[i * 4 + 2],
+                chunk[i * 4 + 3],
+            ]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[i - 7])
+                .wrapping_add(s1);
+        }
+        let (mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh) =
+            (h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]);
+        for i in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ ((!e) & g);
+            let t1 = hh
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(K[i])
+                .wrapping_add(w[i]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            let t2 = s0.wrapping_add(maj);
+            hh = g;
+            g = f;
+            f = e;
+            e = d.wrapping_add(t1);
+            d = c;
+            c = b;
+            b = a;
+            a = t1.wrapping_add(t2);
+        }
+        for (i, v) in [a, b, c, d, e, f, g, hh].iter().enumerate() {
+            h[i] = h[i].wrapping_add(*v);
+        }
+    }
+    h.iter().map(|v| format!("{v:08x}")).collect()
+}
+
+/// Verifica SHA-256 di un file (installer ≤500 MB, lettura intera ok).
+fn verify_file_sha256(path: &Path, expected_hex: &str) -> Result<(), String> {
+    let expected = parse_asset_digest(Some(&format!("sha256:{expected_hex}")))
+        .ok_or_else(|| "SHA-256 atteso non valido: download rifiutato.".to_string())?;
+    let data = std::fs::read(path).map_err(|e| {
+        format!(
+            "Impossibile leggere {} per la verifica: {e}",
+            path.display()
+        )
+    })?;
+    let actual = sha256_hex(&data);
+    if actual != expected {
+        return Err(format!(
+            "Verifica SHA-256 fallita per {} (atteso {expected}, ottenuto {actual}): file scartato per sicurezza, riprova più tardi.",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
 // Apertura dell'installer scaricato (solo su richiesta esplicita)
 // ---------------------------------------------------------------------------
 
@@ -921,6 +1111,7 @@ fn installer_kind_for_platform(name: &str, platform: Platform) -> Option<&'stati
         Platform::MacOs if lower.ends_with(".dmg") => Some("macos-dmg"),
         Platform::Linux if lower.ends_with(".appimage") => Some("linux-appimage"),
         Platform::Linux if lower.ends_with(".deb") => Some("linux-deb"),
+        Platform::Linux if lower.ends_with(".rpm") => Some("linux-rpm"),
         _ => None,
     }
 }
@@ -1062,6 +1253,7 @@ pub async fn download_update(
     name: String,
     url: String,
     size: u64,
+    sha256: Option<String>,
 ) -> Result<DownloadedUpdate, String> {
     ensure_can_mutate(&window, "il download dell'aggiornamento")?;
     validate_download_url(&url, &version, &name)?;
@@ -1079,22 +1271,29 @@ pub async fn download_update(
     let label = window.label().to_string();
     let progress_app = app.clone();
     let (path, downloaded_size, reused) = tauri::async_runtime::spawn_blocking(move || {
-        download_to_dir(&url, &name, size, &dir, &|downloaded, total| {
-            let percent = downloaded
-                .saturating_mul(100)
-                .checked_div(total)
-                .map(|p| p.min(100) as u32);
-            let _ = progress_app.emit_to(
-                label.as_str(),
-                UPDATE_PROGRESS_EVENT,
-                UpdateProgress {
-                    phase: "download",
-                    downloaded,
-                    total,
-                    percent,
-                },
-            );
-        })
+        download_to_dir(
+            &url,
+            &name,
+            size,
+            sha256.as_deref(),
+            &dir,
+            &|downloaded, total| {
+                let percent = downloaded
+                    .saturating_mul(100)
+                    .checked_div(total)
+                    .map(|p| p.min(100) as u32);
+                let _ = progress_app.emit_to(
+                    label.as_str(),
+                    UPDATE_PROGRESS_EVENT,
+                    UpdateProgress {
+                        phase: "download",
+                        downloaded,
+                        total,
+                        percent,
+                    },
+                );
+            },
+        )
     })
     .await
     .map_err(|e| format!("Download aggiornamento interrotto: {e}"))??;
@@ -1145,19 +1344,11 @@ pub async fn open_downloaded_update(
     })
 }
 
-/// `install_update_and_restart` (2.2.0): installa l'aggiornamento già
-/// scaricato e riavvia Braciere, con il minimo intervento possibile.
-/// Percorso onesto senza updater firmato (chiave privata solo secret
-/// GitHub + workflow: vedi docs/aggiornamenti-firmati.md):
-/// - Windows setup.exe (NSIS): installazione silenziosa /S, poi uscita
-///   (l'installer riavvia/aggiorna i file; SmartScreen può chiedere
-///   conferma perché la build non è firmata Microsoft);
-/// - Windows .msi: msiexec passivo;
-/// - Linux AppImage: sostituisce il file AppImage corrente e riavvia;
-/// - Linux .deb/.rpm: pkexec (chiede password) poi riavvio;
-/// - macOS .dmg: apre l'immagine (trascina in Applicazioni), niente
-///   sostituzione automatica senza firma/notarizzazione.
-/// Il frontend salva la campagna prima di chiamare questo comando.
+/// `install_update_and_restart` (4.3.0): installa l'aggiornamento già
+/// scaricato e riapre Braciere da solo, su ogni piattaforma, senza
+/// trascinamenti né chiusure manuali (vedi helper sopra). Il frontend
+/// salva la campagna prima di chiamare questo comando; qui si avvia
+/// l'helper fuori dal bundle e l'app si chiude subito dopo.
 #[tauri::command]
 pub async fn install_update_and_restart(
     app: AppHandle,
@@ -1174,82 +1365,630 @@ pub async fn install_update_and_restart(
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_default();
-    let lower = name.to_ascii_lowercase();
-    let msg = if lower.ends_with("-setup.exe") {
-        std::process::Command::new(&canonical)
-            .arg("/S")
-            .spawn()
-            .map_err(|e| format!("Avvio installer non riuscito: {e}"))?;
-        "Installazione avviata in silenzio: Braciere si chiude e si aggiorna. Se Windows chiede conferma (build non firmata), accettala.".to_string()
-    } else if lower.ends_with(".msi") {
-        std::process::Command::new("msiexec")
-            .args([
-                "/i",
-                &canonical.display().to_string(),
-                "/passive",
-                "/norestart",
-            ])
-            .spawn()
-            .map_err(|e| format!("Avvio installer MSI non riuscito: {e}"))?;
-        "Installazione avviata: Braciere si chiude e si aggiorna.".to_string()
-    } else if lower.ends_with(".appimage") {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&canonical, std::fs::Permissions::from_mode(0o755));
+    let kind = installer_kind_for_platform(&name, Platform::current())
+        .ok_or_else(|| format!("«{name}» non è un installer per questo sistema operativo."))?;
+    let current_exe =
+        std::env::current_exe().map_err(|e| format!("Percorso eseguibile non trovato: {e}"))?;
+    let msg = match kind {
+        "macos-dmg" => {
+            let home = std::env::var_os("HOME").map(PathBuf::from);
+            let target = macos_target_app(
+                &current_exe,
+                dir_writable(Path::new("/Applications")),
+                home.as_deref(),
+            );
+            spawn_update_helper(kind, &canonical, &target, &target)?;
+            "Braciere si chiude, si aggiorna e si riapre da solo: niente da trascinare. La build non è firmata Apple, quindi l'helper rimuove la quarantena Gatekeeper solo dal nuovo bundle scaricato dalla release ufficiale verificata.".to_string()
+        }
+        "windows-setup" | "windows-msi" => {
+            spawn_update_helper(kind, &canonical, &current_exe, &current_exe)?;
+            "Braciere si chiude, si installa in silenzio e si riapre da solo. Se Windows chiede conferma (SmartScreen/UAC, build non firmata), accettala: è l'unico passo richiesto.".to_string()
+        }
+        "linux-appimage" => {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ =
+                    std::fs::set_permissions(&canonical, std::fs::Permissions::from_mode(0o755));
+            }
             if let Ok(current) = std::env::var("APPIMAGE") {
-                let cur = Path::new(&current);
-                if cur != canonical {
-                    std::fs::copy(&canonical, cur)
-                        .map_err(|e| format!("Sostituzione AppImage non riuscita: {e}"))?;
-                    let _ = std::fs::set_permissions(cur, std::fs::Permissions::from_mode(0o755));
-                }
-                std::process::Command::new(cur)
-                    .spawn()
-                    .map_err(|e| format!("Riavvio nuova versione non riuscito: {e}"))?;
+                let target = PathBuf::from(&current);
+                spawn_linux_script(&linux_appimage_script(
+                    std::process::id(),
+                    &canonical,
+                    &target,
+                ))?;
+                "Braciere si chiude, sostituisce l'AppImage e si riapre da solo.".to_string()
             } else {
-                std::process::Command::new(&canonical)
-                    .spawn()
-                    .map_err(|e| format!("Avvio nuova versione non riuscito: {e}"))?;
+                // Non in esecuzione da AppImage: avvia la nuova e chiudi
+                // questa (l'helper script evita il doppio avvio).
+                spawn_linux_script(&linux_appimage_script(
+                    std::process::id(),
+                    &canonical,
+                    &canonical,
+                ))?;
+                "Nuova versione avviata: questa finestra si chiude da sola.".to_string()
             }
         }
-        "Nuova versione installata e riavviata.".to_string()
-    } else if lower.ends_with(".deb") || lower.ends_with(".rpm") {
-        let tool = if lower.ends_with(".deb") {
-            "dpkg"
-        } else {
-            "rpm"
-        };
-        let flag = if lower.ends_with(".deb") { "-i" } else { "-U" };
-        let status = std::process::Command::new("pkexec")
-            .args([tool, flag, &canonical.display().to_string()])
-            .status()
+        "linux-deb" | "linux-rpm" => {
+            // pkexec chiede la password (dichiarato): eseguito su
+            // thread blocking, mai sul runtime async.
+            let installer = canonical.clone();
+            let tool = if kind == "linux-deb" { "dpkg" } else { "rpm" };
+            let flag = if kind == "linux-deb" { "-i" } else { "-U" };
+            let status = tauri::async_runtime::spawn_blocking(move || {
+                std::process::Command::new("pkexec")
+                    .args([tool, flag, &installer.display().to_string()])
+                    .status()
+            })
+            .await
+            .map_err(|e| format!("Installazione interrotta: {e}"))?
             .map_err(|e| format!("Installazione non riuscita: {e}"))?;
-        if !status.success() {
-            return Err(
-                "Installazione annullata o non riuscita: la versione attuale resta attiva."
-                    .to_string(),
-            );
+            if !status.success() {
+                return Err(
+                    "Installazione annullata o non riuscita (password non confermata?): la versione attuale resta attiva."
+                        .to_string(),
+                );
+            }
+            spawn_linux_script(&linux_relaunch_script(std::process::id(), &current_exe))?;
+            "Aggiornamento installato: Braciere si chiude e si riapre da solo.".to_string()
         }
-        app.restart();
-    } else {
-        // macOS .dmg e altri: apertura guidata minima.
-        return Ok(OpenedUpdate {
-            path: canonical.display().to_string(),
-            message: open_installer(&app, &canonical)?,
-        });
+        _ => return Err(format!("Installer «{name}» non gestito su questo sistema.")),
     };
     let out = OpenedUpdate {
         path: canonical.display().to_string(),
         message: msg,
     };
-    // Lascia partire l'installer, poi chiudi: i file in uso si liberano.
+    // Lascia partire l'helper, poi chiudi: lui aspetta l'uscita del
+    // processo, installa e riapre la nuova versione.
     let handle = app.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(1200));
+        std::thread::sleep(std::time::Duration::from_millis(800));
         handle.exit(0);
     });
     Ok(out)
+}
+
+// ---------------------------------------------------------------------------
+// Installazione automatica con helper fuori dal bundle (4.3.0)
+// ---------------------------------------------------------------------------
+//
+// L'app in esecuzione non può sostituire se stessa (macOS: bundle in
+// uso; Windows: eseguibile bloccato; AppImage: file montato). Quindi
+// `install_update_and_restart` copia l'eseguibile corrente in una
+// cartella temporanea e lo lancia come helper con
+// `--braciere-update-helper`: l'app si chiude, l'helper aspetta
+// l'uscita del processo padre, installa e riapre Braciere aggiornato.
+// Su Linux AppImage l'helper è uno script /bin/sh (il binario interno
+// all'AppImage potrebbe non partire senza il mount). Nessun passo
+// manuale: niente trascinamento in Applicazioni, niente chiusura a
+// mano. Restano solo le conferme del sistema operativo per le build
+// non firmate (SmartScreen/UAC su Windows, password pkexec su
+// Linux .deb/.rpm), dichiarate all'utente e non aggirabili onestamente.
+
+pub const UPDATE_HELPER_FLAG: &str = "--braciere-update-helper";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct HelperArgs {
+    kind: String,
+    pid: u32,
+    installer: PathBuf,
+    target: PathBuf,
+    relaunch: PathBuf,
+}
+
+fn parse_helper_args(args: &[String]) -> Option<HelperArgs> {
+    let pos = args.iter().position(|a| a == UPDATE_HELPER_FLAG)?;
+    let rest = &args[pos + 1..];
+    let get = |key: &str| -> Option<String> {
+        rest.windows(2).find(|w| w[0] == key).map(|w| w[1].clone())
+    };
+    Some(HelperArgs {
+        kind: get("--kind")?,
+        pid: get("--pid")?.parse().ok()?,
+        installer: PathBuf::from(get("--installer")?),
+        target: PathBuf::from(get("--target")?),
+        relaunch: PathBuf::from(get("--relaunch")?),
+    })
+}
+
+fn helper_log(msg: &str) {
+    let line = format!("Braciere update-helper: {msg}\n");
+    eprint!("{line}");
+    let path = std::env::temp_dir().join("braciere-update-helper.log");
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = f.write_all(line.as_bytes());
+    }
+}
+
+/// Aspetta l'uscita del processo padre (max ~2 minuti).
+fn wait_for_pid_exit(pid: u32) {
+    for _ in 0..600 {
+        if !pid_alive(pid) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    helper_log(&format!(
+        "timeout attesa uscita pid {pid}: proseguo comunque"
+    ));
+}
+
+fn pid_alive(pid: u32) -> bool {
+    #[cfg(windows)]
+    {
+        let out = std::process::Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/NH"])
+            .output();
+        match out {
+            Ok(o) => String::from_utf8_lossy(&o.stdout).contains(&pid.to_string()),
+            Err(_) => false,
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+    }
+}
+
+/// Destinazione `.app` su macOS: il bundle corrente se è un vero
+/// `.app` installato; se l'app gira dal DMG montato o fuori da un
+/// bundle, `/Applications/Braciere.app` (o `~/Applications` se
+/// /Applications non è scrivibile per questo utente).
+fn macos_target_app(
+    current_exe: &Path,
+    applications_writable: bool,
+    home: Option<&Path>,
+) -> PathBuf {
+    if let Some(app) = current_exe
+        .ancestors()
+        .find(|p| p.extension().is_some_and(|e| e == "app"))
+    {
+        let s = app.display().to_string();
+        if !s.starts_with("/Volumes/") {
+            return app.to_path_buf();
+        }
+    }
+    if applications_writable {
+        PathBuf::from("/Applications/Braciere.app")
+    } else if let Some(home) = home {
+        home.join("Applications").join("Braciere.app")
+    } else {
+        PathBuf::from("/Applications/Braciere.app")
+    }
+}
+
+fn dir_writable(dir: &Path) -> bool {
+    let probe = dir.join(format!(".braciere-write-probe-{}", std::process::id()));
+    match std::fs::write(&probe, b"") {
+        Ok(()) => {
+            let _ = std::fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+/// Copia ricorsiva (fallback cross-device e test): preserva i symlink
+/// su Unix; su macOS la copia del bundle usa `ditto` (vedi sotto).
+fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(dst)
+        .map_err(|e| format!("Impossibile creare {}: {e}", dst.display()))?;
+    for entry in
+        std::fs::read_dir(src).map_err(|e| format!("Impossibile leggere {}: {e}", src.display()))?
+    {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let from = entry.path();
+        let to = dst.join(entry.file_name());
+        let ft = entry.file_type().map_err(|e| e.to_string())?;
+        if ft.is_symlink() {
+            #[cfg(unix)]
+            {
+                let target = std::fs::read_link(&from).map_err(|e| e.to_string())?;
+                std::os::unix::fs::symlink(&target, &to)
+                    .map_err(|e| format!("Symlink {}: {e}", to.display()))?;
+            }
+            #[cfg(not(unix))]
+            {
+                std::fs::copy(&from, &to).map_err(|e| e.to_string())?;
+            }
+        } else if ft.is_dir() {
+            copy_dir_recursive(&from, &to)?;
+        } else {
+            std::fs::copy(&from, &to).map_err(|e| format!("Copia {}: {e}", from.display()))?;
+        }
+    }
+    Ok(())
+}
+
+fn move_dir(src: &Path, dst: &Path) -> Result<(), String> {
+    if std::fs::rename(src, dst).is_ok() {
+        return Ok(());
+    }
+    // Cross-device o rename rifiutato: copia + rimozione sorgente.
+    copy_dir_recursive(src, dst)?;
+    std::fs::remove_dir_all(src)
+        .map_err(|e| format!("Impossibile rimuovere {}: {e}", src.display()))
+}
+
+/// Un bundle è valido se contiene un eseguibile in Contents/MacOS
+/// (macOS) oppure, nei test Linux, un file `Contents/MacOS/*`.
+fn bundle_looks_valid(app: &Path) -> bool {
+    let macos = app.join("Contents").join("MacOS");
+    std::fs::read_dir(&macos)
+        .map(|mut it| it.any(|e| e.map(|e| e.path().is_file()).unwrap_or(false)))
+        .unwrap_or(false)
+}
+
+/// Sostituisce `target` con `staging` tenendo un backup accanto:
+/// se qualcosa va storto dopo aver spostato il vecchio bundle, il
+/// backup torna al suo posto (rollback) e l'errore lo dichiara.
+/// Ritorna il percorso del backup (da rimuovere a riavvio riuscito).
+fn swap_app_bundle(staging: &Path, target: &Path) -> Result<PathBuf, String> {
+    if !bundle_looks_valid(staging) {
+        return Err(format!(
+            "Bundle aggiornato non valido in {}: installazione annullata, la versione attuale resta attiva.",
+            staging.display()
+        ));
+    }
+    let parent = target
+        .parent()
+        .ok_or_else(|| "Destinazione app non valida.".to_string())?;
+    std::fs::create_dir_all(parent)
+        .map_err(|e| format!("Impossibile creare {}: {e}", parent.display()))?;
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let backup = parent.join(format!(
+        ".Braciere-backup-{}-{stamp}.app",
+        std::process::id()
+    ));
+    let had_target = target.exists();
+    if had_target {
+        move_dir(target, &backup).map_err(|e| {
+            format!(
+                "Impossibile mettere da parte la versione attuale ({}): {e}",
+                target.display()
+            )
+        })?;
+    }
+    match move_dir(staging, target) {
+        Ok(()) if bundle_looks_valid(target) => Ok(backup),
+        Ok(()) => {
+            // Nuovo bundle arrivato ma non valido: rollback.
+            let _ = std::fs::remove_dir_all(target);
+            if had_target {
+                let _ = move_dir(&backup, target);
+            }
+            Err("Bundle installato non valido: ripristinata la versione precedente.".to_string())
+        }
+        Err(e) => {
+            if had_target && !target.exists() {
+                let _ = move_dir(&backup, target);
+            }
+            Err(format!(
+                "Sostituzione app non riuscita ({e}): ripristinata la versione precedente."
+            ))
+        }
+    }
+}
+
+fn run_cmd(program: &str, args: &[&str]) -> Result<String, String> {
+    let out = std::process::Command::new(program)
+        .args(args)
+        .output()
+        .map_err(|e| format!("Impossibile eseguire {program}: {e}"))?;
+    if out.status.success() {
+        Ok(String::from_utf8_lossy(&out.stdout).to_string())
+    } else {
+        Err(format!(
+            "{program} {} non riuscito: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&out.stderr).trim()
+        ))
+    }
+}
+
+/// Punto di mount dall'output plist di `hdiutil attach -plist`.
+fn mount_point_from_plist(plist: &str) -> Option<PathBuf> {
+    let key = plist.find("<key>mount-point</key>")?;
+    let rest = &plist[key..];
+    let start = rest.find("<string>")? + "<string>".len();
+    let end = rest[start..].find("</string>")? + start;
+    Some(PathBuf::from(rest[start..end].trim()))
+}
+
+/// macOS: monta il DMG, copia Braciere.app in staging, rimuove la
+/// quarantena SOLO da quel bundle verificato, sostituisce con
+/// backup/rollback e riapre. Niente trascinamento, niente chiusura
+/// manuale. Se la cartella di destinazione non è scrivibile, chiede
+/// la password amministratore via osascript per la sola sostituzione.
+fn macos_install_from_dmg(dmg: &Path, target: &Path) -> Result<(), String> {
+    let plist = run_cmd(
+        "hdiutil",
+        &[
+            "attach",
+            "-nobrowse",
+            "-readonly",
+            "-plist",
+            &dmg.display().to_string(),
+        ],
+    )?;
+    let mount = mount_point_from_plist(&plist)
+        .ok_or_else(|| "Immagine DMG montata ma punto di mount non trovato.".to_string())?;
+    let result = (|| -> Result<PathBuf, String> {
+        let source_app = std::fs::read_dir(&mount)
+            .map_err(|e| format!("Impossibile leggere {}: {e}", mount.display()))?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .find(|p| {
+                p.extension().is_some_and(|e| e == "app")
+                    && p.file_name().is_some_and(|n| n == "Braciere.app")
+            })
+            .ok_or_else(|| "Braciere.app non trovata nell'immagine scaricata.".to_string())?;
+        if !bundle_looks_valid(&source_app) {
+            return Err("Braciere.app nell'immagine scaricata non è valida.".to_string());
+        }
+        let parent = target.parent().unwrap_or(Path::new("/Applications"));
+        let staging = if dir_writable(parent) {
+            parent.join(format!(".Braciere-staging-{}.app", std::process::id()))
+        } else {
+            std::env::temp_dir().join(format!("Braciere-staging-{}.app", std::process::id()))
+        };
+        let _ = std::fs::remove_dir_all(&staging);
+        // ditto preserva bundle, permessi e attributi estesi.
+        run_cmd(
+            "ditto",
+            &[
+                &source_app.display().to_string(),
+                &staging.display().to_string(),
+            ],
+        )?;
+        // Quarantena Gatekeeper: rimossa solo da QUESTO bundle, appena
+        // scaricato dalla release ufficiale RoblixPew/braciere con
+        // dimensione (e SHA-256 se pubblicato) verificati da
+        // download_update. La build non è firmata Apple: senza questo
+        // passo macOS bloccherebbe l'avvio automatico. Dichiarato in
+        // docs/aggiornamenti-firmati.md e nei testi dell'interfaccia.
+        let _ = run_cmd(
+            "xattr",
+            &[
+                "-dr",
+                "com.apple.quarantine",
+                &staging.display().to_string(),
+            ],
+        );
+        match swap_app_bundle(&staging, target) {
+            Ok(backup) => Ok(backup),
+            Err(e) if !dir_writable(parent) => {
+                // Destinazione di sistema non scrivibile: una sola
+                // richiesta password amministratore per la sostituzione.
+                helper_log(&format!(
+                    "swap diretto fallito ({e}): provo con privilegi admin"
+                ));
+                macos_swap_privileged(&staging, target)
+            }
+            Err(e) => Err(e),
+        }
+    })();
+    let _ = run_cmd("hdiutil", &["detach", &mount.display().to_string()]);
+    let backup = result?;
+    // Riapri la nuova versione; se l'apertura fallisce, rollback.
+    match run_cmd("open", &[&target.display().to_string()]) {
+        Ok(_) => {
+            if backup.exists() {
+                let _ = std::fs::remove_dir_all(&backup);
+            }
+            Ok(())
+        }
+        Err(e) => {
+            if backup.exists() {
+                let _ = std::fs::remove_dir_all(target);
+                let _ = move_dir(&backup, target);
+                let _ = run_cmd("open", &[&target.display().to_string()]);
+            }
+            Err(format!(
+                "Nuova versione installata ma non avviata ({e}): ripristinata e riaperta la precedente."
+            ))
+        }
+    }
+}
+
+fn shell_single_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+/// Sostituzione con privilegi amministratore (solo se /Applications
+/// non è scrivibile): backup, spostamento, rollback in un unico
+/// script con percorsi quotati; macOS chiede la password una volta.
+fn macos_swap_privileged(staging: &Path, target: &Path) -> Result<PathBuf, String> {
+    let parent = target.parent().unwrap_or(Path::new("/Applications"));
+    let backup = parent.join(format!(".Braciere-backup-{}.app", std::process::id()));
+    let script = format!(
+        "set -e; rm -rf {b}; if [ -e {t} ]; then mv {t} {b}; fi; \
+         if ! mv {s} {t}; then if [ -e {b} ]; then mv {b} {t}; fi; exit 1; fi",
+        b = shell_single_quote(&backup.display().to_string()),
+        t = shell_single_quote(&target.display().to_string()),
+        s = shell_single_quote(&staging.display().to_string()),
+    );
+    // osascript vuole una stringa AppleScript tra doppi apici.
+    let osa = format!(
+        "do shell script \"{}\" with administrator privileges",
+        script.replace('\\', "\\\\").replace('"', "\\\"")
+    );
+    run_cmd("osascript", &["-e", &osa]).map_err(|e| {
+        format!("Sostituzione con privilegi amministratore non riuscita: {e}. La versione attuale resta attiva.")
+    })?;
+    Ok(backup)
+}
+
+/// Windows: esegue l'installer in silenzio/passivo, aspetta la fine
+/// e riapre l'eseguibile installato. SmartScreen/UAC possono chiedere
+/// conferma (build non firmata): non è aggirabile, è dichiarato.
+fn windows_install(installer: &Path, relaunch: &Path, kind: &str) -> Result<(), String> {
+    let status = if kind == "windows-msi" {
+        std::process::Command::new("msiexec")
+            .args([
+                "/i",
+                &installer.display().to_string(),
+                "/passive",
+                "/norestart",
+            ])
+            .status()
+    } else {
+        std::process::Command::new(installer).arg("/S").status()
+    }
+    .map_err(|e| format!("Avvio installer non riuscito: {e}"))?;
+    if !status.success() {
+        // Riapri comunque la versione attuale: mai lasciare l'utente
+        // senza app dopo un aggiornamento fallito.
+        let _ = std::process::Command::new(relaunch).spawn();
+        return Err(format!(
+            "Installer terminato con errore ({status}): riaperta la versione attuale."
+        ));
+    }
+    let exe = if relaunch.exists() {
+        relaunch.to_path_buf()
+    } else if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        PathBuf::from(local)
+            .join("Programs")
+            .join("Braciere")
+            .join("Braciere.exe")
+    } else {
+        relaunch.to_path_buf()
+    };
+    std::process::Command::new(&exe).spawn().map_err(|e| {
+        format!(
+            "Aggiornamento installato ma riavvio non riuscito ({}): {e}",
+            exe.display()
+        )
+    })?;
+    Ok(())
+}
+
+/// Script /bin/sh per Linux AppImage: aspetta l'uscita, sostituisce
+/// il file in modo atomico (copia .part + mv) e riavvia. Puro e
+/// testabile; percorsi quotati in stile shell.
+fn linux_appimage_script(pid: u32, installer: &Path, target: &Path) -> String {
+    format!(
+        "#!/bin/sh\n\
+         while kill -0 {pid} 2>/dev/null; do sleep 0.2; done\n\
+         part={part}\n\
+         cp {inst} \"$part\" && chmod 755 \"$part\" && mv -f \"$part\" {tgt} && exec {tgt}\n\
+         exec {tgt}\n",
+        part = shell_single_quote(&format!("{}.braciere-part-{}", target.display(), pid)),
+        inst = shell_single_quote(&installer.display().to_string()),
+        tgt = shell_single_quote(&target.display().to_string()),
+    )
+}
+
+/// Script di solo riavvio (dopo installazione .deb/.rpm via pkexec).
+fn linux_relaunch_script(pid: u32, exe: &Path) -> String {
+    format!(
+        "#!/bin/sh\nwhile kill -0 {pid} 2>/dev/null; do sleep 0.2; done\nexec {}\n",
+        shell_single_quote(&exe.display().to_string())
+    )
+}
+
+fn spawn_detached(program: &Path, args: &[String]) -> Result<(), String> {
+    std::process::Command::new(program)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Impossibile avviare l'helper di aggiornamento: {e}"))
+}
+
+/// Copia l'eseguibile corrente fuori dal bundle e lo lancia come
+/// helper: sopravvive alla chiusura dell'app e alla sostituzione.
+fn spawn_update_helper(
+    kind: &str,
+    installer: &Path,
+    target: &Path,
+    relaunch: &Path,
+) -> Result<(), String> {
+    let exe =
+        std::env::current_exe().map_err(|e| format!("Percorso eseguibile non trovato: {e}"))?;
+    let helper_name = if cfg!(windows) {
+        format!("braciere-update-helper-{}.exe", std::process::id())
+    } else {
+        format!("braciere-update-helper-{}", std::process::id())
+    };
+    let helper = std::env::temp_dir().join(helper_name);
+    std::fs::copy(&exe, &helper)
+        .map_err(|e| format!("Impossibile preparare l'helper di aggiornamento: {e}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o755));
+    }
+    spawn_detached(
+        &helper,
+        &[
+            UPDATE_HELPER_FLAG.to_string(),
+            "--kind".into(),
+            kind.to_string(),
+            "--pid".into(),
+            std::process::id().to_string(),
+            "--installer".into(),
+            installer.display().to_string(),
+            "--target".into(),
+            target.display().to_string(),
+            "--relaunch".into(),
+            relaunch.display().to_string(),
+        ],
+    )
+}
+
+fn spawn_linux_script(script: &str) -> Result<(), String> {
+    let path = std::env::temp_dir().join(format!("braciere-update-{}.sh", std::process::id()));
+    std::fs::write(&path, script)
+        .map_err(|e| format!("Impossibile preparare lo script di aggiornamento: {e}"))?;
+    spawn_detached(Path::new("/bin/sh"), &[path.display().to_string()])
+}
+
+/// Ingresso helper: chiamato da `run()` in lib.rs prima di Tauri.
+/// `Some(codice)` se questo processo è l'helper, `None` altrimenti.
+pub fn run_update_helper_if_requested() -> Option<i32> {
+    let args: Vec<String> = std::env::args().collect();
+    let helper = parse_helper_args(&args)?;
+    helper_log(&format!(
+        "avvio kind={} pid={} installer={} target={}",
+        helper.kind,
+        helper.pid,
+        helper.installer.display(),
+        helper.target.display()
+    ));
+    wait_for_pid_exit(helper.pid);
+    let result = match helper.kind.as_str() {
+        "macos-dmg" => macos_install_from_dmg(&helper.installer, &helper.target),
+        "windows-setup" | "windows-msi" => {
+            windows_install(&helper.installer, &helper.relaunch, &helper.kind)
+        }
+        other => Err(format!("Tipo di aggiornamento non riconosciuto: {other}")),
+    };
+    match result {
+        Ok(()) => {
+            helper_log("aggiornamento installato e Braciere riaperto");
+            Some(0)
+        }
+        Err(e) => {
+            helper_log(&format!("aggiornamento non riuscito: {e}"));
+            Some(1)
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1332,7 +2071,8 @@ mod tests {
         let current = v("1.5.0");
 
         let win =
-            info_from_release_json(&json, &current, Platform::Windows, "x86_64", false).unwrap();
+            info_from_release_json(&json, &current, Platform::Windows, "x86_64", false, false)
+                .unwrap();
         assert!(win.available);
         assert_eq!(win.version, "9.9.9");
         assert_eq!(win.current_version, "1.5.0");
@@ -1349,20 +2089,22 @@ mod tests {
         // L'asset con host estraneo non deve mai essere scelto.
         assert!(asset.url.starts_with(DOWNLOAD_URL_PREFIX));
 
-        let mac =
-            info_from_release_json(&json, &current, Platform::MacOs, "aarch64", false).unwrap();
+        let mac = info_from_release_json(&json, &current, Platform::MacOs, "aarch64", false, false)
+            .unwrap();
         let asset = mac.asset.expect("asset macOS");
         assert_eq!(asset.name, "Braciere_9.9.9_universal.dmg");
         assert_eq!(asset.kind, "macos-dmg");
 
         let linux_deb =
-            info_from_release_json(&json, &current, Platform::Linux, "x86_64", false).unwrap();
+            info_from_release_json(&json, &current, Platform::Linux, "x86_64", false, false)
+                .unwrap();
         let asset = linux_deb.asset.expect("asset Linux deb");
         assert_eq!(asset.name, "Braciere_9.9.9_amd64.deb");
         assert_eq!(asset.kind, "linux-deb");
 
         let linux_appimage =
-            info_from_release_json(&json, &current, Platform::Linux, "x86_64", true).unwrap();
+            info_from_release_json(&json, &current, Platform::Linux, "x86_64", true, false)
+                .unwrap();
         let asset = linux_appimage.asset.expect("asset Linux AppImage");
         assert_eq!(asset.name, "Braciere_9.9.9_amd64.AppImage");
         assert_eq!(asset.kind, "linux-appimage");
@@ -1373,8 +2115,9 @@ mod tests {
         let json = fixture_json();
         // Versione in uso uguale o più recente: niente banner, niente asset.
         for current in ["9.9.9", "10.0.0"] {
-            let info = info_from_release_json(&json, &v(current), Platform::Linux, "x86_64", false)
-                .unwrap();
+            let info =
+                info_from_release_json(&json, &v(current), Platform::Linux, "x86_64", false, false)
+                    .unwrap();
             assert!(!info.available, "current {current}");
             assert!(info.asset.is_none());
             assert!(info.message.contains("aggiornato"));
@@ -1384,21 +2127,34 @@ mod tests {
     #[test]
     fn release_bozza_o_prerelease_non_proposta() {
         let draft = br#"{"tag_name":"v9.9.9","draft":true,"assets":[]}"#;
-        assert!(
-            info_from_release_json(draft, &v("1.5.0"), Platform::Linux, "x86_64", false).is_err()
-        );
+        assert!(info_from_release_json(
+            draft,
+            &v("1.5.0"),
+            Platform::Linux,
+            "x86_64",
+            false,
+            false
+        )
+        .is_err());
         let pre = br#"{"tag_name":"v9.9.9","prerelease":true,"assets":[]}"#;
         let info =
-            info_from_release_json(pre, &v("1.5.0"), Platform::Linux, "x86_64", false).unwrap();
+            info_from_release_json(pre, &v("1.5.0"), Platform::Linux, "x86_64", false, false)
+                .unwrap();
         assert!(!info.available);
         assert!(info.asset.is_none());
     }
 
     #[test]
     fn release_json_rotto_errore_italiano() {
-        let err =
-            info_from_release_json(b"non json", &v("1.5.0"), Platform::Linux, "x86_64", false)
-                .unwrap_err();
+        let err = info_from_release_json(
+            b"non json",
+            &v("1.5.0"),
+            Platform::Linux,
+            "x86_64",
+            false,
+            false,
+        )
+        .unwrap_err();
         assert!(err.contains("GitHub"), "{err}");
     }
 
@@ -1408,29 +2164,54 @@ mod tests {
             name: name.to_string(),
             url: format!("{DOWNLOAD_URL_PREFIX}v9.9.9/{name}"),
             size: 1000,
+            sha256: None,
         };
         // Windows senza setup.exe: fallback .msi.
         let assets = vec![mk("Braciere_9.9.9_x64_en-US.msi")];
-        let chosen = select_asset(&assets, "9.9.9", Platform::Windows, "x86_64", false).unwrap();
+        let chosen =
+            select_asset(&assets, "9.9.9", Platform::Windows, "x86_64", false, false).unwrap();
         assert_eq!(chosen.kind, "windows-msi");
         // Architettura diversa: nessun asset (niente installer sbagliato).
-        assert!(select_asset(&assets, "9.9.9", Platform::Windows, "aarch64", false).is_none());
+        assert!(
+            select_asset(&assets, "9.9.9", Platform::Windows, "aarch64", false, false).is_none()
+        );
         // Linux da AppImage ma solo .deb presente: fallback .deb.
         let assets = vec![mk("Braciere_9.9.9_amd64.deb")];
-        let chosen = select_asset(&assets, "9.9.9", Platform::Linux, "x86_64", true).unwrap();
+        let chosen =
+            select_asset(&assets, "9.9.9", Platform::Linux, "x86_64", true, false).unwrap();
         assert_eq!(chosen.kind, "linux-deb");
-        // Solo .rpm: nessun asset diretto, si rimanda alla pagina release.
+        // Solo .rpm: scelto come fallback (distro RPM o ultima risorsa).
         let assets = vec![mk("Braciere-9.9.9-1.x86_64.rpm")];
-        assert!(select_asset(&assets, "9.9.9", Platform::Linux, "x86_64", false).is_none());
+        let chosen =
+            select_asset(&assets, "9.9.9", Platform::Linux, "x86_64", false, true).unwrap();
+        assert_eq!(chosen.kind, "linux-rpm");
+        // Distro RPM con deb+rpm: vince rpm; distro deb: vince deb.
+        let assets = vec![
+            mk("Braciere_9.9.9_amd64.deb"),
+            mk("Braciere-9.9.9-1.x86_64.rpm"),
+        ];
+        assert_eq!(
+            select_asset(&assets, "9.9.9", Platform::Linux, "x86_64", false, true)
+                .unwrap()
+                .kind,
+            "linux-rpm"
+        );
+        assert_eq!(
+            select_asset(&assets, "9.9.9", Platform::Linux, "x86_64", false, false)
+                .unwrap()
+                .kind,
+            "linux-deb"
+        );
         // Asset di un'altra versione: ignorato.
         let assets = vec![mk("Braciere_9.9.8_amd64.deb")];
-        assert!(select_asset(&assets, "9.9.9", Platform::Linux, "x86_64", false).is_none());
+        assert!(select_asset(&assets, "9.9.9", Platform::Linux, "x86_64", false, false).is_none());
         // macOS senza universal: dmg dell'architettura giusta.
         let assets = vec![
             mk("Braciere_9.9.9_x64.dmg"),
             mk("Braciere_9.9.9_aarch64.dmg"),
         ];
-        let chosen = select_asset(&assets, "9.9.9", Platform::MacOs, "aarch64", false).unwrap();
+        let chosen =
+            select_asset(&assets, "9.9.9", Platform::MacOs, "aarch64", false, false).unwrap();
         assert_eq!(chosen.name, "Braciere_9.9.9_aarch64.dmg");
     }
 
@@ -1468,6 +2249,7 @@ mod tests {
             "Braciere_9.9.9_x64_en-US.msi",
             "Braciere_9.9.9_universal.dmg",
             "Braciere_9.9.9_amd64.deb",
+            "Braciere-9.9.9-1.x86_64.rpm",
             "Braciere_9.9.9_amd64.AppImage",
         ] {
             assert!(validate_installer_name(good).is_ok(), "{good}");
@@ -1477,7 +2259,6 @@ mod tests {
             "Braciere_9.9.9_amd64.deb/extra",
             "Braciere 9.9.9.deb",
             "altro_9.9.9_amd64.deb",
-            "Braciere_9.9.9_amd64.rpm",
             "Braciere_9.9.9_amd64.deb.sig",
             "Braciere..deb",
             "",
@@ -1574,6 +2355,7 @@ mod tests {
             "https://github.com/RoblixPew/braciere/releases/download/v9.9.9/Braciere_9.9.9_amd64.deb",
             name,
             5,
+            None,
             &dir,
             &|_, _| {},
         )
@@ -1582,6 +2364,158 @@ mod tests {
         assert_eq!(size, 5);
         assert_eq!(path, dir.join(name));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sha256_vettori_noti_e_digest() {
+        assert_eq!(
+            sha256_hex(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert_eq!(
+            sha256_hex(&vec![b'a'; 1_000_000]),
+            "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"
+        );
+        assert_eq!(
+            parse_asset_digest(Some(&format!("sha256:{}", "A".repeat(64)))),
+            Some("a".repeat(64))
+        );
+        assert!(parse_asset_digest(Some("sha256:xyz")).is_none());
+        assert!(parse_asset_digest(Some(&"a".repeat(64))).is_none());
+        assert!(parse_asset_digest(None).is_none());
+    }
+
+    #[test]
+    fn download_riuso_solo_se_hash_combacia() {
+        let dir = temp_dir("reuse-hash");
+        let name = "Braciere_9.9.9_amd64.deb";
+        std::fs::write(dir.join(name), b"12345").unwrap();
+        let good = sha256_hex(b"12345");
+        let (_, _, reused) = download_to_dir(
+            "https://github.com/RoblixPew/braciere/releases/download/v9.9.9/Braciere_9.9.9_amd64.deb",
+            name, 5, Some(&good), &dir, &|_, _| {}).unwrap();
+        assert!(reused);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn fake_app(dir: &Path, marker: &str) -> PathBuf {
+        let app = dir.join("Braciere.app");
+        let macos = app.join("Contents").join("MacOS");
+        std::fs::create_dir_all(&macos).unwrap();
+        std::fs::write(macos.join("Braciere"), marker).unwrap();
+        app
+    }
+
+    #[test]
+    fn swap_bundle_con_backup_e_rollback() {
+        // Sostituzione riuscita (simulazione Linux del percorso macOS).
+        let dir = temp_dir("swap-ok");
+        let target = fake_app(&dir, "vecchia");
+        let staging_dir = temp_dir("swap-staging");
+        let staging = fake_app(&staging_dir, "nuova");
+        // staging deve stare sullo stesso volume: spostalo accanto.
+        let staging2 = dir.join(".staging.app");
+        move_dir(&staging, &staging2).unwrap();
+        let backup = swap_app_bundle(&staging2, &target).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(target.join("Contents/MacOS/Braciere")).unwrap(),
+            "nuova"
+        );
+        assert_eq!(
+            std::fs::read_to_string(backup.join("Contents/MacOS/Braciere")).unwrap(),
+            "vecchia"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&staging_dir);
+
+        // Staging non valido: target intatto, nessun backup orfano.
+        let dir = temp_dir("swap-bad");
+        let target = fake_app(&dir, "vecchia");
+        let bad = dir.join(".bad.app");
+        std::fs::create_dir_all(&bad).unwrap();
+        assert!(swap_app_bundle(&bad, &target).is_err());
+        assert_eq!(
+            std::fs::read_to_string(target.join("Contents/MacOS/Braciere")).unwrap(),
+            "vecchia"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // Prima installazione (target assente): nessuno swap da fare.
+        let dir = temp_dir("swap-first");
+        let staging = fake_app(&dir, "nuova");
+        let staging2 = dir.join(".staging.app");
+        move_dir(&staging, &staging2).unwrap();
+        let target = dir.join("Braciere.app");
+        let backup = swap_app_bundle(&staging2, &target).unwrap();
+        assert!(bundle_looks_valid(&target));
+        assert!(!backup.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn macos_target_e_mount_plist() {
+        let exe = Path::new("/Applications/Braciere.app/Contents/MacOS/Braciere");
+        assert_eq!(
+            macos_target_app(exe, true, None),
+            PathBuf::from("/Applications/Braciere.app")
+        );
+        // Dal DMG montato: installa in /Applications, mai sul volume.
+        let exe = Path::new("/Volumes/Braciere/Braciere.app/Contents/MacOS/Braciere");
+        assert_eq!(
+            macos_target_app(exe, true, None),
+            PathBuf::from("/Applications/Braciere.app")
+        );
+        assert_eq!(
+            macos_target_app(exe, false, Some(Path::new("/Users/x"))),
+            PathBuf::from("/Users/x/Applications/Braciere.app")
+        );
+        let plist = "<dict><key>mount-point</key><string>/Volumes/Braciere</string></dict>";
+        assert_eq!(
+            mount_point_from_plist(plist),
+            Some(PathBuf::from("/Volumes/Braciere"))
+        );
+        assert!(mount_point_from_plist("<dict/>").is_none());
+    }
+
+    #[test]
+    fn helper_args_e_script_linux() {
+        let args: Vec<String> = [
+            "braciere",
+            UPDATE_HELPER_FLAG,
+            "--kind",
+            "macos-dmg",
+            "--pid",
+            "42",
+            "--installer",
+            "/tmp/Braciere_9.9.9_universal.dmg",
+            "--target",
+            "/Applications/Braciere.app",
+            "--relaunch",
+            "/Applications/Braciere.app",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let h = parse_helper_args(&args).unwrap();
+        assert_eq!(h.kind, "macos-dmg");
+        assert_eq!(h.pid, 42);
+        assert!(parse_helper_args(&["braciere".to_string()]).is_none());
+        let script = linux_appimage_script(
+            42,
+            Path::new("/home/x/Download/Braciere_9.9.9_amd64.AppImage"),
+            Path::new("/home/x/App/Braciere.AppImage"),
+        );
+        assert!(script.contains("kill -0 42"));
+        assert!(script.contains("mv -f"));
+        assert!(script.contains("exec '/home/x/App/Braciere.AppImage'"));
+        // Quotatura: apostrofo nel percorso non rompe lo script.
+        assert_eq!(shell_single_quote("/a/b'c"), "'/a/b'\\''c'");
+        assert!(os_release_prefers_rpm("ID=fedora\nID_LIKE=\"rhel\""));
+        assert!(!os_release_prefers_rpm("ID=ubuntu\nID_LIKE=debian"));
     }
 
     /// Controllo reale contro GitHub (rete): eseguire a mano con
@@ -1609,10 +2543,11 @@ mod tests {
         let name = "Braciere_1.4.0_amd64.deb";
         let url = format!("{DOWNLOAD_URL_PREFIX}v1.4.0/{name}");
         validate_download_url(&url, "1.4.0", name).unwrap();
-        let (path, size, reused) = download_to_dir(&url, name, 3_308_808, &dir, &|done, total| {
-            println!("progresso {done}/{total}");
-        })
-        .expect("download reale deve riuscire");
+        let (path, size, reused) =
+            download_to_dir(&url, name, 3_308_808, None, &dir, &|done, total| {
+                println!("progresso {done}/{total}");
+            })
+            .expect("download reale deve riuscire");
         assert!(!reused);
         assert_eq!(size, 3_308_808);
         assert_eq!(std::fs::metadata(&path).unwrap().len(), 3_308_808);

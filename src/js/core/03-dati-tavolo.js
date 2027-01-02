@@ -120,10 +120,21 @@ function sanitizeCreature(c, i){
     conc: String(c.conc || "").slice(0, 80), /* concentrazione attiva */
     look3d: sanitizeLook3d(c.look3d),
     initMod: clamp(numField(c.initMod, 0), -10, 15),
-    token:{ x:isFinite((c.token||{}).x) ? clamp(+c.token.x,-200,8200) : WORLD.w/2,
-            y:isFinite((c.token||{}).y) ? clamp(+c.token.y,-200,8200) : WORLD.h/2,
-            rot:((numField((c.token||{}).rot,0)%360)+360)%360,
-            scalePct:clamp(numField((c.token||{}).scalePct,100),40,300) }
+    token:(function(){
+      var t = (c.token && typeof c.token === "object") ? c.token : {};
+      var tok = { x:isFinite(t.x) ? clamp(+t.x,-200,8200) : WORLD.w/2,
+            y:isFinite(t.y) ? clamp(+t.y,-200,8200) : WORLD.h/2,
+            rot:((numField(t.rot,0)%360)+360)%360,
+            scalePct:clamp(numField(t.scalePct,100),40,300) };
+      /* 4.3: posizione canonica token.loc {mapId,floorId,x,y,rot,
+         scalePct}, come i personaggi: una creatura dentro un
+         edificio resta dentro al reload e negli snapshot per piano.
+         x/y sopra restano specchi canvas. Campagne 4.2.1 senza loc:
+         migrazione a piano esterno (la mappa la assegna il tavolo). */
+      if(typeof sanitizeTokenLoc43 === "function")
+        tok.loc = sanitizeTokenLoc43(t.loc, tok);
+      return tok;
+    })()
   };
   out.hp = clamp(out.hp, 0, out.hpMax);
   if(typeof v22SanitizeLight==="function"){ out.light=v22SanitizeLight(c.light); out.elev=v22SanitizeElev(c.elev); }
@@ -227,6 +238,19 @@ function sanitizeMapEntry(raw, i){
     templates: sanitizeTemplates(raw.templates),
     dmPins: sanitizePins(raw.dmPins)
   };
+  /* 4.3: scena a piani in UN solo posto, entry.scene (fonte
+     canonica). migrateEntryScene legge raw.scene e, in compatibilità
+     con le campagne salvate dalle ondate precedenti, lo specchio
+     raw.map.scene (già validato da sanitizeMap in map.scene); se
+     mancano entrambi la costruisce da drawing/fog sanificati.
+     Lo specchio viene poi tolto da map: niente entry.scene +
+     entry.map.scene duplicati in campagna. */
+  if(typeof Scene43 !== "undefined" && Scene43.migrateEntryScene){
+    entry.scene = Scene43.migrateEntryScene({
+      id: entry.id, name: entry.name, map: map, scene: raw.scene,
+      drawing: entry.drawing, fog: entry.fog });
+  }
+  if(map && typeof map === "object") delete map.scene;
   /* 4.2: posizioni delle pedine ricordate per piano/mappa (opzionale,
      usato dalle mappe a piani con scale). */
   if(raw.tokenPositions && typeof raw.tokenPositions === "object" &&
@@ -368,9 +392,14 @@ function sanitizeState(raw){
     var active = s.maps.filter(function(m){ return m.id === raw.currentMapId; })[0];
     if(!active && raw.map){
       /* id attivo invalido ma mappa di lavoro presente: nuova voce per
-         lei, senza sovrascrivere la prima della libreria al salvataggio */
-      active = { id:uid(), name:s.map.name, map:s.map, drawing:s.drawing,
-                 fog:s.fog, templates:s.templates, dmPins:s.dmPins };
+         lei, senza sovrascrivere la prima della libreria al salvataggio.
+         Passa da sanitizeMapEntry: scena canonica in entry.scene,
+         niente specchio map.scene (4.3). */
+      active = sanitizeMapEntry({ id:uid(), name:s.map.name, map:s.map,
+                 drawing:s.drawing, fog:s.fog, templates:s.templates,
+                 dmPins:s.dmPins });
+      s.map = active.map; s.drawing = active.drawing; s.fog = active.fog;
+      s.templates = active.templates; s.dmPins = active.dmPins;
       if(s.maps.length >= 40) s.maps = s.maps.slice(0, 39);
       s.maps.push(active);
     }
@@ -394,11 +423,21 @@ function sanitizeState(raw){
       }
     }
   }else{
-    var entry = { id:uid(), name:s.map.name, map:s.map, drawing:s.drawing,
-                  fog:s.fog, templates:s.templates, dmPins:s.dmPins };
+    /* campagna senza libreria: la voce nasce da sanitizeMapEntry,
+       così ha subito entry.scene e nessuno specchio map.scene */
+    var entry = sanitizeMapEntry({ id:uid(), name:s.map.name, map:s.map,
+                  drawing:s.drawing, fog:s.fog, templates:s.templates,
+                  dmPins:s.dmPins });
+    s.map = entry.map; s.drawing = entry.drawing; s.fog = entry.fog;
+    s.templates = entry.templates; s.dmPins = entry.dmPins;
     s.maps = [entry];
     s.currentMapId = entry.id;
   }
+  /* 4.3: la scena vive solo in entry.scene; la mappa di lavoro e il
+     backup di base non ne portano una seconda copia */
+  if(s.map && typeof s.map === "object") delete s.map.scene;
+  if(s.baseBackup && typeof s.baseBackup === "object")
+    delete s.baseBackup.scene;
   s.handouts = Array.isArray(raw.handouts) ? raw.handouts.slice(0,60)
     .filter(function(h){ return h && (String(h.title || "").trim() ||
       String(h.text || "").trim() || h.image); })

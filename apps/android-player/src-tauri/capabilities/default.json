@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "description": "Braciere Sessioni: nessuna API nativa esposta alla webview giocatore. Il deep link è gestito in Rust; il frontend è solo web (WebRTC/chat/dadi). Nessun comando DM esiste in questo crate.",
+  "identifier": "default",
+  "permissions": [],
+  "windows": [
+    "main"
+  ]
+}

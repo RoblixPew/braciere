@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manifest canonico di Braciere Sessioni (app SOLO giocatori).
+  È l'unico file di gen/android committato: il resto del progetto
+  Android lo genera la CI con `cargo tauri android init --ci`, poi
+  apps/android-player/android-overlay.js installa QUESTO manifest
+  sostituendo i segnaposto con i valori del template
+  generato (tema/label/configChanges) e verificando le assunzioni.
+  Se il template Tauri cambia forma, l'overlay fallisce con un
+  messaggio esplicito invece di patchare in silenzio.
+  Permessi: solo INTERNET (sessione WebRTC). Niente microfono,
+  niente storage, niente notifiche.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="__TAURI_LABEL__"
+        android:theme="__TAURI_THEME__"
+        android:usesCleartextTraffic="false">
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="__TAURI_CONFIG_CHANGES__"
+            android:exported="true"
+            android:label="__TAURI_LABEL__"
+            android:launchMode="singleTask"
+            android:theme="__TAURI_THEME__"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Deep link invito: braciere://join/CODICE -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="join"
+                    android:scheme="braciere" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -1,0 +1,211 @@
+/* Braciere 4.3 — UI etiquette (sottrazione) + barra turno + Modalità tavolo.
+   Ultimo foglio caricato: sistema solo ciò che resta, senza nuove sezioni. */
+
+/* Safe-area: una sola serie di variabili per tutta l'interfaccia.
+   --sat/--sab/--sal/--sar erano già usate dalla vista giocatori;
+   qui diventano il riferimento unico anche per DM e barra turno. */
+:root{
+  --sat:env(safe-area-inset-top,0px);
+  --sab:env(safe-area-inset-bottom,0px);
+  --sal:env(safe-area-inset-left,0px);
+  --sar:env(safe-area-inset-right,0px);
+  --tap:44px;
+  --nav-h:calc(64px + var(--sab));
+}
+.topbar{
+  padding-top:calc(10px + var(--sat));
+  padding-left:calc(16px + var(--sal));
+  padding-right:calc(16px + var(--sar));
+}
+.layout{
+  padding-left:calc(14px + var(--sal));
+  padding-right:calc(14px + var(--sar));
+}
+@media (max-width:1023px){
+  .layout{
+    padding-left:calc(8px + var(--sal));
+    padding-right:calc(8px + var(--sar));
+  }
+  .view-nav{
+    padding-left:calc(8px + var(--sal))!important;
+    padding-right:calc(8px + var(--sar))!important;
+    padding-bottom:calc(6px + var(--sab))!important;
+  }
+}
+
+/* Navigazione: una voce per sezione, bersagli da 44px anche col mouse.
+   «Sessione e iniziativa» può andare a capo invece di troncare. */
+.view-nav button{min-height:var(--tap);line-height:1.15}
+.view-nav button[data-view-btn="sessione"]{flex:1.35 1 0}
+.side-tabs button{min-height:var(--tap)}
+.side-tabs .side-tools button{
+  width:auto;height:var(--tap);min-height:var(--tap);min-width:var(--tap);
+  display:inline-flex;align-items:center;gap:5px;padding:0 9px;
+  font-weight:800;font-size:12.5px;white-space:nowrap;
+}
+@media (max-width:1500px){
+  .side-tabs .side-tools button span{display:none}
+  .side-tabs .side-tools button{padding:0 7px}
+}
+
+/* Undo: una sola coppia visibile per contesto. Nell'editor mappa
+   resta la coppia dell'editor (stessa azione di sezione); fuori,
+   quella contestuale in alto. Etichette uniche: Annulla/Ripristina. */
+body:has(#editBar:not([hidden])) .undo-pair{display:none!important}
+.undo-pair .btn{min-height:var(--tap)}
+
+/* Toolbar mappa per compito: menu chiusi di default, un lavoro ciascuno. */
+.map-menus{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));
+  gap:8px;padding:8px;background:var(--panel);
+  border:1px solid var(--line);border-top:0;border-radius:0 0 var(--radius) var(--radius);
+}
+.map-menu{border:1px solid var(--line);border-radius:12px;background:var(--panel2);min-width:0}
+.map-menu>summary{
+  min-height:var(--tap);display:flex;align-items:center;gap:8px;
+  padding:8px 12px;cursor:pointer;font-weight:800;font-size:13.5px;
+  list-style:none;color:var(--ink);
+}
+.map-menu>summary::-webkit-details-marker{display:none}
+.map-menu>summary::after{content:"▸";margin-left:auto;color:var(--muted)}
+.map-menu[open]>summary::after{content:"▾"}
+.map-menu[open]>summary{border-bottom:1px solid var(--line)}
+.map-menu .grp{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px}
+.map-menu .btn{min-height:var(--tap);flex:1 1 auto;justify-content:center}
+.map-menu .grid-ctl{flex:1 1 100%;min-height:var(--tap)}
+.map-toolbar .btn,.map-toolbar select{min-height:var(--tap)}
+.map-help-wrap summary{min-height:var(--tap)}
+.token-filter input{min-height:var(--tap)}
+
+/* Orologio: chip compatta di default (preferenza seminata in
+   03-navigazione.js), espandibile dal suo pulsante. Non copre più
+   la mappa con un pannello aperto al primo avvio. */
+.f30-clock{max-width:min(300px,86vw)}
+.f30-clock.collapsed{
+  border-radius:999px;max-width:min(340px,calc(100% - 24px));
+}
+.f30-clock.collapsed .f30-clock-head{padding:4px 6px 4px 12px}
+.f30-clock .when{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f30-clock-btns button{
+  min-width:var(--tap);min-height:var(--tap);font-size:15px;
+}
+.f30-clock .row .btn{min-height:var(--tap)}
+#f30ClockShowBtn{min-height:var(--tap)}
+
+/* Label visibili e bersagli residui da 44px */
+#autosaveLbl{
+  flex:0 0 auto!important;width:auto!important;height:var(--tap)!important;
+  min-height:var(--tap);display:inline-flex;align-items:center;gap:6px;
+  padding:0 10px;border-radius:999px;
+}
+#autosaveLbl .save-lbl{font-size:12px;font-weight:800;color:var(--muted)}
+.campaign-chip,.last-roll,#sideToggleBtn,#tableModeBtn{min-height:var(--tap)}
+#diceOverlayClose,#toastClose,#globalToastClose{
+  width:auto;min-width:var(--tap);height:var(--tap);min-height:var(--tap);
+  padding:0 12px;border-radius:999px;font-size:13px;font-weight:800;
+  white-space:nowrap;
+}
+.tchip{min-height:var(--tap)}
+.tchip .eye-btn,.tchip .center-btn{width:var(--tap);height:var(--tap)}
+.init-row .mini{min-width:var(--tap);min-height:var(--tap)}
+.history .hbtn,.cond-chip,.preset,.segmented button{min-height:var(--tap)}
+@media (max-width:1023px){
+  #autosaveLbl .save-lbl{display:none}
+}
+
+/* Barra del turno: sottile, sempre allo stesso posto, solo in combattimento. */
+.turn-bar{
+  flex:none;display:flex;align-items:stretch;gap:8px;
+  padding:6px calc(16px + var(--sar)) 6px calc(16px + var(--sal));
+  background:color-mix(in srgb,var(--ember) 14%,var(--panel));
+  border-bottom:1px solid var(--line2);
+}
+.turn-bar[hidden]{display:none!important}
+.turn-now{
+  flex:1;min-width:0;min-height:var(--tap);display:flex;align-items:center;
+  gap:10px;border:0;background:transparent;color:var(--ink);
+  text-align:left;padding:4px 6px;border-radius:10px;font-size:14px;
+}
+.turn-round{
+  flex:none;font-weight:900;font-size:12px;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--ember-ink);background:var(--ember);
+  border-radius:999px;padding:4px 10px;
+}
+.turn-who{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.turn-next{color:var(--muted);font-weight:700;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.turn-bar .btn{min-height:var(--tap);flex:none}
+@media (max-width:640px){
+  .turn-bar{padding-left:calc(8px + var(--sal));padding-right:calc(8px + var(--sar))}
+  .turn-next{display:none}
+  .turn-bar .btn{padding:8px 10px}
+}
+html.panel-mode-boot .turn-bar,body.player-mode .turn-bar,
+html.b32-join .turn-bar,html.join-mode-boot .turn-bar,
+html.panel-mode-boot #tableModeBtn,body.player-mode #tableModeBtn{
+  display:none!important;
+}
+
+/* Modalità tavolo: disposizione da sessione con un tasto.
+   Mappa protagonista, pannello Sessione e iniziativa, niente guida
+   mappa né sottotitolo brand a occupare spazio. */
+body.table-mode .brand .t2{display:none}
+body.table-mode .map-help-wrap{display:none!important}
+body.table-mode .turn-bar{
+  background:color-mix(in srgb,var(--ember) 22%,var(--panel));
+}
+#tableModeBtn[aria-pressed="true"]{
+  background:var(--ember);border-color:var(--ember);color:var(--ember-ink);
+}
+@media (max-width:1023px){
+  /* Su telefono la mappa è già a tutto schermo: il tasto resta
+     raggiungibile in alto, il pannello si apre da Sessione. */
+  #tableModeBtn span{display:none}
+}
+
+.side-tabs button[data-tab-btn="sessione"]{
+  flex:1.45 1 0;line-height:1.1;padding-left:4px;padding-right:4px;
+}
+@media (max-width:1023px){
+  .view-nav button[data-view-btn="sessione"]{
+    flex:0 0 88px;min-width:88px;
+  }
+}
+
+/* Generatore personaggi casuali (hero-wizard): righe con lucchetto
+   per campo e anteprima. Bersagli da 44px, testo che va a capo
+   senza spingere il lucchetto fuori dalla card. */
+.rnd-preview{
+  display:grid;gap:2px;margin:8px 0;padding:6px 10px;
+  background:var(--panel2);border:1px solid var(--line);
+  border-radius:12px;max-height:min(46vh,420px);overflow-y:auto;
+  overscroll-behavior:contain;
+}
+.rnd-preview:empty{display:none}
+.rnd-row{
+  display:flex;align-items:center;gap:8px;min-height:var(--tap);
+  margin:0;padding:4px 2px;line-height:1.35;overflow-wrap:anywhere;
+}
+p.rnd-row{display:block;min-height:0;padding:6px 2px}
+label.rnd-row{cursor:pointer;border-radius:8px}
+label.rnd-row:hover{background:color-mix(in srgb,var(--ember) 8%,transparent)}
+.rnd-row input[type="checkbox"]{
+  flex:none;width:20px;height:20px;margin:0;accent-color:var(--ember);
+}
+.rnd-row input[type="checkbox"]:focus-visible{
+  outline:2px solid var(--ember);outline-offset:2px;
+}
+.rnd-lock{flex:none;font-size:15px;line-height:1;opacity:.4;filter:grayscale(1)}
+.rnd-row input[type="checkbox"]:checked + .rnd-lock{opacity:1;filter:none}
+.rnd-preview .dice-hint{margin:6px 2px 4px}
+
+/* Preset mappe: la griglia scorre dentro il popover invece di
+   farlo uscire dallo schermo (12 preset + piani, anche su telefono
+   con notch). Specificità doppia: vince sullo stile iniettato da
+   mapgen-levels a runtime. */
+.map-preset-pop{max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain}
+.map-preset-pop .map-preset-grid{
+  max-height:min(52vh,430px);overflow-y:auto;overscroll-behavior:contain;
+  padding-right:4px;scrollbar-gutter:stable;
+}
+.map-preset-pop .map-preset-grid button{min-height:var(--tap)}

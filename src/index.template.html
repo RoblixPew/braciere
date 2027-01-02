@@ -14,7 +14,7 @@
 <script>
 /*@include js/sw-register.js */
 </script>
-<title>Braciere 4.2.1 — tavolo D&amp;D</title>
+<title>Braciere 4.3.0 — tavolo D&amp;D</title>
 <script>
 /*@include js/boot-mode.js */
 </script>
@@ -29,9 +29,7 @@
 <style id="braciere-31-player">
 /*@include styles/player31.css */
 </style>
-<script>
-/*@include js/android-player.js */
-</script>
+<!-- 4.3: niente include android-player nel DM: l'APK giocatori è un'app separata. -->
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -79,30 +77,45 @@
     <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg></span>
     <span>
       <span class="t1">Braciere</span>
-      <span class="t2">Tavolo della sessione · versione 4.2.1</span>
+      <span class="t2">Tavolo della sessione · versione 4.3.0</span>
     </span>
   </div>
+  <!-- Glossario label unico (4.3): Mappa · Schede · Mostri · Dadi ·
+       Sessione e iniziativa · Magie · Archivio · Diario · Guida DM ·
+       Impostazioni. Stessi nomi e icone nella barra alta e nelle
+       schede laterali contestuali della vista Mappa. -->
   <nav class="view-nav" aria-label="Sezioni">
     <button type="button" data-view-btn="mappa" aria-pressed="true" title="Mappa con pannello laterale (tasto 1)"><svg class="ic"><use href="#i-map"/></svg>Mappa</button>
     <button type="button" data-view-btn="schede" aria-pressed="false" title="Schede personaggio (tasto 2)"><svg class="ic"><use href="#i-sheet"/></svg>Schede</button>
     <button type="button" data-view-btn="mostri" aria-pressed="false" title="Mostri e incontri (tasto 3)"><svg class="ic"><use href="#i-sword"/></svg>Mostri</button>
     <button type="button" data-view-btn="dadi" aria-pressed="false" title="Dadi (tasto 4)"><svg class="ic"><use href="#i-dice"/></svg>Dadi</button>
-    <button type="button" data-view-btn="iniziativa" aria-pressed="false" title="Iniziativa e turni (tasto 5)"><svg class="ic"><use href="#i-turn"/></svg>Iniziativa</button>
-    <button type="button" data-view-btn="sessione" aria-pressed="false" title="Sessione: iniziativa e note (tasto 6)"><svg class="ic"><use href="#i-users"/></svg>Sessione</button>
+    <button type="button" data-view-btn="sessione" aria-pressed="false" title="Sessione e iniziativa: turni, giocatori e note (tasti 5 e 6)"><svg class="ic"><use href="#i-users"/></svg>Sessione e iniziativa</button>
     <button type="button" data-view-btn="incantesimi" aria-pressed="false" title="Compendio incantesimi (tasto 7)"><svg class="ic"><use href="#i-object"/></svg>Magie</button>
     <button type="button" data-view-btn="archivio" aria-pressed="false" title="Archivio e campagne (tasto 8)"><svg class="ic"><use href="#i-archive"/></svg>Archivio</button>
     <button type="button" data-view-btn="diario" aria-pressed="false" title="Diario di campagna e generatori rapidi (tasto 9)"><svg class="ic"><use href="#i-diary"/></svg>Diario</button>
+    <button type="button" data-view-btn="guida" aria-pressed="false" title="Guida DM: soldi, prezzi, regole, nomi (tasto 0)"><svg class="ic"><use href="#i-book"/></svg>Guida DM</button>
     <button type="button" data-view-btn="impostazioni" aria-pressed="false" title="Impostazioni (Ctrl+,)"><svg class="ic"><use href="#i-gear"/></svg>Impostazioni</button>
-      <button type="button" data-view-btn="guida" aria-pressed="false" title="Guida del DM: soldi, prezzi, regole, nomi (tasto 0)"><svg class="ic"><use href="#i-book"/></svg>Guida DM</button>
   </nav>
   <span class="undo-pair" role="group" aria-label="Annulla e ripristina nella sezione corrente"><button type="button" class="btn small" data-section-undo title="Annulla ultima azione della sezione corrente (Ctrl+Z)" aria-label="Annulla ultima azione della sezione corrente">↩ Annulla</button><button type="button" class="btn small" data-section-redo title="Ripristina (Ctrl+Shift+Z)" aria-label="Ripristina azione annullata">↪ Ripristina</button></span>
+  <button type="button" class="btn small" id="tableModeBtn" aria-pressed="false" title="Modalità tavolo: mappa protagonista, pannello Sessione e iniziativa e barra del turno, con un solo tasto"><svg class="ic"><use href="#i-map"/></svg><span>Modalità tavolo</span></button>
   <button type="button" class="btn small" id="sideToggleBtn" style="margin-left:auto" title="Mostra o nascondi il pannello laterale (schede, dadi…)"><svg class="ic"><use href="#i-panel"/></svg><span>Pannello</span></button>
   <button type="button" class="campaign-chip" id="campaignChip" style="margin-left:0" title="Campagna: apri l'Archivio per salvare o aprire un file .braciere"><span class="dot"></span><span class="nm" id="campaignChipName">Campagna</span><small id="campaignChipState">copia sul dispositivo</small></button>
-  <button type="button" class="autosave-lbl" id="autosaveLbl" aria-label="Salvataggio automatico attivo" title="Salvataggio automatico attivo · clicca per Campagne e backup"><svg class="save-flame" aria-hidden="true"><use href="#i-flame"/></svg><span class="save-sr" role="status">Salvataggio automatico attivo</span></button>
+  <button type="button" class="autosave-lbl" id="autosaveLbl" aria-label="Salvataggio automatico attivo" title="Salvataggio automatico attivo · clicca per Campagne e backup"><svg class="save-flame" aria-hidden="true"><use href="#i-flame"/></svg><span class="save-sr" role="status">Salvataggio automatico attivo</span><span class="save-lbl" aria-hidden="true">Autosave</span></button>
   <button type="button" class="last-roll" id="lastRoll" style="margin-left:0" hidden title="Apri i dadi">
     <span class="n" id="lastRollN">–</span><span class="l" id="lastRollL"></span>
   </button>
 </header>
+
+<!-- Barra del turno (4.3): sottile, visibile in ogni sezione finché
+     c'è un turno attivo. Clic sul nome centra la pedina in mappa. -->
+<div class="turn-bar" id="turnBar" hidden role="region" aria-label="Turno corrente">
+  <button type="button" class="turn-now" id="turnBarNow" title="Centra in mappa chi ha il turno">
+    <span class="turn-round" id="turnBarRound">Round 1</span>
+    <span class="turn-who">Turno di <b id="turnBarName">—</b></span>
+    <span class="turn-next" id="turnBarNext"></span>
+  </button>
+  <button type="button" class="btn small primary" id="turnBarAdvance" title="Passa al turno successivo"><svg class="ic"><use href="#i-turn"/></svg>Turno successivo</button>
+</div>
 
 <main class="layout">
   <!-- ============ MAPPA ============ -->
@@ -118,15 +131,10 @@
         <select id="quickMapSelect" aria-label="Cambia mappa rapidamente"></select>
       </label>
       <span class="toolbar-sep" aria-hidden="true"></span>
-      <button type="button" class="btn" id="gridToggle" aria-pressed="true"><svg class="ic"><use href="#i-grid"/></svg>Griglia</button>
-      <label class="grid-ctl">Quadretto
-        <input type="range" id="gridSize" min="25" max="100" step="5" value="50" aria-label="Dimensione del quadretto">
-        <span id="gridSizeVal">50</span>
-      </label>
       <span class="zoom-ctl">
-        <button type="button" class="btn" id="zoomOut" aria-label="Riduci zoom">−</button>
+        <button type="button" class="btn" id="zoomOut" aria-label="Riduci zoom" title="Riduci zoom">Zoom −</button>
         <span id="zoomLabel">100%</span>
-        <button type="button" class="btn" id="zoomIn" aria-label="Aumenta zoom">+</button>
+        <button type="button" class="btn" id="zoomIn" aria-label="Aumenta zoom" title="Aumenta zoom">Zoom +</button>
         <button type="button" class="btn" id="fitBtn" title="Inquadra tutta la mappa nella finestra"><svg class="ic"><use href="#i-fit"/></svg><span>Inquadra</span></button>
       </span>
       <button type="button" class="btn detach-btn" data-detach="mappa" aria-label="Stacca la mappa del DM in una finestra separata" title="Apri la mappa del DM in una finestra separata (altro monitor). Contiene i segreti: per Discord usa la Finestra giocatori"><svg class="ic"><use href="#i-detach"/></svg>Finestra mappa</button>
@@ -140,43 +148,62 @@
       <span class="hint" id="mapSizeHint"></span>
     </div>
 
-        <details class="map-tools-wrap" id="mapToolsWrap">
-    <summary>Altri strumenti mappa · misura, nebbia, aree, giocatori</summary>
-    <div class="map-tools" aria-label="Strumenti mappa">
-      <span class="grp" role="group" aria-label="Strumento attivo">
-        <button type="button" class="btn" data-map-tool="muovi" aria-pressed="true" title="Sposta la vista e trascina le pedine (V)"><svg class="ic"><use href="#i-hand"/></svg>Sposta</button>
-        <button type="button" class="btn" data-map-tool="righello" aria-pressed="false" title="Misura distanze con il righello (R)">Misura</button>
-        <button type="button" class="btn" data-map-tool="spillo" aria-pressed="false" title="Aggiungi una nota segreta del DM, invisibile ai giocatori">Nota segreta</button>
-        <button type="button" class="btn" data-map-tool="sagoma" aria-pressed="false" title="Sposta e ruota le aree magiche e le sagome (G)">Aree</button>
-        <button type="button" class="btn" data-map-tool="ping" aria-pressed="false" title="Fai lampeggiare un punto sulla mappa dei giocatori (Alt+clic)">Segnala</button>
-      </span>
-      <span class="toolbar-sep" aria-hidden="true"></span>
-      <span class="grp" role="group" aria-label="Nebbia di guerra">
-        <span class="glbl">Nebbia</span>
-        <button type="button" class="btn" data-map-tool="nebbia-rivela" aria-pressed="false" title="Pennello: scopri la parte di mappa che vedono i giocatori (N)">Scopri</button>
-        <button type="button" class="btn" data-map-tool="nebbia-nascondi" aria-pressed="false" title="Pennello: copri la mappa ai giocatori">Copri</button>
-        <button type="button" class="btn" data-map-tool="nebbia-rettangolo" aria-pressed="false" title="Trascina un rettangolo da scoprire ai giocatori">Rettangolo</button>
-        <button type="button" class="btn" data-map-tool="nebbia-stanza-rivela" aria-pressed="false" title="Un clic dentro una stanza la scopre tutta ai giocatori">Scopri stanza</button>
-        <button type="button" class="btn" data-map-tool="nebbia-stanza-nascondi" aria-pressed="false" title="Un clic dentro una stanza la copre tutta ai giocatori">Copri stanza</button>
-        <button type="button" class="btn" id="roomListBtn" aria-expanded="false" title="Elenco delle stanze note: scopri o copri ciascuna">Elenco stanze</button>
-        <button type="button" class="btn" id="fogCoverBtn">Copri tutto</button>
-        <button type="button" class="btn" id="fogRevealAllBtn">Scopri tutto</button>
-      </span>
-      <span class="toolbar-sep" aria-hidden="true"></span>
-      <span class="grp" role="group" aria-label="Aree magiche">
-        <span class="glbl">Aree</span>
-        <button type="button" class="btn" data-template-kind="cerchio">Cerchio</button>
-        <button type="button" class="btn" data-template-kind="cono">Cono</button>
-        <button type="button" class="btn" data-template-kind="linea">Linea</button>
-        <button type="button" class="btn" data-template-kind="quadrato">Quadrato</button>
-      </span>
-      <span class="toolbar-sep" aria-hidden="true"></span>
-      <span class="grp">
-        <button type="button" class="btn" id="unitBtn" title="Cambia unità di misura del righello (metri o piedi)">Metri</button>
-        <button type="button" class="btn" id="libraryBtn" title="Mappe pronte e schizzi salvati">Mappe pronte</button>
-        <button type="button" class="btn" id="playerPreviewBtn" title="Anteprima a schermo intero di ciò che vedono i giocatori (P)">Anteprima giocatori</button>
-        <button type="button" class="btn" id="playerWindowBtn" title="Apri una seconda finestra sincronizzata per il secondo schermo o la TV">Finestra giocatori</button>
-      </span>
+    <!-- Strumenti raggruppati per compito (4.3): un menu per lavoro,
+         stessi pulsanti e handler di prima, solo DOM riordinato. -->
+    <details class="map-tools-wrap" id="mapToolsWrap">
+    <summary>Altri strumenti mappa · strumenti, nebbia, aree, giocatori, vista</summary>
+    <div class="map-menus" aria-label="Strumenti mappa per compito">
+      <details class="map-menu" open>
+        <summary>Strumenti</summary>
+        <div class="grp" role="group" aria-label="Strumento attivo">
+          <button type="button" class="btn" data-map-tool="muovi" aria-pressed="true" title="Sposta la vista e trascina le pedine (V)"><svg class="ic"><use href="#i-hand"/></svg>Sposta</button>
+          <button type="button" class="btn" data-map-tool="righello" aria-pressed="false" title="Misura distanze con il righello (R)">Misura</button>
+          <button type="button" class="btn" data-map-tool="spillo" aria-pressed="false" title="Aggiungi una nota segreta del DM, invisibile ai giocatori">Nota segreta</button>
+          <button type="button" class="btn" data-map-tool="ping" aria-pressed="false" title="Fai lampeggiare un punto sulla mappa dei giocatori (Alt+clic)">Segnala</button>
+          <button type="button" class="btn" id="unitBtn" title="Cambia unità di misura del righello (metri o piedi)">Metri</button>
+        </div>
+      </details>
+      <details class="map-menu">
+        <summary>Nebbia</summary>
+        <div class="grp" role="group" aria-label="Nebbia di guerra">
+          <button type="button" class="btn" data-map-tool="nebbia-rivela" aria-pressed="false" title="Pennello: scopri la parte di mappa che vedono i giocatori (N)">Scopri</button>
+          <button type="button" class="btn" data-map-tool="nebbia-nascondi" aria-pressed="false" title="Pennello: copri la mappa ai giocatori">Copri</button>
+          <button type="button" class="btn" data-map-tool="nebbia-rettangolo" aria-pressed="false" title="Trascina un rettangolo da scoprire ai giocatori">Rettangolo</button>
+          <button type="button" class="btn" data-map-tool="nebbia-stanza-rivela" aria-pressed="false" title="Un clic dentro una stanza la scopre tutta ai giocatori">Scopri stanza</button>
+          <button type="button" class="btn" data-map-tool="nebbia-stanza-nascondi" aria-pressed="false" title="Un clic dentro una stanza la copre tutta ai giocatori">Copri stanza</button>
+          <button type="button" class="btn" id="roomListBtn" aria-expanded="false" title="Elenco delle stanze note: scopri o copri ciascuna">Elenco stanze</button>
+          <button type="button" class="btn" id="fogCoverBtn">Copri tutto</button>
+          <button type="button" class="btn" id="fogRevealAllBtn">Scopri tutto</button>
+        </div>
+      </details>
+      <details class="map-menu">
+        <summary>Aree</summary>
+        <div class="grp" role="group" aria-label="Aree magiche">
+          <button type="button" class="btn" data-map-tool="sagoma" aria-pressed="false" title="Sposta e ruota le aree magiche e le sagome (G)">Sposta aree</button>
+          <button type="button" class="btn" data-template-kind="cerchio">Cerchio</button>
+          <button type="button" class="btn" data-template-kind="cono">Cono</button>
+          <button type="button" class="btn" data-template-kind="linea">Linea</button>
+          <button type="button" class="btn" data-template-kind="quadrato">Quadrato</button>
+        </div>
+      </details>
+      <details class="map-menu">
+        <summary>Giocatori</summary>
+        <div class="grp" role="group" aria-label="Vista giocatori">
+          <button type="button" class="btn" id="playerPreviewBtn" title="Anteprima a schermo intero di ciò che vedono i giocatori (P)">Anteprima giocatori</button>
+          <button type="button" class="btn" id="playerWindowBtn" title="Apri una seconda finestra sincronizzata per il secondo schermo o la TV">Finestra giocatori</button>
+        </div>
+      </details>
+      <details class="map-menu">
+        <summary>Vista e griglia</summary>
+        <div class="grp" role="group" aria-label="Vista e griglia">
+          <button type="button" class="btn" id="gridToggle" aria-pressed="true"><svg class="ic"><use href="#i-grid"/></svg>Griglia</button>
+          <label class="grid-ctl">Quadretto
+            <input type="range" id="gridSize" min="25" max="100" step="5" value="50" aria-label="Dimensione del quadretto">
+            <span id="gridSizeVal">50</span>
+          </label>
+          <button type="button" class="btn" id="libraryBtn" title="Mappe pronte e schizzi salvati">Mappe pronte</button>
+        </div>
+      </details>
     </div>
     </details>
 
@@ -230,7 +257,7 @@
         <button type="button" class="tool-btn" data-tool="gomma" aria-pressed="false"><svg class="ic"><use href="#i-eraser"/></svg>Gomma</button>
         <span class="edit-sep" aria-hidden="true"></span>
         <button type="button" class="tool-btn" id="undoBtn" title="Annulla (Ctrl+Z)"><svg class="ic"><use href="#i-undo"/></svg>Annulla</button>
-        <button type="button" class="tool-btn" id="redoBtn" title="Ripeti (Ctrl+Y)"><svg class="ic"><use href="#i-redo"/></svg>Ripeti</button>
+        <button type="button" class="tool-btn" id="redoBtn" title="Ripristina (Ctrl+Shift+Z)"><svg class="ic"><use href="#i-redo"/></svg>Ripristina</button>
         <button type="button" class="tool-btn" id="deleteSelBtn" disabled><svg class="ic"><use href="#i-trash"/></svg>Elimina</button>
       </div>
       <div class="edit-row" id="doorActions" hidden role="toolbar" aria-label="Porta selezionata">
@@ -343,18 +370,16 @@
   <!-- ============ PANNELLO LATERALE ============ -->
   <aside id="sidePanel">
     <div class="panel-head"><span class="ttl" id="panelHeadTitle">Braciere</span><span class="sub">Finestra staccata · sincronizzata</span></div>
-    <nav class="side-tabs" role="tablist" aria-label="Pannelli">
+    <!-- Schede laterali contestuali: solo nella vista Mappa, quattro
+         pannelli da tavolo. Le altre sezioni vivono nella barra alta. -->
+    <nav class="side-tabs" role="tablist" aria-label="Pannelli della vista Mappa">
       <button type="button" id="tabbtn-schede" role="tab" data-tab-btn="schede" aria-pressed="true" aria-selected="true" aria-controls="tab-schede"><svg class="ic"><use href="#i-sheet"/></svg>Schede</button>
       <button type="button" id="tabbtn-mostri" role="tab" data-tab-btn="mostri" aria-pressed="false" aria-selected="false" aria-controls="tab-mostri"><svg class="ic"><use href="#i-sword"/></svg>Mostri</button>
       <button type="button" id="tabbtn-dadi" role="tab" data-tab-btn="dadi" aria-pressed="false" aria-selected="false" aria-controls="tab-dadi"><svg class="ic"><use href="#i-dice"/></svg>Dadi</button>
-      <button type="button" id="tabbtn-sessione" role="tab" data-tab-btn="sessione" aria-pressed="false" aria-selected="false" aria-controls="tab-sessione"><svg class="ic"><use href="#i-turn"/></svg>Sessione</button>
-      <button type="button" id="tabbtn-incantesimi" role="tab" data-tab-btn="incantesimi" aria-pressed="false" aria-selected="false" aria-controls="tab-incantesimi" aria-label="Incantesimi"><svg class="ic"><use href="#i-object"/></svg>Magie</button>
-      <button type="button" id="tabbtn-archivio" role="tab" data-tab-btn="archivio" aria-pressed="false" aria-selected="false" aria-controls="tab-archivio"><svg class="ic"><use href="#i-archive"/></svg>Archivio</button>
-      <button type="button" id="tabbtn-diario" role="tab" data-tab-btn="diario" aria-pressed="false" aria-selected="false" aria-controls="tab-diario"><svg class="ic"><use href="#i-diary"/></svg>Diario</button>
-      <button type="button" id="tabbtn-guida" role="tab" data-tab-btn="guida" aria-pressed="false" aria-selected="false" aria-controls="tab-guida"><svg class="ic"><use href="#i-book"/></svg>Guida</button>
+      <button type="button" id="tabbtn-sessione" role="tab" data-tab-btn="sessione" aria-pressed="false" aria-selected="false" aria-controls="tab-sessione"><svg class="ic"><use href="#i-users"/></svg>Sessione e iniziativa</button>
       <span class="side-tools">
-        <button type="button" id="detachSideBtn" title="Stacca questo pannello in una finestra separata" aria-label="Stacca questo pannello in una finestra separata"><svg class="ic"><use href="#i-detach"/></svg></button>
-        <button type="button" id="sideCollapseBtn" title="Nascondi il pannello laterale" aria-label="Nascondi il pannello laterale"><svg class="ic"><use href="#i-panel"/></svg></button>
+        <button type="button" id="detachSideBtn" data-detach="schede" title="Stacca questo pannello in una finestra separata" aria-label="Stacca questo pannello in una finestra separata"><svg class="ic"><use href="#i-detach"/></svg><span>Stacca</span></button>
+        <button type="button" id="sideCollapseBtn" title="Nascondi il pannello laterale" aria-label="Nascondi il pannello laterale"><svg class="ic"><use href="#i-panel"/></svg><span>Nascondi</span></button>
       </span>
     </nav>
     <div class="tab-scroll">
@@ -908,7 +933,7 @@
       </section>
 
       <!-- ===== INCANTESIMI ===== -->
-      <section class="tab-panel" id="tab-incantesimi" role="tabpanel" aria-labelledby="tabbtn-incantesimi" aria-label="Compendio incantesimi" hidden>
+      <section class="tab-panel" id="tab-incantesimi" role="tabpanel" aria-label="Compendio incantesimi" hidden>
         <div class="section-card" aria-label="Filtri incantesimi">
         <input class="spell-search" id="spellSearch" type="search" placeholder="Cerca un incantesimo…" autocomplete="off" aria-label="Cerca un incantesimo">
         <div class="spell-filters">
@@ -928,7 +953,7 @@
       </section>
 
       <!-- ===== ARCHIVIO ===== -->
-      <section class="tab-panel" id="tab-archivio" role="tabpanel" aria-labelledby="tabbtn-archivio" aria-label="Archivio" hidden>
+      <section class="tab-panel" id="tab-archivio" role="tabpanel" aria-label="Archivio" hidden>
         <div class="arch-status" id="archStatus" role="status"></div>
 
         <div class="arch-card">
@@ -967,18 +992,7 @@
 
         <div class="arch-card">
           <h3>Finestre staccabili</h3>
-          <p>Stacca mappa, schede, dadi o iniziativa in finestre separate, utili con più monitor: restano sincronizzate in tempo reale con questa finestra. Attenzione: la <b>mappa staccata è la mappa del DM</b>, con spilli segreti e pedine nascoste — per condividere su Discord usa la <b>Finestra giocatori</b> qui sotto, che mostra solo ciò che i giocatori devono vedere.</p>
-          <div class="detach-grid">
-            <button type="button" class="btn" data-detach="mappa" aria-label="Stacca la mappa del DM in una finestra separata">Stacca mappa</button>
-            <button type="button" class="btn" data-detach="schede" aria-label="Stacca le schede in una finestra separata">Stacca schede</button>
-            <button type="button" class="btn" data-detach="dadi" aria-label="Stacca i dadi in una finestra separata">Stacca dadi</button>
-            <button type="button" class="btn" data-detach="iniziativa" aria-label="Stacca l'iniziativa in una finestra separata">Stacca iniziativa</button>
-            <button type="button" class="btn" data-detach="mostri" aria-label="Stacca i mostri in una finestra separata">Stacca mostri</button>
-            <button type="button" class="btn" data-detach="sessione" aria-label="Stacca la sessione in una finestra separata">Stacca sessione</button>
-            <button type="button" class="btn" data-detach="incantesimi" aria-label="Stacca il compendio incantesimi in una finestra separata">Stacca magie</button>
-            <button type="button" class="btn" data-detach="diario" aria-label="Stacca il diario e i generatori in una finestra separata">Stacca diario</button>
-            <button type="button" class="btn" data-detach="guida" aria-label="Stacca la guida del DM in una finestra separata">Stacca guida</button>
-          </div>
+          <p>Ogni pannello si stacca da dove lo stai usando: <b>«Stacca»</b> in alto nel pannello laterale (Schede, Mostri, Dadi, Sessione e iniziativa e le sezioni a tutta finestra), <b>«Finestra mappa»</b> nella barra della mappa e <b>«Stacca finestra Dadi»</b> in Impostazioni. Le finestre restano sincronizzate in tempo reale e possono stare aperte insieme su più monitor. Attenzione: la <b>mappa staccata è la mappa del DM</b>, con spilli segreti e pedine nascoste — per condividere su Discord usa la <b>Finestra giocatori</b> qui sotto, che mostra solo ciò che i giocatori devono vedere.</p>
         </div>
         <div class="arch-card" id="sessionCard">
           <h3>Sessione giocatori collegati</h3>
@@ -1050,30 +1064,7 @@
           </div>
         </div>
 
-        <div class="arch-card" id="themeCard">
-          <h3>Aspetto</h3>
-          <p>Tema, dimensione del testo e densità: anteprima immediata, scelta ricordata su questo dispositivo e applicata anche alle finestre staccate e alla vista giocatori.</p>
-          <div class="session-assign">
-            <label>Tema
-              <select id="themeSelect" aria-label="Tema">
-                <option value="braciere">Braciere (segue il sistema)</option>
-                <option value="scuro">Scuro profondo</option>
-                <option value="chiaro">Chiaro leggibile</option>
-              </select></label>
-            <label>Testo
-              <select id="textSelect" aria-label="Dimensione del testo">
-                <option value="piccolo">Piccolo</option>
-                <option value="normale">Normale</option>
-                <option value="grande">Grande</option>
-              </select></label>
-            <label>Densità
-              <select id="densitySelect" aria-label="Densità">
-                <option value="comoda">Comoda</option>
-                <option value="compatta">Compatta</option>
-              </select></label>
-          </div>
-        </div>
-
+        <!-- Aspetto (tema/testo/densità) vive solo in Impostazioni. -->
         <div class="arch-card" id="srdCard">
           <h3>Contenuti SRD</h3>
           <p>Bestiario e compendio usano materiale del System Reference Document 5.1 con descrizioni brevi riscritte. I conteggi in app sono quelli reali delle liste incluse (bestiario e compendio li mostrano in testa alle sezioni). Esiste anche lo SRD 5.2.1 ufficiale in italiano (CC-BY 4.0): Braciere non ha migrato nomi e termini 2024 per non rompere preferiti e dati esistenti; se in futuro verranno adottati, l'attribuzione verrà aggiornata di conseguenza. This work includes material taken from the System Reference Document 5.1 (“SRD 5.1”) by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.</p>
@@ -1093,9 +1084,9 @@
           </div>
           <label class="check-row"><input type="checkbox" id="autoUpdateToggle" checked>
             Aggiornamenti automatici: scarica, installa e riavvia da solo
-            (la campagna viene salvata prima; su Mac l'immagine va
-            trascinata in Applicazioni, su Windows può comparire la
-            conferma di sicurezza perché la build non è firmata)</label>
+            (la campagna viene salvata prima; si chiude, si installa e si
+            riapre da solo su Mac, Windows e Linux; su Windows può comparire
+            la conferma di sicurezza perché la build non è firmata)</label>
           <div class="update-banner" id="updateBanner" hidden role="status">
             <h4 id="updateBannerTitle">È disponibile un aggiornamento</h4>
             <p class="notes" id="updateNotes" hidden></p>
@@ -1126,11 +1117,11 @@
           <p class="kbd-hint">
             <b>Ctrl/Cmd+S</b> salva la campagna · <b>Ctrl/Cmd+O</b> apri campagna ·
             <b>Spazio</b> ripete l'ultimo tiro (su un pulsante, Spazio lo attiva; solo nella sezione Dadi) · <b>D</b> tira 1d20 nella sezione Dadi ·
-            <b>1–9</b> cambia sezione (Mappa, Schede, Mostri, Dadi, Iniziativa, Sessione, Magie, Archivio, Diario) ·
+            <b>1–9, 0</b> cambia sezione (Mappa, Schede, Mostri, Dadi, Sessione e iniziativa con 5 o 6, Magie, Archivio, Diario, Guida DM) ·
             <b>V</b> muovi · <b>R</b> righello · <b>N</b> nebbia rivela · <b>G</b> sagome ·
             <b>P</b> vista giocatori · <b>,</b> e <b>.</b> ruotano la sagoma selezionata ·
             <b>Esc</b> annulla strumento, misura o anteprima ·
-            nell'editor <b>Ctrl+Z / Ctrl+Y</b> annulla e ripete, <b>Canc</b> elimina la selezione.
+            nell'editor <b>Ctrl+Z / Ctrl+Shift+Z</b> annulla e ripristina, <b>Canc</b> elimina la selezione.
             Le scorciatoie a lettera/numero valgono fuori dai campi di testo e dai dialoghi.
           </p>
         </div>
@@ -1145,7 +1136,7 @@
       </section>
 
       <!-- ===== DIARIO + GENERATORI (1.5.0) ===== -->
-      <section class="tab-panel" id="tab-diario" role="tabpanel" aria-labelledby="tabbtn-diario" aria-label="Diario di campagna e generatori rapidi" hidden>
+      <section class="tab-panel" id="tab-diario" role="tabpanel" aria-label="Diario di campagna e generatori rapidi" hidden>
         <div class="section-card" aria-label="Diario di campagna">
           <h3 class="section-title" style="margin-top:0">Diario di campagna <span class="hint">solo per il DM: mai nella vista giocatori</span></h3>
           <form class="diary-form" id="diaryForm">
@@ -1298,7 +1289,7 @@
 
         <div class="section-card" data-setting="aggiornamenti versione update">
           <h3 class="section-title" style="margin-top:0">Aggiornamenti</h3>
-          <p class="dice-hint" style="margin-top:0">Versione installata: <b>4.2.1</b></p>
+          <p class="dice-hint" style="margin-top:0">Versione installata: <b>4.3.0</b></p>
           <div class="attack-actions">
             <button type="button" class="btn small" id="setCheckUpdate">Controlla aggiornamenti</button>
           </div>
@@ -1311,7 +1302,7 @@
 
         <div class="section-card" data-setting="licenze attribuzioni srd mit peerjs three versione">
           <h3 class="section-title" style="margin-top:0">Licenze e versione</h3>
-          <p class="dice-hint" style="margin-top:0">Braciere <b>4.2.1</b>, software libero con licenza <b>MIT</b> (© RoblixPew). Materiale SRD con attribuzione <b>CC-BY 4.0</b>; librerie PeerJS e Three.js (MIT). Testi completi in Archivio.</p>
+          <p class="dice-hint" style="margin-top:0">Braciere <b>4.3.0</b>, software libero con licenza <b>MIT</b> (© RoblixPew). Materiale SRD con attribuzione <b>CC-BY 4.0</b>; librerie PeerJS e Three.js (MIT). Testi completi in Archivio.</p>
           <div class="attack-actions">
             <button type="button" class="btn small" id="setOpenLicenses">Apri licenze in Archivio</button>
           </div>
@@ -1325,7 +1316,7 @@
           <p class="dice-hint">Ripristina solo aspetto e interfaccia di questo dispositivo: campagne, schede e dati di gioco non vengono toccati.</p>
         </div>
       </section>
-      <section class="tab-panel" id="tab-guida" role="tabpanel" aria-labelledby="tabbtn-guida" aria-label="Guida del DM" hidden>
+      <section class="tab-panel" id="tab-guida" role="tabpanel" aria-label="Guida del DM" hidden>
         <div class="section-card" aria-label="Guida del DM">
           <h3 class="section-title" style="margin-top:0">Guida del DM <span class="hint">soldi, prezzi, regole, nomi: tutto a portata di mano</span></h3>
           <div class="diary-tools">
@@ -1398,17 +1389,17 @@
   <div class="cap">
     <span class="n" id="diceOverlayN">–</span>
     <span class="txt"><span id="diceOverlayLabel">Rotolano…</span><small id="diceOverlayDetail"></small></span>
-    <button type="button" id="diceOverlayClose" aria-label="Chiudi i dadi">×</button>
+    <button type="button" id="diceOverlayClose" aria-label="Chiudi i dadi">× Chiudi</button>
   </div>
 </div>
 
 <div id="rollToast" role="status" hidden>
   <span class="n" id="toastN">–</span>
   <span class="txt"><span id="toastLabel"></span><small id="toastDetail"></small></span>
-  <button type="button" id="toastClose" aria-label="Chiudi risultato">×</button>
+  <button type="button" id="toastClose" aria-label="Chiudi risultato">× Chiudi</button>
 </div>
 
-<div id="globalToast" role="status" aria-live="polite" hidden><span class="txt" id="globalToastText"></span><button type="button" id="globalToastClose" aria-label="Chiudi avviso">×</button></div>
+<div id="globalToast" role="status" aria-live="polite" hidden><span class="txt" id="globalToastText"></span><button type="button" id="globalToastClose" aria-label="Chiudi avviso">× Chiudi</button></div>
 
 <div class="modal-back" id="modalBack" hidden>
   <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalText">
@@ -1432,6 +1423,9 @@
 /*@include js/dice-engine.js */
 </script>
 <script>
+/*@include js/rust-core-wasm.js */
+/*@include js/rust-core-glue.js */
+/*@include js/scene43.js */
 /*@include js/core/01-base.js */
 /*@include js/core/02-persistenza.js */
 /*@include js/core/03-dati-tavolo.js */
@@ -1632,6 +1626,9 @@
 </script>
 <style id="braciere-43-ux">
 /*@include styles/ux43.css */
+</style>
+<style id="braciere-43-ui">
+/*@include styles/ui43.css */
 </style>
 </body>
 </html>

@@ -156,15 +156,156 @@ function trackerEnergyAt(tr, now){
 }
 
 /* ---------- macchina a stati del gesto ---------- */
-/* Entra in shake solo con pressione vera: tempo >= HOLD_MS senza
-   essersi gia' allontanati come un flick. Un flick immediato resta
-   flick (comportamento storico intatto); chi tiene premuto e poi
-   trascina agita. */
+/* 4.3.0: niente latch. Entra in shake con pressione vera
+   (tempo >= HOLD_MS) anche se la mano si e' gia' mossa molto e
+   anche durante un lancio precedente: in quel caso afferrare e'
+   un'interruzione esplicita del tiro in volo (nessun risultato),
+   gestita da chi chiama holdStart/cancelRoll. Un flick resta
+   flick solo se rilasciato prima di HOLD_MS: se il dito e'
+   ancora giu' dopo HOLD_MS stai tenendo i dadi in mano, non
+   lanciando a flick. maxDistPx/flickCandidate restano accettati
+   per compatibilita' ma non bloccano piu' l'ingresso. */
 function shouldEnterHold(opts){
-  if(!opts || !opts.enabled || opts.rolling || opts.holding) return false;
-  if(opts.flickCandidate) return false;
-  return (opts.now - opts.t0) >= HOLD_MS &&
-         opts.maxDistPx <= HOLD_MAX_DIST_PX;
+  if(!opts || !opts.enabled || opts.holding) return false;
+  return (opts.now - opts.t0) >= HOLD_MS;
+}
+
+/* ---------- macchina a stati del flusso dadi (4.3.0, pura) ----------
+   Decisioni senza DOM/WebGL, testabili in Node: chi possiede
+   l'anteprima in mano (preview/button/tray), selezione in coda
+   durante il volo, interruzione esplicita, ciclo del preparato,
+   shake durante il lancio, context-lost senza risultato.
+   Il wiring (04-dadi, 05-dadi-3d, slice-f, gesto) esegue le
+   azioni ritornate; la fisica resta quella vera: nessun valore
+   viene deciso qui, si decide solo CHI puo' tenere/lanciare. */
+function createDiceFlow(){
+  var rolling = false;
+  var pendingPreview = "";   /* formula selezionata durante il volo */
+  var holdOwner = null;      /* "preview" | "button" | "tray" | null */
+  var prepared = "";         /* formula preparata nella barra */
+  var lastCancelReason = "";
+  function snapshot(){
+    return { rolling:rolling, pendingPreview:pendingPreview,
+             holdOwner:holdOwner, prepared:prepared,
+             lastCancelReason:lastCancelReason };
+  }
+  return {
+    snapshot: snapshot,
+    /* la barra preparato sincronizza qui la sua formula */
+    setPrepared: function(formula){
+      prepared = String(formula || "");
+      if(!prepared) pendingPreview = "";
+      return snapshot();
+    },
+    preparedFormula: function(){ return prepared; },
+    /* selezione di un dado: se i dadi volano va in coda e
+       l'anteprima compare a dadi fermi (rollFinish), mai persa */
+    select: function(formula){
+      formula = String(formula || "");
+      prepared = formula;
+      if(!formula){ pendingPreview = ""; return { action:"clear" }; }
+      if(rolling){
+        pendingPreview = formula;
+        return { action:"queue", formula:formula };
+      }
+      pendingPreview = "";
+      return { action:"preview", formula:formula };
+    },
+    /* inizio tiro: un tiro esplicito non da preparato azzera la
+       barra; il tiro del giocatore non la tocca mai. Se un tiro
+       era in volo viene interrotto (nessun risultato parziale). */
+    rollStart: function(opts){
+      opts = opts || {};
+      var interruptedPrevious = rolling;
+      rolling = true;
+      if(!opts.fromPlayer) pendingPreview = "";
+      holdOwner = null;
+      var clearPrepared = !opts.fromPrepared && !opts.fromPlayer &&
+        !!prepared;
+      if(clearPrepared || opts.fromPrepared) prepared = "";
+      return { clearPrepared:clearPrepared,
+               interruptedPrevious:interruptedPrevious };
+    },
+    /* fine naturale a dadi fermi: mostra l'anteprima in coda,
+       salvo che una mano (button/tray) la stia gia' tenendo */
+    rollFinish: function(){
+      rolling = false;
+      if(pendingPreview && holdOwner !== "button" &&
+         holdOwner !== "tray"){
+        var f = pendingPreview;
+        pendingPreview = "";
+        holdOwner = "preview";
+        return { action:"showPreview", formula:f };
+      }
+      return { action:"none", formula:pendingPreview || "" };
+    },
+    /* afferrare (tasto o vassoio): durante il volo interrompe il
+       tiro esplicito e prende subito i dadi in mano */
+    grab: function(owner){
+      var interrupt = rolling;
+      if(interrupt){
+        rolling = false;
+        lastCancelReason = "afferra";
+      }
+      holdOwner = owner || "tray";
+      return { interrupt:interrupt, owner:holdOwner };
+    },
+    /* anteprima preparato mostrata senza mano (proprietario
+       preview): non interrompe mai un volo, va in coda */
+    previewShown: function(formula){
+      if(rolling){
+        pendingPreview = String(formula || prepared || "");
+        return { action:"queue", formula:pendingPreview };
+      }
+      holdOwner = "preview";
+      pendingPreview = "";
+      return { action:"preview", formula:String(formula || "") };
+    },
+    /* fine presa: solo il proprietario puo' chiuderla. Annullo
+       (Escape/blur/pointercancel) ripristina l'anteprima del
+       preparato; rilascio con lancio la consuma. */
+    holdEnd: function(owner, opts){
+      opts = opts || {};
+      if(holdOwner && owner && holdOwner !== owner)
+        return { action:"ignored", owner:holdOwner };
+      holdOwner = null;
+      if(opts.cancelled && (prepared || pendingPreview)){
+        var f = prepared || pendingPreview;
+        pendingPreview = "";
+        holdOwner = "preview";
+        return { action:"restorePreview", formula:f };
+      }
+      if(!opts.cancelled) pendingPreview = "";
+      return { action:"none", formula:"" };
+    },
+    /* scuoti il telefono: con un preparato interrompe e lancia
+       quello; senza preparato durante il volo solo feedback,
+       mai un secondo tiro sopra quello in corso */
+    shake: function(){
+      if(holdOwner === "button" || holdOwner === "tray")
+        return { action:"feedback" };
+      if(!rolling) return { action:"launch" };
+      if(prepared) return { action:"interrupt-launch" };
+      return { action:"feedback" };
+    },
+    /* interruzione esplicita generica (sostituzione, annullo) */
+    cancel: function(reason){
+      var was = rolling;
+      rolling = false;
+      if(was) lastCancelReason = String(reason || "annullato");
+      return { cancelled:was, reason:lastCancelReason };
+    },
+    /* WebGL perso a meta' volo: tiro annullato, MAI letto dai
+       dadi in aria; l'anteprima in coda cade con la scena */
+    contextLost: function(){
+      var was = rolling;
+      rolling = false;
+      pendingPreview = "";
+      holdOwner = null;
+      if(was) lastCancelReason = "webgl";
+      return { cancelled:was, action:"none" };
+    }
+  };
 }
 function isTap(distPx, elapsedMs){
   return distPx < TAP_MAX_DIST_PX && elapsedMs < TAP_MAX_MS;
@@ -316,7 +457,10 @@ var api = {
   trackerEnergyAt:trackerEnergyAt,
   shouldEnterHold:shouldEnterHold, isTap:isTap,
   releaseThrow:releaseThrow, holdPose:holdPose,
-  makeSpawnThrow:makeSpawnThrow
+  makeSpawnThrow:makeSpawnThrow,
+  createDiceFlow:createDiceFlow,
+  /* istanza condivisa dal wiring (04/05/slice-f/gesto) */
+  flow:createDiceFlow()
 };
 global.BraciereDiceGesture = api;
 if(typeof module !== "undefined" && module.exports) module.exports = api;
@@ -365,35 +509,72 @@ function bindDiceGesture(){
     return BraciereDiceGesture.fallbackPointFromRect(e.clientX, e.clientY,
       wrap.getBoundingClientRect(), DiceEngine.BOUNDS);
   }
-  function enterHold(){
+  function tryShowTrayHold(){
+    if(!gesture || !gesture.holding || gesture.shown) return;
+    /* holdStart durante il volo interrompe il tiro in corso
+       (cancelRoll in 04-dadi): dadi subito in mano agitabili */
+    gesture.shown = !!Dice3D.holdStart(holdSpecs(), gesture.lastPoint,
+                                       "tray");
+    if(gesture.shown && Dice3D.holdMove)
+      Dice3D.holdMove(gesture.lastPoint,
+        BraciereDiceGesture.trackerEnergyAt(gesture.tracker,
+                                            performance.now()),
+        "tray");
+  }
+  function enterHold(force){
     if(!gesture || gesture.holding) return;
-    if(!BraciereDiceGesture.shouldEnterHold({
+    if(!force && !BraciereDiceGesture.shouldEnterHold({
       enabled: gesture.enabled, rolling: Dice3D.rolling(), holding: false,
       flickCandidate: gesture.flickCandidate, t0: gesture.t0,
       now: performance.now(), maxDistPx: gesture.tracker.maxDistPx
     })) return;
     gesture.holding = true;
+    gesture.shown = false;
     wrap.classList.add("dice-holding");
-    Dice3D.holdStart(holdSpecs(), gesture.lastPoint);
+    if(BraciereDiceGesture.flow) BraciereDiceGesture.flow.grab("tray");
+    tryShowTrayHold();
     if(navigator.vibrate) navigator.vibrate(8);
   }
-  /* la pressione lunga non deve aprire menu/callout sul vassoio */
+  function cancelTrayHold(){
+    /* annullo presa: prima si chiude la presa tray, poi torna
+       l'anteprima del preparato se c'e', altrimenti l'ultimo
+       tiro in posa come prima */
+    var hadPrepared = !!(window.__bracierePreparedFormula &&
+                         window.__bracierePreparedFormula());
+    Dice3D.holdCancel(hadPrepared ? null
+      : (state.history[0] ? state.history[0].dice : null), "tray");
+    if(BraciereDiceGesture.flow)
+      BraciereDiceGesture.flow.holdEnd("tray", { cancelled:true });
+    if(hadPrepared && window.__braciereRestorePreparedPreview){
+      try{ window.__braciereRestorePreparedPreview(); }catch(e){}
+    }
+  }
+  /* la pressione lunga non deve aprire menu/callout sul vassoio;
+     touch-action none: il gesto non fa scorrere la pagina */
   wrap.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  if(wrap.style) wrap.style.touchAction = "none";
   wrap.addEventListener("pointerdown", function(e){
     if(gesture || (e.button != null && e.button > 0)) return;
     var now = performance.now();
     var enabled = diceGestureEnabled();
     var point = enabled ? trayPointAt(e) : null;
     gesture = { id:e.pointerId, x0:e.clientX, y0:e.clientY, t0:now,
-      enabled:enabled, holding:false, flickCandidate:false, cancelled:false,
+      enabled:enabled, holding:false, shown:false,
+      flickCandidate:false, cancelled:false,
       lastPoint:point, holdTimer:null,
       tracker: enabled ? BraciereDiceGesture.createTracker(
         e.clientX, e.clientY, point, now) : null,
       points:[{ x:e.clientX, y:e.clientY, t:now }] };
     try{ wrap.setPointerCapture(e.pointerId); }catch(err){}
-    if(enabled)
-      gesture.holdTimer = setTimeout(enterHold,
+    if(enabled){
+      e.preventDefault();
+      /* 4.3: mano nel vassoio durante il volo = afferrare:
+         interruzione esplicita e hold immediato agitabile,
+         senza aspettare HOLD_MS ne' che i dadi si fermino */
+      if(Dice3D.rolling && Dice3D.rolling()) enterHold(true);
+      else gesture.holdTimer = setTimeout(enterHold,
         BraciereDiceGesture.HOLD_MS);
+    }
   });
   wrap.addEventListener("pointermove", function(e){
     if(!gesture || e.pointerId !== gesture.id) return;
@@ -407,11 +588,15 @@ function bindDiceGesture(){
       e.clientX, e.clientY, point, now);
     if(!gesture.holding &&
        gesture.tracker.maxDistPx > BraciereDiceGesture.HOLD_MAX_DIST_PX)
-      gesture.flickCandidate = true;
-    if(gesture.holding)
-      Dice3D.holdMove(point,
-        BraciereDiceGesture.trackerEnergyAt(gesture.tracker, now));
-    else enterHold();
+      gesture.flickCandidate = true; /* informativo: non latcha piu' */
+    e.preventDefault();
+    if(gesture.holding){
+      if(!gesture.shown) tryShowTrayHold(); /* riprova, niente latch */
+      if(gesture.shown)
+        Dice3D.holdMove(point,
+          BraciereDiceGesture.trackerEnergyAt(gesture.tracker, now),
+          "tray");
+    }else enterHold();
   });
   function endGesture(e, cancelled){
     if(!gesture || e.pointerId !== gesture.id) return;
@@ -419,8 +604,7 @@ function bindDiceGesture(){
     if(g.holdTimer) clearTimeout(g.holdTimer);
     wrap.classList.remove("dice-holding");
     if(cancelled || g.cancelled){
-      if(g.holding)
-        Dice3D.holdCancel(state.history[0] ? state.history[0].dice : null);
+      if(g.holding) cancelTrayHold();
       return;
     }
     var now = performance.now();
@@ -428,6 +612,9 @@ function bindDiceGesture(){
     var dist = Math.sqrt(dx*dx + dy*dy);
     var inOverlay = !$("#diceOverlay").hidden;
     if(g.holding){
+      /* presa rubata dall'altra mano (tasto): niente doppio lancio */
+      if(g.shown && Dice3D.holdOwner && Dice3D.holdOwner() !== "tray")
+        return;
       /* rilascio: i dadi partono da dove sono, con la velocita'
          della mano (clampata, con pavimento energetico) */
       var point = trayPointAt(e);
@@ -439,6 +626,8 @@ function bindDiceGesture(){
         velocity:BraciereDiceGesture.trackerVelocity(g.tracker, now),
         energy:BraciereDiceGesture.trackerEnergyAt(g.tracker, now),
         reduced:reducedMotion() });
+      if(BraciereDiceGesture.flow)
+        BraciereDiceGesture.flow.holdEnd("tray", { cancelled:false });
       /* Se c'è un dado preparato, la mano nel vassoio lancia quello,
          non l'ultimo tiro della cronologia. */
       if(!(window.__braciereLaunchPrepared &&
@@ -487,13 +676,17 @@ function bindDiceGesture(){
   }
   wrap.addEventListener("pointerup", function(e){ endGesture(e, false); });
   wrap.addEventListener("pointercancel", function(e){ endGesture(e, true); });
+  function abortGesture(){
+    if(!gesture) return;
+    var g = gesture; gesture = null;
+    if(g.holdTimer) clearTimeout(g.holdTimer);
+    wrap.classList.remove("dice-holding");
+    if(g.holding) cancelTrayHold();
+  }
   document.addEventListener("keydown", function(e){
-    if(e.key === "Escape" && gesture && gesture.holding){
-      gesture.cancelled = true;
-      wrap.classList.remove("dice-holding");
-      Dice3D.holdCancel(state.history[0] ? state.history[0].dice : null);
-    }
+    if(e.key === "Escape") abortGesture();
   });
+  window.addEventListener("blur", abortGesture);
 }
 
 /* ---------- scuoti il telefono per lanciare (con interruttore) ---------- */
@@ -537,15 +730,37 @@ function onDeviceMotion(e){
   }else{
     return;
   }
-  if(mag > SHAKE_THRESHOLD && now - lastShakeAt > SHAKE_COOLDOWN_MS &&
-     !rollInFlight){
+  if(mag > SHAKE_THRESHOLD && now - lastShakeAt > SHAKE_COOLDOWN_MS){
+    /* 4.3: shake durante il volo non e' piu' ignorato in
+       silenzio. Con un preparato interrompe il tiro in corso
+       e lancia quello (doRoll sostituisce con broadcast
+       cancelled); senza preparato solo feedback, mai un
+       secondo tiro sopra quello in volo. */
+    var flow = BraciereDiceGesture.flow;
+    if(flow && window.__bracierePreparedFormula)
+      flow.setPrepared(window.__bracierePreparedFormula() || "");
+    var decision = flow ? flow.shake()
+      : { action: rollInFlight ? "feedback" : "launch" };
+    if(rollInFlight && decision.action === "launch")
+      decision = { action: (window.__bracierePreparedFormula &&
+        window.__bracierePreparedFormula())
+        ? "interrupt-launch" : "feedback" };
     lastShakeAt = now;
-    var speed = clamp(4 + mag / 4, 4, 8.2);
-    var launched = false;
-    if(typeof window.__braciereLaunchPrepared === "function")
-      launched = !!window.__braciereLaunchPrepared({ speed: speed });
-    if(!launched) rerollLast({ speed: speed });
-    if(navigator.vibrate) vibrate(14);
+    if(decision.action === "feedback"){
+      if(typeof showGlobalToast === "function")
+        showGlobalToast(rollInFlight
+          ? "Dadi ancora in volo: prepara un dado e scuoti per interrompere e rilanciare."
+          : "Dadi in mano: rilascia per lanciare.", true);
+      if(navigator.vibrate) vibrate(20);
+    }else{
+      var speed = clamp(4 + mag / 4, 4, 8.2);
+      var launched = false;
+      if(typeof window.__braciereLaunchPrepared === "function")
+        launched = !!window.__braciereLaunchPrepared({ speed: speed });
+      if(!launched && decision.action === "launch")
+        rerollLast({ speed: speed });
+      if(navigator.vibrate) vibrate(14);
+    }
   }
   prevAccel = { x: inc ? inc.x : 0, y: inc ? inc.y : 0, z: inc ? inc.z : 0 };
 }

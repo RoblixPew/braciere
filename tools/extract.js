@@ -193,7 +193,8 @@ function configure(deps) {
       { var: "V22_ELEV_MIN" },
       { fn: "v22Clamp", after: 27900 }, "v22SanitizeLight", "v22SanitizeElev",
       "profBonus", "statMod", "defaultCharacters", "defaultState",
-      "numField", "sliceText", "capReached", "sanitizeLook3d",
+      "numField", "sliceText", "capReached", "sanitizeTokenLoc43",
+      "ensureEntryScene43", "sanitizeLook3d",
       "sanitizeCharacter", "sanitizeDrawing", "sanitizeMap",
       "sanitizeInitiative", "presetMonsters",
       { fn: "v22ProvenanceFields", after: 4000 },
@@ -270,11 +271,19 @@ var clamp = _core.clamp, DATA_IMG_RE = _core.DATA_IMG_RE;
 var deepClone = _core.deepClone;
 var sanitizeLook3d = _state.sanitizeLook3d;
 var sortedInitiative = _combat.sortedInitiative;
+var Scene43 = require("../src/js/scene43.js");
 var state = null;
 function configure(deps) { if (deps && deps.state) state = deps.state; }
 `,
     items: ["findEntity", "allEntities", "pointInShape", "pointFogged",
-      "buildPlayerSnapshot", "snapshotFingerprint",
+      { var: "pendingPlayerSnapshotOpts43" },
+      { var: "sceneSnapCache43" },
+      "tokenLoc43", "scene43OfEntry", "cachedSceneSnap43",
+      "resolvePlayerView43", "publicDrawingObject43",
+      "drawingVisibleInFog43", "offsetFog43", "drawingForView43",
+      "buildPlayerSnapshot", "buildPlayerSnapshotForPlayer43",
+      "installSessionPersonalizeFloor43", "playerViewsFingerprint43",
+      "snapshotFingerprint",
       { var: "CODE_RE" }, "parseInvite", "formatCode", "permissionsOf",
       "formulaFromPrep", "phaseOf", "num", "str", "dataImg", "cleanPoints",
       "cleanDrawingObject", "cleanFog", "cleanLook3d", "sanitizeSnapshot"],
@@ -420,14 +429,20 @@ function main() {
       "   require('./x.js') risolve nel registro. Sorgente sha256:" +
       sha + " */\n(function (global) {\n\"use strict\";\nvar _reg = {};\n" +
       "function _require(p) { var k = String(p).replace(/^.*\\//, \"\"); return _reg[k].exports; }\n";
-    const sharedSrc = path.join(ROOT, "src", "shared", "session-core.js");
-    if (fs.existsSync(sharedSrc)) {
-      const sharedText = fs.readFileSync(sharedSrc, "utf8")
-        .replace(/^"use strict";\n/m, "");
-      out += "_reg[\"session-core.js\"] = { exports: {} };\n" +
-        "(function (module, exports, require) {\n" +
-        sharedText +
-        "\n})(_reg[\"session-core.js\"], _reg[\"session-core.js\"].exports, _require);\n";
+    for (const [regName, rel] of [
+      ["session-core.js", path.join("src", "shared", "session-core.js")],
+      ["scene43.js", path.join("src", "js", "scene43.js")]
+    ]) {
+      const sharedSrc = path.join(ROOT, rel);
+      if (fs.existsSync(sharedSrc)) {
+        const sharedText = fs.readFileSync(sharedSrc, "utf8")
+          .replace(/^"use strict";\n/m, "");
+        out += "_reg[" + JSON.stringify(regName) + "] = { exports: {} };\n" +
+          "(function (module, exports, require) {\n" +
+          sharedText +
+          "\n})(_reg[" + JSON.stringify(regName) + "], _reg[" +
+          JSON.stringify(regName) + "].exports, _require);\n";
+      }
     }
     for (const file of names) {
       out += "_reg[" + JSON.stringify(file) + "] = { exports: {} };\n" +

@@ -25,9 +25,11 @@
      2) QR sessione GRANDE: nessuna libreria QR è incorporata nel
         sorgente (verificato: niente qrcode/QRCode in index.html e
         in assets/), quindi qui c'è un encoder QR proprio, offline,
-        byte-mode EC-M versioni 1-6 (il link invito è ~63 caratteri:
-        versione 5). Link https://roblixpew.github.io/braciere/sessione/
-        #join=CODICE, copia link/codice, condivisione, stampa,
+        byte-mode EC-M versioni 1-9 (il link invito col relay
+        pubblico supera la versione 6). Link
+        https://roblixpew.github.io/braciere/sessione/
+        #join=CODICE&relay=<url-encoded> (relay solo se pubblico:
+        mai chiavi/token nel QR), copia link/codice, condivisione, stampa,
         scarica SVG, rigenera (delegata al pulsante esistente:
         il QR si aggiorna da solo), avviso di sicurezza.
         Finestra staccabile dedicata #panel=invito: QR enorme,
@@ -80,9 +82,27 @@
     code = normalizeCode(code);
     return /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$/.test(code);
   }
-  function inviteLink(code) {
+  function inviteRelayEndpoint() {
+    try {
+      var core = G.BraciereSessionCore;
+      if (core && core.turnEndpoint && typeof localStorage !== "undefined")
+        return core.turnEndpoint(localStorage) || "";
+    } catch (e) {}
+    return "";
+  }
+  function inviteLink(code, relay) {
     var c = formatCode(code);
-    return c ? INVITE_BASE + c : "";
+    if (!c) return "";
+    if (relay === undefined) relay = inviteRelayEndpoint();
+    var core = G.BraciereSessionCore;
+    if (core && core.buildInviteLink)
+      return core.buildInviteLink(INVITE_BASE, c, relay);
+    var link = INVITE_BASE + c;
+    if (relay && /^https:\/\/[^\s"'<>]+$/i.test(relay) &&
+        !/[?&#](api[-_]?key|token|secret|password|credential|auth)=/i
+          .test(relay))
+      link += "&relay=" + encodeURIComponent(relay);
+    return link;
   }
   function utf8Bytes(str) {
     var out = [], s = String(str == null ? "" : str);
@@ -105,16 +125,20 @@
      Implementazione propria da specifica QR (ISO/IEC 18004):
      Reed-Solomon su GF(256) primitivo 0x11D, interleave blocchi,
      maschera scelta per penalità, format bits BCH. Capacità byte
-     EC-M: v1=14, v2=26, v3=42, v4=62, v5=84, v6=106. Il link
-     invito (53 caratteri) usa la versione 4. Oltre 106 byte
-     ritorna null: mai un QR sbagliato in silenzio. */
+     EC-M: v1=14, v2=26, v3=42, v4=62, v5=84, v6=106, v7=122,
+     v8=152, v9=180. Il link invito col relay pubblico usa le
+     versioni 7-9. Oltre 180 byte ritorna null: mai un QR sbagliato
+     in silenzio (resta il link copiabile). */
   var QR_TABLE_M = { /* versione: [codeword totali, EC/blocco, blocchi] */
     1: [26, 10, 1], 2: [44, 16, 1], 3: [70, 26, 1],
-    4: [100, 18, 2], 5: [134, 24, 2], 6: [172, 16, 4]
+    4: [100, 18, 2], 5: [134, 24, 2], 6: [172, 16, 4],
+    7: [196, 18, 4], 8: [242, 22, 4], 9: [292, 22, 5]
   };
   var QR_ALIGN = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26],
-                   5: [6, 30], 6: [6, 34] };
-  var QR_REMAINDER = { 1: 0, 2: 7, 3: 7, 4: 7, 5: 7, 6: 7 };
+                   5: [6, 30], 6: [6, 34], 7: [6, 22, 38],
+                   8: [6, 24, 42], 9: [6, 26, 46] };
+  var QR_REMAINDER = { 1: 0, 2: 7, 3: 7, 4: 7, 5: 7, 6: 7,
+                       7: 0, 8: 0, 9: 0 };
   var GF_EXP = [], GF_LOG = [];
   (function () {
     var x = 1;
@@ -265,7 +289,7 @@
   function qrMatrix(text) {
     var bytes = utf8Bytes(text);
     var version = 0, v;
-    for (v = 1; v <= 6; v++) {
+    for (v = 1; v <= 9; v++) {
       var t = QR_TABLE_M[v];
       if (4 + 8 + bytes.length * 8 <= (t[0] - t[1] * t[2]) * 8) {
         version = v; break;
@@ -332,6 +356,19 @@
       for (i = 0; i < 8; i++) setFunc(size - 1 - i, 8, fmtBit(i));
       for (i = 8; i < 15; i++) setFunc(8, size - 15 + i, fmtBit(i));
       setFunc(8, size - 8, true); /* dark module */
+      /* version information (versioni >= 7): blocchi 6x3 in basso a
+         sinistra e in alto a destra, BCH(18,6) gen 0x1f25 */
+      if (version >= 7) {
+        var vrem = version;
+        for (var vi = 0; vi < 12; vi++)
+          vrem = (vrem << 1) ^ ((vrem >>> 11) * 0x1f25);
+        var vbits = (version << 12) | vrem;
+        for (var vb = 0; vb < 18; vb++) {
+          var vbit = ((vbits >>> vb) & 1) === 1;
+          setFunc(Math.floor(vb / 3), (vb % 3) + size - 11, vbit);
+          setFunc((vb % 3) + size - 11, Math.floor(vb / 3), vbit);
+        }
+      }
       /* dati a zigzag, saltando la colonna timing 6 */
       var bitIdx = 0;
       for (var right = size - 1; right >= 1; right -= 2) {
@@ -910,12 +947,14 @@
   function broadcastInvite() {
     if (!inviteChannel || isInvitePanel) return;
     var info = sessionInfo();
-    var sig = info.state + ":" + info.code + ":" + info.count;
+    var sig = info.state + ":" + info.code + ":" + info.count +
+      ":" + inviteRelayEndpoint();
     if (sig === lastBroadcastSig) return;
     lastBroadcastSig = sig;
     try {
       inviteChannel.postMessage({ type: "g30-invito", state: info.state,
-        code: info.code, count: info.count, ts: Date.now() });
+        code: info.code, count: info.count,
+        relay: inviteRelayEndpoint(), ts: Date.now() });
     } catch (e) {}
   }
   var inviteFromChannel = null;
@@ -924,7 +963,9 @@
       var d = e.data || {};
       if (d.type === "g30-invito" && isInvitePanel) {
         inviteFromChannel = { state: d.state, code: normalizeCode(d.code),
-                              count: +d.count || 0, ts: +d.ts || Date.now() };
+                              count: +d.count || 0,
+                              relay: typeof d.relay === "string" ? d.relay : "",
+                              ts: +d.ts || Date.now() };
         renderInviteSlots(true);
       } else if (d.type === "g30-rigenera" && !isInvitePanel) {
         var btn = $("#sessionRegenBtn");
@@ -997,8 +1038,9 @@
           'aperta. Mandalo solo al gruppo, non pubblicarlo. Se è ' +
           'trapelato, <b>rigenera il codice</b>: quello vecchio smette ' +
           'subito di funzionare (i collegati dovranno rientrare). ' +
-          'Il QR contiene solo il link col codice: nessun dato della ' +
-          'campagna, nessuna nota del DM.</div>' +
+          'Il QR contiene solo il link col codice (e l\'indirizzo ' +
+          'pubblico del relay, se impostato: nessuna chiave): nessun ' +
+          'dato della campagna, nessuna nota del DM.</div>' +
       '</div></div>';
   }
   var lastInviteSig = "";
@@ -1010,14 +1052,16 @@
       info = { state: inviteFromChannel.state,
                code: inviteFromChannel.code,
                count: inviteFromChannel.count,
+               relay: inviteFromChannel.relay,
                here: false, remote: true };
     }
     var sig = info.state + ":" + info.code + ":" + info.count +
-      ":" + (info.here ? "qui" : "altrove");
+      ":" + (info.here ? "qui" : "altrove") + ":" +
+      (info.relay || inviteRelayEndpoint());
     if (!force && sig === lastInviteSig) return;
     var prevCode = lastInviteSig.split(":")[1] || "";
     lastInviteSig = sig;
-    var link = info.code ? inviteLink(info.code) : "";
+    var link = info.code ? inviteLink(info.code, info.relay) : "";
     $$("[data-g30-invite]").forEach(function (slot) {
       var qrBox = slot.querySelector("[data-g30-qr]");
       var status = slot.querySelector("[data-g30-invite-status]");
@@ -1025,7 +1069,11 @@
       var linkEl = slot.querySelector("[data-g30-invite-link]");
       if (qrBox) {
         qrBox.innerHTML = link
-          ? qrSvg(link, "QR invito sessione Braciere: " + link)
+          ? (qrSvg(link, "QR invito sessione Braciere: " + link) ||
+             '<div style="padding:28px 18px;color:#333;max-width:320px;' +
+             'line-height:1.45;text-align:center">Link troppo lungo ' +
+             'per un QR: copia il link invito qui sotto e mandalo ' +
+             'al gruppo.</div>')
           : '<div style="padding:28px 18px;color:#333;max-width:320px;' +
             'line-height:1.45;text-align:center">Nessuna sessione ' +
             'attiva: avvia la sessione giocatori e qui compare il QR ' +
@@ -1064,9 +1112,10 @@
     var info = sessionInfo();
     if (isInvitePanel && inviteFromChannel && inviteFromChannel.code)
       info = { code: inviteFromChannel.code, count: inviteFromChannel.count,
+               relay: inviteFromChannel.relay,
                state: inviteFromChannel.state };
     if (!info.code) { toast("Nessuna sessione attiva da stampare.", true); return; }
-    var link = inviteLink(info.code);
+    var link = inviteLink(info.code, info.relay);
     var root = document.createElement("div");
     root.className = "g30-print-root";
     root.innerHTML = "<h1>Entra nella partita di Braciere</h1>" +
@@ -1086,8 +1135,9 @@
     var info = sessionInfo();
     if (isInvitePanel && inviteFromChannel && inviteFromChannel.code)
       info = { code: inviteFromChannel.code, count: inviteFromChannel.count,
+               relay: inviteFromChannel.relay,
                state: inviteFromChannel.state, here: false };
-    var link = info.code ? inviteLink(info.code) : "";
+    var link = info.code ? inviteLink(info.code, info.relay) : "";
     if (act === "copy-link" && link)
       copyText(link, "Link invito copiato: mandalo al gruppo.");
     else if (act === "copy-code" && info.code)

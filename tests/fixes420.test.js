@@ -21,7 +21,7 @@ const html = read("dist/braciere.html");
 const version = JSON.parse(read("src-tauri/tauri.conf.json")).version;
 
 test("4.2.0: sorgenti modulari ricomposti e pagina Sessione pubblicata", () => {
-  assert.equal(version, "4.2.1");
+  assert.equal(version, "4.3.0");
   assert.ok(exists("tools/build.js"));
   assert.ok(exists("src/index.template.html"));
   assert.ok(exists("src/session/index.html"));
@@ -33,8 +33,8 @@ test("4.2.0: sorgenti modulari ricomposti e pagina Sessione pubblicata", () => {
   assert.equal(read("docs/sessione/peerjs.min.js"), read("src/session/peerjs.min.js"));
   assert.equal(read("docs/sessione/js/session-core.js"), read("src/shared/session-core.js"));
   assert.ok(read("docs/sessione/index.html").includes('src="js/session-core.js"'));
-  assert.match(read("src/session/sw.js"), /var VERSION = "4.2.1";/);
-  assert.match(read("docs/sessione/sw.js"), /var VERSION = "4.2.1";/);
+  assert.match(read("src/session/sw.js"), /var VERSION = "4.3.0";/);
+  assert.match(read("docs/sessione/sw.js"), /var VERSION = "4.3.0";/);
   assert.ok(read("docs/sessione/index.html").includes('src="js/app.js"'));
   assert.ok(read("docs/sessione/index.html").includes('href="styles.css"'));
   assert.ok(!read("docs/sessione/index.html").includes("braciere.html"));
@@ -113,13 +113,13 @@ test("mappa 3D: orbita/pan/zoom/click pedina/scala e aiuto aggiornato", () => {
   const m = read("src/js/map3d.js");
   for (const n of [
     "function zoomCamera", "function startOrbit(e, pan)",
-    "startOrbit(e, true)", "pendingTokenMove", "pendingStairs",
-    "__braciereUseStairs", "moveSelectedTo", "clampTokenPos",
-    "Trascina sul vuoto", "Tasto destro", "pulsanti <b>− / +</b>"
+    "pointerIntent", "pendingStairs",
+    "__braciereUseStairs", "clampTokenPos",
+    "Sinistro: seleziona e trascina pedine", "Destro trascinato: ruota"
   ]) assert.ok(m.includes(n), "map3d: manca " + n);
   assert.ok(!m.includes('if (s.audience === "surf") s.dirty = true;'));
-  assert.ok(m.includes("Mappa 3D interattiva. Trascina sul vuoto per ruotare"));
-  assert.ok(html.includes("Mappa 3D interattiva. Trascina sul vuoto per ruotare"));
+  assert.ok(m.includes("Mappa 3D interattiva. Sinistro: seleziona"));
+  assert.ok(html.includes("Mappa 3D interattiva. Sinistro: seleziona"));
 });
 
 test("preset mappa: isola, dungeon a piani e scale collegate", () => {
@@ -135,7 +135,7 @@ test("preset mappa: isola, dungeon a piani e scale collegate", () => {
   assert.ok(dg.rooms.length > 0 && dg.doors.length > 0);
   const src = read("src/js/mapgen-levels.js");
   for (const n of ["addPresetToLibrary", "addFloorsToLibrary", "data-map-preset",
-    "mapPresetBtn", "mapPresetPop", "scala-up-", "scala-down-", "link: { mapId:"])
+    "mapPresetBtn", "mapPresetPop", "buildPreset", "entryFromPreset"])
     assert.ok(src.includes(n), "mapgen: manca " + n);
   assert.ok(html.includes("mapPresetBtn") && html.includes("Dungeon a piani"));
 });
@@ -232,18 +232,16 @@ test("link invito e documentazione puntano alla pagina Sessione", () => {
   assert.ok(read("docs/guida/guida-rapida-it.md").includes("braciere/sessione/"));
 });
 
-test("APK Sessioni: configurazione Tauri dedicata e workflow", () => {
-  const cfg = JSON.parse(read("src-tauri/tauri.sessions.conf.json"));
+test("APK Sessioni: app dedicata solo giocatori e workflow unico", () => {
+  const cfg = JSON.parse(read("apps/android-player/src-tauri/tauri.conf.json"));
   const base = JSON.parse(read("src-tauri/tauri.conf.json"));
   assert.equal(cfg.productName, "Braciere Sessioni");
+  assert.equal(cfg.identifier, "io.github.roblixpew.braciere.sessioni");
   assert.notEqual(cfg.identifier, base.identifier);
   assert.equal(cfg.version, version);
-  assert.ok(cfg.build.frontendDist.endsWith("sessione"));
-  assert.deepEqual(cfg.bundle.fileAssociations, []);
-  const wf = read(".github/workflows/android-session.yml");
-  assert.ok(wf.includes("tauri.sessions.conf.json"));
-  assert.ok(wf.includes("node tools/build.js"));
-  assert.ok(wf.includes("Braciere_Sessioni_${APP_VERSION}_android-arm64.apk"));
+  const wf = read(".github/workflows/android-player.yml");
+  assert.ok(wf.includes("apps/android-player"));
+  assert.ok(wf.includes("Braciere_Sessioni_${APP_VERSION}_android-arm64"));
   assert.ok(!/Braciere_Sessioni_4\.\d+\.\d+_android/.test(wf));
   assert.ok(read(".github/workflows/build.yml").includes("node tools/build.js"));
   assert.ok(read("docs/apk-android-it.md").includes(`Braciere_Sessioni_${version}_android-arm64.apk`));

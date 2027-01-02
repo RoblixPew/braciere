@@ -1,0 +1,26 @@
+# Frontend assemblato da build-frontend.js
+dist/
+
+# Build Rust
+src-tauri/target/
+
+# Icone PNG generate da tauri icon / build.rs (sorgente: .b64)
+src-tauri/icons/*.png
+src-tauri/icons/*.icns
+src-tauri/icons/*.ico
+
+# Progetto Android generato da `cargo tauri android init` in CI:
+# committato solo il manifest canonico.
+src-tauri/gen/**
+!src-tauri/gen/android/
+!src-tauri/gen/android/app/
+!src-tauri/gen/android/app/src/
+!src-tauri/gen/android/app/src/main/
+!src-tauri/gen/android/app/src/main/AndroidManifest.xml
+
+# Firma: mai nel repo
+*.jks
+*.keystore
+keystore.properties
+
+*.apk

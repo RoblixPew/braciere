@@ -307,6 +307,15 @@ function drawDrawing(ctx, phase, interactive){
 
 function bindMapPointer(){
   var vp = $("#mapViewport");
+  /* Guardia difensiva 4.3: gli eventi nati sull'overlay 3D
+     (canvas/pannelli) non devono mai attivare tool 2D (nebbia,
+     spilli, pan fantasma, doppio toggle porte), anche se un
+     stopPropagation a monte venisse a mancare. */
+  function fromMap3d(e){
+    return !!(e && e.target && e.target.closest &&
+      e.target.closest(".b3d-wrap,.b3d-bar,.b3d-panel," +
+                       ".b3d-build,.b3d-help,.b3d-resize-handle"));
+  }
   var pointers = new Map();
   var drag = null; /* {kind:'pan'|'token'|'pinch', ...} */
   /* Guardia per la sincronizzazione: mentre si trascina (pedina, pan,
@@ -340,6 +349,7 @@ function bindMapPointer(){
         drag.c.token.x, drag.c.token.y, !!final);
   }
   vp.addEventListener("pointerdown", function(e){
+    if(fromMap3d(e)) return;
     if(e.pointerType === "mouse" && e.button !== 0 && e.button !== 1) return;
     /* terzo dito: ignorato, non deve sovrascrivere il pinch in corso */
     if(pointers.size >= 2 && !pointers.has(e.pointerId)) return;
@@ -416,6 +426,7 @@ function bindMapPointer(){
     vp.classList.add("panning");
   });
   vp.addEventListener("pointermove", function(e){
+    if(fromMap3d(e)) return;
     if(!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
     if(drag && drag.kind === "editor"){
@@ -482,6 +493,7 @@ function bindMapPointer(){
     }
   });
   function endPointer(e){
+    if(fromMap3d(e)) return;
     pointers.delete(e.pointerId);
     if(drag && drag.kind === "editor" && e.type === "pointerup"){
       if(typeof editorPointerUp === "function") editorPointerUp(e);
@@ -559,6 +571,7 @@ function bindMapPointer(){
     if(preserve) save();
   });
   vp.addEventListener("wheel", function(e){
+    if(fromMap3d(e)) return;
     if(e.altKey){
       /* Alt+rotella: ridimensiona la pedina sotto il cursore (o selezionata) */
       var wEl = e.target.closest ? e.target.closest(".token") : null;
@@ -590,6 +603,7 @@ function bindMapPointer(){
     }
   }, { passive:false });
   vp.addEventListener("dblclick", function(e){
+    if(fromMap3d(e)) return;
     /* doppio clic su pedina (apre la scheda) o col righello (chiude la
        misura): niente zoom in aggiunta */
     var dblToken = e.target.closest ? e.target.closest(".token") : null;
@@ -619,6 +633,7 @@ function bindMapPointer(){
   /* Tastiera: frecce muovono la mappa (le pedine la seguono), +/- zoom,
      0 adatta. Se il fuoco è su una pedina, le frecce muovono la pedina. */
   vp.addEventListener("keydown", function(e){
+    if(fromMap3d(e)) return;
     if(!$("#modalBack").hidden || !$("#playerPreview").hidden) return;
     var tag = (e.target && e.target.tagName) || "";
     if(tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;

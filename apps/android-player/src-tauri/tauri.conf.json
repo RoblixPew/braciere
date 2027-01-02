@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost; script-src 'self' data:; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost blob: data: wss://0.peerjs.com https://0.peerjs.com https://*.workers.dev https://*.metered.live stun://stun.l.google.com:19302 stun://stun1.l.google.com:19302 stun://stun.cloudflare.com:3478 turn://openrelay.metered.ca:80 turn://openrelay.metered.ca:443 turns://openrelay.metered.ca:443 turn://eu-0.turn.peerjs.com:3478 turn://us-0.turn.peerjs.com:3478 turn://turn.cloudflare.com:3478 turn://turn.cloudflare.com:80 turn://turn.cloudflare.com:443 turns://turn.cloudflare.com:443 turn://*.metered.live:80 turn://*.metered.live:443 turns://*.metered.live:443; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    },
+    "windows": [
+      {
+        "label": "main",
+        "title": "Braciere Sessioni",
+        "url": "index.html"
+      }
+    ],
+    "withGlobalTauri": false
+  },
+  "build": {
+    "beforeBuildCommand": "node build-frontend.js",
+    "frontendDist": "../dist"
+  },
+  "bundle": {
+    "active": true,
+    "android": {
+      "minSdkVersion": 24,
+      "versionCode": 40300
+    },
+    "category": "Game",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "longDescription": "Braciere Sessioni è l'app per i giocatori: entra con il codice della sessione, vede la mappa rivelata dal DM, muove la propria pedina se il DM lo consente, consulta la scheda, lancia i dadi e usa chat e segni. Richiede internet; non contiene campagne locali né strumenti del DM.",
+    "shortDescription": "Braciere Sessioni: entra nel tavolo del DM"
+  },
+  "identifier": "io.github.roblixpew.braciere.sessioni",
+  "plugins": {
+    "deep-link": {
+      "mobile": [
+        {
+          "scheme": [
+            "braciere"
+          ]
+        }
+      ]
+    }
+  },
+  "productName": "Braciere Sessioni",
+  "version": "4.3.0"
+}

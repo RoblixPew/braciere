@@ -20,13 +20,13 @@
 "use strict";
 
 /* ---------- costanti ---------- */
-var V22_VERSION = "4.2.1";
-var V22_ICE_MODE_NAMES = ["normale", "relay forzato", "predefinita PeerJS"];
+var V22_VERSION = "4.3.0";
+var V22_ICE_MODE_NAMES = (typeof BraciereSessionCore!=="undefined" && BraciereSessionCore.ICE_MODE_NAMES) || ["normale", "relay forzato", "ultimo tentativo"];
 /* Sequenza strategie per tentativo (indice 0 = primo tentativo).
    Il secondo tentativo è SEMPRE relay forzato: è la strada che
    aggira NAT/CGNAT mobile quando la diretta fallisce. Poi si alterna
    predefinita PeerJS / relay, mai due "normale" di fila. */
-var V22_MODE_SEQUENCE = [0, 1, 2, 1, 2, 1, 2, 1, 2];
+var V22_MODE_SEQUENCE = [0, 1, 2, 1, 0, 1, 2, 1, 0];
 var V22_MAX_ATTEMPTS = { DM: 6, giocatore: 9 };
 var V22_PING_RATE_MS = 2000;      /* giocatore: max 1 ping ogni 2 s */
 var V22_PING_DM_RATE_MS = 700;    /* DM: anti-doppio-clic, non un freno */
@@ -80,7 +80,9 @@ function v22DiagNew(side, now) {
     candidates: { host: 0, srflx: 0, prflx: 0, relay: 0, altro: 0 },
     candidateErrors: [],          /* solo codici/host server, mai IP */
     selectedPair: null,           /* {local, remote, protocol} tipi soli */
-    lastError: null               /* {phase, type, detail} */
+    lastError: null,              /* {phase, type, detail} */
+    dedicatedRelay: false,        /* endpoint relay configurato qui */
+    selfTest: []                  /* righe autoverifica sanificate */
   };
 }
 /* Nuovo tentativo: passi e candidati ripartono, resta il conteggio. */
@@ -222,13 +224,12 @@ function v22DiagVerdict(diag) {
       return { level: "errore",
         title: "Le due reti non si raggiungono in diretta (NAT/CGNAT) e non è arrivato nessun candidato relay.",
         advice: "Il prossimo tentativo forza il relay TURN. Se fallisce " +
-          "anche quello, serve un relay TURN dedicato (vedi «Relay TURN» " +
-          "in Diagnostica) oppure cambiare rete (es. Wi-Fi invece dei dati mobili)." };
+          "anche quello, serve il relay dedicato (box «Relay per rete mobile») oppure cambiare rete (es. Wi-Fi invece dei dati mobili)." };
     if (!c.relay && diag.mode === 1)
       return { level: "errore",
-        title: "Relay forzato ma nessun candidato relay ricevuto: il relay gratuito non è raggiungibile da questa rete.",
+        title: "Relay forzato ma nessun candidato relay ricevuto: nessun relay raggiungibile da questa rete (i gratuiti sono dichiarati inaffidabili).",
         advice: "Prova un'altra rete, oppure imposta un relay TURN " +
-          "dedicato (stesso indirizzo su DM e telefoni)." };
+          "dedicato nel box «Relay per rete mobile» (il QR/link del DM lo porta già ai telefoni)." };
     return { level: "errore",
       title: "Strada di rete non trovata (ICE fallito) pur avendo candidati " +
         v22DiagCandidateSummary(diag) + ".",
@@ -254,14 +255,14 @@ function v22DiagVerdict(diag) {
 }
 /* Pulisce un testo prima di copiarlo: via IP, codice sessione,
    credenziali e URL (l'endpoint TURN può contenere token). */
-function v22DiagSanitize(text) {
+function v22DiagSanitize(text, secrets) {
+  if (typeof BraciereSessionCore !== "undefined" &&
+      BraciereSessionCore.sanitizeDiagText)
+    return BraciereSessionCore.sanitizeDiagText(text, secrets);
   var s = String(text == null ? "" : text);
   s = s.replace(/https?:\/\/[^\s"'<>]+/gi, "[indirizzo rimosso]");
   s = s.replace(/\b\d{1,3}(\.\d{1,3}){3}(:\d{1,5})?\b/g, "[IP rimosso]");
-  s = s.replace(/\b[0-9a-f]{0,4}(:[0-9a-f]{0,4}){3,7}\b/gi, "[IP rimosso]");
   s = s.replace(/\b[A-Z0-9]{5}-[A-Z0-9]{5}\b/g, "XXXXX-XXXXX");
-  s = s.replace(/(credential|username|password|token)\s*[:=]\s*[^\s,;]+/gi,
-                "$1=[rimosso]");
   return s;
 }
 /* Testo copiabile completo: verdetto in testa, passi, candidati,
@@ -269,37 +270,46 @@ function v22DiagSanitize(text) {
 function v22DiagText(diag, opts) {
   opts = opts || {};
   var verdict = v22DiagVerdict(diag);
+  if (typeof BraciereSessionCore !== "undefined" &&
+      BraciereSessionCore.diagReport) {
+    return BraciereSessionCore.diagReport({
+      side: diag ? diag.side : "",
+      version: opts.version || V22_VERSION,
+      surface: opts.surface || "app Braciere",
+      userAgent: opts.userAgent ||
+        (typeof navigator !== "undefined" ? navigator.userAgent : ""),
+      tauri: opts.tauri, webrtc: opts.webrtc,
+      attempt: diag ? diag.attempt : 0,
+      mode: diag ? diag.mode : 0,
+      verdict: verdict,
+      dedicatedRelay: !!(diag && diag.dedicatedRelay),
+      steps: diag ? V22_DIAG_STEPS[diag.side].map(function (def) {
+        var st = diag.steps[def.id];
+        return { label: def.label, status: st.status, detail: st.detail };
+      }) : [],
+      candidates: diag ? diag.candidates : null,
+      candidateErrors: diag ? diag.candidateErrors : [],
+      selectedPair: diag ? diag.selectedPair : null,
+      selfTest: diag ? diag.selfTest : [],
+      logLines: opts.logLines || [],
+      secrets: opts.secrets || []
+    });
+  }
   var lines = [];
   lines.push("Braciere " + (opts.version || V22_VERSION) +
-    " · diagnostica collegamento " + (diag ? diag.side : "") +
-    " · " + new Date(v22Now(opts)).toLocaleString("it-IT"));
-  if (opts.userAgent)
-    lines.push("Browser: " + String(opts.userAgent).slice(0, 160));
+    " · diagnostica collegamento " + (diag ? diag.side : ""));
   lines.push("Esito: " + verdict.title);
   lines.push("Cosa fare: " + verdict.advice);
   if (diag) {
     lines.push("Tentativo: " + (diag.attempt || 0) +
       " · strategia ICE: " + V22_ICE_MODE_NAMES[diag.mode || 0]);
-    lines.push("Passi:");
-    V22_DIAG_STEPS[diag.side].forEach(function (def) {
-      var s = diag.steps[def.id];
-      lines.push("  " + V22_STEP_ICONS[s.status] + " " + def.label +
-        " — " + s.status + (s.detail ? " (" + s.detail + ")" : ""));
-    });
     lines.push("Candidati ICE: " + v22DiagCandidateSummary(diag) + ".");
-    if (diag.candidateErrors.length)
-      lines.push("Errori candidato: " + diag.candidateErrors.map(function (e) {
-        return e.code + (e.host ? " da " + e.host : "");
-      }).join("; ") + ".");
-    if (diag.selectedPair)
-      lines.push("Strada scelta: " + diag.selectedPair.local + " ↔ " +
-        diag.selectedPair.remote + " via " + diag.selectedPair.protocol + ".");
   }
   if (opts.logLines && opts.logLines.length) {
     lines.push("Log dettagliato:");
     lines.push(opts.logLines.join("\n"));
   }
-  return v22DiagSanitize(lines.join("\n"));
+  return v22DiagSanitize(lines.join("\n"), opts.secrets);
 }
 /* Disegna il pannello passi dentro un contenitore esistente.
    Nessun innerHTML con dati non ripuliti: tutto passa da v22Esc. */
@@ -410,7 +420,7 @@ function v22RetryPlan(opts) {
           "precedente: rigenera il codice e riprova." };
     var waitId = Math.min(12000, 4000 * failed);
     return { shouldRetry: true, exhausted: false, fatal: false,
-      nextAttempt: failed + 1, mode: v22ModeForAttempt(failed),
+      nextAttempt: failed + 1, mode: 0,
       delayMs: waitId,
       message: "Codice ancora occupato: riprovo tra " +
         Math.round(waitId / 1000) + " secondi (tentativo " +
@@ -423,12 +433,14 @@ function v22RetryPlan(opts) {
         ? "Sessione non avviata dopo " + max + " tentativi: serve internet " +
           "e il servizio di incontro deve rispondere. "
         : "Collegamento non riuscito dopo " + max + " tentativi " +
-          "(diretta, relay forzato e predefinita PeerJS). ") +
+          "(normale, relay forzato e ultimo tentativo). ") +
         "Controlla connessione e codice, poi riprova. Se persiste, " +
         "apri «Diagnostica collegamento», premi «Copia diagnostica» " +
         "e manda il testo a chi ti aiuta." };
   var nextAttempt = failed + 1;
-  var mode = v22ModeForAttempt(nextAttempt);
+  /* DM: sempre modalità 0 (lista completa); un fallimento broker non
+     deve mai restringere l'ICE del lato che aspetta. */
+  var mode = side === "DM" ? 0 : v22ModeForAttempt(nextAttempt);
   var delay = (opts.phase === "ice" && failed === 1 && !opts.welcomedOnce)
     ? 800 : v22BackoffMs(failed, opts.rand);
   var secs = Math.max(1, Math.round(delay / 1000));

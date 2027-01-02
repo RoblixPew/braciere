@@ -135,8 +135,19 @@
     if (wantSpectator) sessionStorage.setItem("b30-ruolo", "spettatore");
   } catch (e) {}
   if (wantSpectator && !G.__BRACIERE_PLAYER_MODE__) {
-    G.location.replace(G.location.pathname + G.location.search +
-      "#giocatori");
+    /* Conserva codice e relay dell'invito nel ricaricamento:
+       #join=CODICE&relay=…&ruolo=spettatore non deve perderli. */
+    var keep = "#giocatori";
+    try {
+      var core = G.BraciereSessionCore;
+      var inv = core && core.parseInvite
+        ? core.parseInvite(G.location.href || "") : null;
+      if (inv && inv.code) keep = "#join=" + core.formatCode(inv.code);
+      if (inv && inv.relay)
+        keep += "&relay=" + encodeURIComponent(inv.relay);
+      keep += "&ruolo=spettatore";
+    } catch (e) {}
+    G.location.replace(G.location.pathname + G.location.search + keep);
     return;
   }
 
@@ -1391,7 +1402,9 @@
       audio: { echoCancellation: true, noiseSuppression: true },
       video: false
     }).then(enter).catch(function () {
-      toast("Permesso microfono negato: vocale non attivata.", true);
+      toast("Permesso microfono negato: vocale non attivata. " +
+        "Controlla i permessi microfono del browser/app (su macOS: " +
+        "Privacy e sicurezza → Microfono).", true);
     });
   }
   function renderVoice() {

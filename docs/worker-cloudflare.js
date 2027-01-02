@@ -44,6 +44,9 @@ const TAURI_ORIGINS = [
   "https://tauri.localhost",
   "http://tauri.localhost",
   "tauri://localhost",
+  /* Pagina Sessione pubblica: già consentita, ALLOWED_ORIGINS serve
+     solo per origini web aggiuntive. */
+  "https://roblixpew.github.io",
 ];
 
 /* Rate limit in memoria per isolate: frena l'abuso spicciolo.
@@ -140,7 +143,9 @@ async function meteredIceServers(env) {
 }
 
 async function handleTurn(request, env) {
-  if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) {
+  const hasCloudflare = !!(env.TURN_KEY_ID && env.TURN_KEY_API_TOKEN);
+  const hasMetered = !!(env.METERED_APP && env.METERED_API_KEY);
+  if (!hasCloudflare && !hasMetered) {
     return json(request, env, 503, {
       error: "worker-non-configurato",
       detail: "Imposta TURN_KEY_ID (variabile) e TURN_KEY_API_TOKEN " +
@@ -158,6 +163,7 @@ async function handleTurn(request, env) {
   if (credCache.body && Date.now() - credCache.at < CRED_CACHE_MS)
     return json(request, env, 200, credCache.body);
   try {
+    if (!hasCloudflare) throw new Error("cloudflare-turn non configurato");
     const iceServers = await cloudflareIceServers(env, ttl);
     const body = {
       iceServers,
@@ -168,7 +174,7 @@ async function handleTurn(request, env) {
     credCache = { at: Date.now(), body };
     return json(request, env, 200, body);
   } catch (err) {
-    if (env.METERED_APP && env.METERED_API_KEY) {
+    if (hasMetered) {
       try {
         const iceServers = await meteredIceServers(env);
         return json(request, env, 200, {

@@ -1,4 +1,18 @@
-/* ---------- nebbia di guerra ---------- */
+/* ---------- nebbia di guerra ----------
+   4.3: la nebbia è per piano (floor.fog nella scena, coordinate locali
+   del piano). state.fog è la proiezione canvas del piano attivo:
+   projectActiveFloor/commitActiveFloor (01-tavolo) la convertono a
+   ogni cambio piano/salvataggio, quindi qui si lavora in canvas. */
+function activeFloorFog43(){
+  if(typeof window !== "undefined" && window.__braciereActiveFloor){
+    var info = window.__braciereActiveFloor();
+    if(info && info.scene && typeof Scene43 !== "undefined"){
+      var floor = Scene43.floorById(info.scene, info.floorId);
+      if(floor) return { floorId:floor.id, floorName:floor.name, fog:floor.fog };
+    }
+  }
+  return { floorId:"esterno", floorName:"Esterno", fog:state.fog };
+}
 function pointInShape(p, shape){
   if(shape.type === "cells"){
     var cell = shape.cell || 25;
@@ -106,6 +120,24 @@ function knownRooms(){
     rooms.push({ x:o.x, y:o.y, w:o.w, h:o.h,
                  label: lab ? lab.text : "Stanza " + (i + 1), source:"editor" });
   });
+  /* 4.3: stanze della scena sul piano attivo (coordinate canvas:
+     interno traslato sull'impronta), con nome/struttura veri */
+  if(typeof Scene43 !== "undefined" && state.scene &&
+     typeof activeFloorId !== "undefined"){
+    var off43 = (typeof floorOffset === "function")
+      ? floorOffset(state.scene, activeFloorId) : { x:0, y:0 };
+    Scene43.roomsOfFloor(state.scene, activeFloorId).forEach(function(r){
+      rooms.push({ x:r.x + off43.x, y:r.y + off43.y, w:r.w, h:r.h,
+                   label:r.room.name, source:"scena" });
+    });
+    /* edifici dall'esterno: rivela/nascondi l'impronta intera */
+    if(activeFloorId === "esterno"){
+      (state.scene.structures || []).forEach(function(st){
+        rooms.push({ x:st.x, y:st.y, w:st.w, h:st.h,
+                     label:st.name, source:"struttura" });
+      });
+    }
+  }
   if(state.map && state.map.type === "sketch" &&
      typeof layoutFor === "function"){
     layoutFor(state.map.seed).rooms.forEach(function(r){
@@ -635,10 +667,20 @@ function mapToolPointerDown(e){
           return x.d <= Math.max(18,(x.o.size||50)*.34);
         }).sort(function(a,b){ return a.d-b.d; })
         .map(function(x){ return x.o; })[0];
-      if(door && !e.target.closest(".token")) pendingDoorTap = door;
-      /* 4.2: scala — un tocco (senza trascinare) passa al piano collegato */
+      if(door && !e.target.closest(".token")){
+        /* 4.3: porta-portale verso un altro piano (ingresso edificio,
+           uscita, segreta): un tocco la attraversa, non la apre/chiude */
+        if(door.portal && door.portal.toFloorId &&
+           typeof activeFloorId !== "undefined" &&
+           door.portal.toFloorId !== activeFloorId)
+          pendingStairsTap = door;
+        else pendingDoorTap = door;
+      }
+      /* 4.2/4.3: scala o portale — un tocco passa al piano collegato */
       var stairs = state.drawing.objects.filter(function(o){
-        return o.type === "oggetto" && o.kind === "scala" && o.link;
+        return (o.type === "oggetto" && o.kind === "scala" && o.link) ||
+               (o.portal && o.portal.kind !== "porta") ||
+               (o.portal && o.portal.toMapId);
       }).filter(function(o){
         return Math.hypot(o.x - p.x, o.y - p.y) <=
           Math.max(30, (o.size || 50) * 0.55);

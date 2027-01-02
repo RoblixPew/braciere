@@ -41,14 +41,19 @@
       <details class="join-more" id="joinMore">
         <summary>Problemi di collegamento? Diagnostica e relay</summary>
         <div class="diag-box">
-          <p class="hint">Il collegamento è diretto tra te e il DM (WebRTC). Se la tua rete mobile
-            blocca la connessione diretta, Braciere prova automaticamente il relay TURN.</p>
-          <label for="turnEndpoint">Relay TURN dedicato (opzionale)</label>
+          <p class="hint">Il collegamento è diretto tra te e il DM (WebRTC). Da rete dati
+            (CGNAT) la diretta spesso non passa e i relay gratuiti sono inaffidabili:
+            serve il relay dedicato del DM, che il QR/link invito porta già con sé.</p>
+          <label for="turnEndpoint">Relay per rete mobile (consigliato per giocare da telefono)</label>
           <div class="inline-row">
             <input id="turnEndpoint" type="url" placeholder="https://…/credenziali-turn" spellcheck="false">
             <button type="button" class="btn small" id="turnSaveBtn">Salva</button>
           </div>
           <p class="hint" id="turnSavedHint"></p>
+          <div class="inline-row">
+            <button type="button" class="btn small" id="turnTestBtn">Prova relay ora</button>
+          </div>
+          <p class="hint" id="turnTestResult" role="status"></p>
           <pre id="diagLog" class="diag-log" aria-label="Diagnostica collegamento"></pre>
           <div class="inline-row">
             <button type="button" class="btn small" id="diagCopyBtn">Copia diagnostica</button>

@@ -638,6 +638,9 @@
       "flex:1 1 180px}",
     ".f30-dice-bar .btn.primary{font-size:16px;padding:10px 20px}",
     ".die-btn.f30-prepared{outline:3px solid var(--ember);outline-offset:2px}",
+    /* 4.3: il gesto tieni-e-agita non deve far scorrere la pagina */
+    "#diceGrid .die-btn,.f30-dice-bar .btn,#diceCanvasWrap{" +
+      "touch-action:none}",
     ".die-btn.f30-shaking,.f30-dice-bar .btn.f30-shaking{" +
       "animation:f30shake .12s infinite alternate}",
     "@keyframes f30shake{from{transform:translate(-2px,1px) rotate(-2deg)}" +
@@ -1015,7 +1018,15 @@
 
   /* ---------- 4) dadi: prepara / tieni premuto e agita / Lancia ---------- */
   var prepared = null; /* {sides,count,formula} */
+  var pendingPreview = null; /* 4.3: selezione durante il volo, in coda */
   var diceBar = null;
+  function diceFlowF() {
+    return (G.BraciereDiceGesture && G.BraciereDiceGesture.flow) || null;
+  }
+  function diceRolling() {
+    var D = G.Dice3D;
+    return !!(D && typeof D.rolling === "function" && D.rolling());
+  }
   function setDiceMode(mode) {
     prefs.diceMode = DICE_MODES.indexOf(mode) >= 0 ? mode : "prepara";
     savePrefs();
@@ -1032,8 +1043,25 @@
     if (playerMode) return false;
     var formula = preparedFormula(prepared);
     var D = G.Dice3D;
-    if (!formula || !D || typeof D.holdStart !== "function") return false;
-    if (typeof D.rolling === "function" && D.rolling()) return false;
+    if (!formula) { pendingPreview = null; return false; }
+    /* 4.3: selezione durante il volo = coda, non perdita.
+       L'anteprima compare a dadi fermi (flushPendingPreview,
+       chiamato da doRoll.finish/cancelRoll in 04-dadi). La
+       selezione NON interrompe il tiro: interrompe solo
+       afferrare (tasto tenuto / mano nel vassoio). */
+    if (diceRolling()) {
+      pendingPreview = formula;
+      var flowQ = diceFlowF();
+      if (flowQ) flowQ.select(formula);
+      return false;
+    }
+    if (!D || typeof D.holdStart !== "function") return false;
+    /* una mano button/tray sta gia' tenendo i dadi: non rubarglieli */
+    if (typeof D.holdOwner === "function" &&
+        (D.holdOwner() === "button" || D.holdOwner() === "tray")) {
+      pendingPreview = formula;
+      return false;
+    }
     try {
       if (typeof D.ensure === "function" && !D.available()) D.ensure();
       if (typeof D.available === "function" && !D.available()) return false;
@@ -1045,15 +1073,36 @@
       if (!specs.length) return false;
       var shown = D.holdStart(specs, { x: 0, z: 0 });
       if (shown && typeof D.holdMove === "function")
-        D.holdMove({ x: 0, z: 0 }, 0.16);
+        D.holdMove({ x: 0, z: 0 }, 0.16, "preview");
+      if (shown) {
+        pendingPreview = null;
+        var flowP = diceFlowF();
+        if (flowP) flowP.previewShown(formula);
+      }
       return !!shown;
     } catch (e) { return false; }
   }
+  /* A dadi fermi (o tiro annullato senza mano che afferra):
+     mostra la selezione in coda. reason afferra/sostituito:
+     la mano o il nuovo tiro hanno gia' preso il vassoio. */
+  function flushPendingPreview(info) {
+    if (playerMode || !pendingPreview) return false;
+    if (info && (info.reason === "afferra" ||
+                 info.reason === "sostituito")) return false;
+    if (info && info.reason === "webgl") {
+      pendingPreview = null;
+      return false;
+    }
+    if (diceRolling()) return false; /* resta in coda */
+    if (!preparedFormula(prepared)) { pendingPreview = null; return false; }
+    syncDiceBar(); /* aggiorna testo barra e mostra l'anteprima */
+    return !pendingPreview;
+  }
   function clearPreparedPreview() {
     var D = G.Dice3D;
-    if (D && typeof D.holdCancel === "function" &&
-        typeof D.rolling === "function" && !D.rolling()) {
-      try { D.holdCancel(null); } catch (e) {}
+    /* solo l'anteprima preview: mai la presa di tasto/vassoio */
+    if (D && typeof D.holdCancel === "function" && !diceRolling()) {
+      try { D.holdCancel(null, "preview"); } catch (e) {}
     }
   }
   function syncDiceBar() {
@@ -1062,8 +1111,13 @@
     var prepEl = $(".prep", diceBar);
     var launchBtn = $("#f30LaunchBtn", diceBar);
     var clearBtn = $("#f30ClearPrepBtn", diceBar);
+    var flowS = diceFlowF();
+    if (flowS) flowS.setPrepared(formula);
+    if (!formula) pendingPreview = null;
     if (prepEl) prepEl.textContent = formula
-      ? "Pronto: " + formula + " (non ancora lanciato)"
+      ? (diceRolling()
+          ? "Pronto: " + formula + " (compare a dadi fermi, o afferralo per interrompere)"
+          : "Pronto: " + formula + " (non ancora lanciato)")
       : "Nessun dado preparato";
     if (launchBtn) launchBtn.disabled = !formula;
     if (clearBtn) clearBtn.disabled = !formula;
@@ -1086,9 +1140,13 @@
     }
     var label = formula;
     prepared = null;
+    pendingPreview = null;
     syncDiceBar();
-    /* fisica esistente intatta: opts.throw dosa solo spawn/velocità */
-    G.doRoll(formula, label, throwOpts ? { throw: throwOpts } : undefined);
+    /* fisica esistente intatta: opts.throw dosa solo spawn/velocità.
+       fromPrepared: il ciclo prepared e' gia' consumato qui. */
+    var rollOpts = { fromPrepared: true };
+    if (throwOpts) rollOpts.throw = throwOpts;
+    G.doRoll(formula, label, rollOpts);
   }
   function throwFromShake(energy, vx, vy, point) {
     var gesture = G.BraciereDiceGesture;
@@ -1100,7 +1158,9 @@
         mode: "shake", point: point || { x: 0, z: 0 },
         velocity: { x: clamp(vx / 320, -6, 6), z: clamp(vy / 320, -6, 6),
                     speed: clamp(Math.sqrt(vx * vx + vy * vy) / 320, 0, 8) },
-        energy: energy, bounds: { x: 3.62, z: 2.07 },
+        energy: energy,
+        bounds: (G.Dice3D && typeof G.Dice3D.bounds === "function")
+          ? G.Dice3D.bounds() : { x: 3.62, z: 2.07 },
         reduced: !!(G.matchMedia &&
           G.matchMedia("(prefers-reduced-motion: reduce)").matches)
       });
@@ -1178,15 +1238,39 @@
     function handPoint(h, clientX, clientY) {
       var wrap = $("#diceCanvasWrap");
       var rect = wrap ? wrap.getBoundingClientRect() : null;
-      var sx = rect && rect.width > 40 ? 7.24 / rect.width : 0.012;
-      var sy = rect && rect.height > 40 ? 4.14 / rect.height : 0.012;
+      /* bounds reali del vassoio (scala finestra inclusa) */
+      var b = (G.Dice3D && typeof G.Dice3D.bounds === "function")
+        ? G.Dice3D.bounds() : { x: 3.62, z: 2.07 };
+      var sx = rect && rect.width > 40 ? (2 * b.x) / rect.width : 0.012;
+      var sy = rect && rect.height > 40 ? (2 * b.z) / rect.height : 0.012;
       return {
-        x: clamp((clientX - h.x0) * sx, -3.0, 3.0),
-        z: clamp((clientY - h.y0) * sy, -1.55, 1.55)
+        x: clamp((clientX - h.x0) * sx, -(b.x - 0.62), b.x - 0.62),
+        z: clamp((clientY - h.y0) * sy, -(b.z - 0.62), b.z - 0.62)
       };
     }
+    /* Mostra i dadi in mano (owner button). Afferrare durante
+       il volo interrompe il tiro in corso via holdStart ->
+       cancelRoll: dadi subito agitabili. Ritorna shown. */
+    function tryShowHand(h) {
+      var formula = preparedFormula(prepared);
+      if (!formula) return false;
+      try {
+        if (G.Dice3D && G.planRoll && G.physicalSpecsFor) {
+          if (G.Dice3D.ensure) G.Dice3D.ensure();
+          var plan = G.planRoll(formula, formula);
+          var specs = plan ? G.physicalSpecsFor(plan.logical).slice(0, 18) : [];
+          h.point = handPoint(h, h.lastX, h.lastY);
+          var shown = !!(specs.length && G.Dice3D.holdStart &&
+            G.Dice3D.holdStart(specs, h.point, "button"));
+          if (shown && G.Dice3D.holdMove)
+            G.Dice3D.holdMove(h.point, 0.45, "button");
+          return shown;
+        }
+      } catch (err) { return false; }
+      return false;
+    }
     function enterHand(h) {
-      if (!h || h.inHand || hold !== h) return;
+      if (!h || hold !== h) return;
       if (h.die && (!prepared || prepared.sides !== +h.die ||
           prepared.formula)) {
         prepared = prepareDie(null, +h.die);
@@ -1194,32 +1278,43 @@
       }
       var formula = preparedFormula(prepared);
       if (!formula) return;
-      h.inHand = true;
-      h.btn.classList.add("f30-shaking");
-      var wrap = $("#diceCanvasWrap");
-      if (wrap) wrap.classList.add("dice-holding");
-      try {
-        if (G.Dice3D && G.planRoll && G.physicalSpecsFor) {
-          if (G.Dice3D.ensure) G.Dice3D.ensure();
-          var plan = G.planRoll(formula, formula);
-          var specs = plan ? G.physicalSpecsFor(plan.logical).slice(0, 18) : [];
-          h.point = handPoint(h, h.lastX, h.lastY);
-          h.shown = !!(specs.length && G.Dice3D.holdStart &&
-            G.Dice3D.holdStart(specs, h.point));
-          if (h.shown && G.Dice3D.holdMove)
-            G.Dice3D.holdMove(h.point, 0.45);
+      if (!h.inHand) {
+        h.inHand = true;
+        h.btn.classList.add("f30-shaking");
+        var wrap = $("#diceCanvasWrap");
+        if (wrap) wrap.classList.add("dice-holding");
+        var flowG = diceFlowF();
+        if (flowG) flowG.grab("button");
+        if (navigator.vibrate) navigator.vibrate(8);
+      }
+      /* 4.3 niente latch: se l'anteprima in mano non e' partita
+         (volo in corso, WebGL non pronto) si riprova a ogni
+         pointermove e con un timer, finche' il dito e' giu'. */
+      if (!h.shown) {
+        h.shown = tryShowHand(h);
+        if (!h.shown && !h.retryTimer) {
+          h.retryTimer = setTimeout(function () {
+            h.retryTimer = null;
+            if (hold === h && h.inHand && !h.shown) enterHand(h);
+          }, 150);
         }
-      } catch (err) { h.shown = false; }
-      if (navigator.vibrate) navigator.vibrate(8);
+      }
     }
     function cancelHand(h) {
       if (!h) return;
       if (h.timer) clearTimeout(h.timer);
+      if (h.retryTimer) clearTimeout(h.retryTimer);
       h.btn.classList.remove("f30-shaking");
       var wrap = $("#diceCanvasWrap");
       if (wrap) wrap.classList.remove("dice-holding");
       if (h.shown && G.Dice3D && G.Dice3D.holdCancel)
-        G.Dice3D.holdCancel(null);
+        G.Dice3D.holdCancel(null, "button");
+      h.shown = false;
+      var flowC = diceFlowF();
+      if (flowC) flowC.holdEnd("button", { cancelled: true });
+      /* annullo (Escape/blur/pointercancel): torna l'anteprima
+         del preparato, il dado resta pronto nel vassoio */
+      previewPrepared();
     }
     document.addEventListener("pointerdown", function (e) {
       if (prefs.diceMode !== "prepara") return;
@@ -1251,11 +1346,13 @@
       var moved = Math.hypot(e.clientX - hold.x0, e.clientY - hold.y0);
       if (!hold.inHand && (moved > 14 || now - hold.t0 >= 180))
         enterHand(hold);
+      else if (hold.inHand && !hold.shown)
+        enterHand(hold); /* riprova: niente latch su shown=false */
       if (hold.inHand) {
         hold.point = handPoint(hold, e.clientX, e.clientY);
         if (hold.shown && G.Dice3D && G.Dice3D.holdMove)
           G.Dice3D.holdMove(hold.point,
-            Math.max(0.35, shakeEnergy(hold.samples, now)));
+            Math.max(0.35, shakeEnergy(hold.samples, now)), "button");
         e.preventDefault();
       }
     }, true);
@@ -1263,11 +1360,17 @@
       if (!hold || (e.pointerId != null && e.pointerId !== hold.id)) return;
       var h = hold; hold = null;
       if (h.timer) clearTimeout(h.timer);
+      if (h.retryTimer) clearTimeout(h.retryTimer);
       h.btn.classList.remove("f30-shaking");
       var wrap = $("#diceCanvasWrap");
       if (wrap) wrap.classList.remove("dice-holding");
       if (cancelled) { cancelHand(h); return; }
       if (!h.inHand) return; /* tocco rapido: prepara soltanto */
+      /* presa rubata dalla mano nel vassoio: niente doppio lancio */
+      if (h.shown && G.Dice3D && typeof G.Dice3D.holdOwner === "function" &&
+          G.Dice3D.holdOwner() !== "button") return;
+      var flowE = diceFlowF();
+      if (flowE) flowE.holdEnd("button", { cancelled: false });
       suppressClickUntil = Date.now() + 500;
       e.preventDefault(); e.stopPropagation();
       var now = Date.now();
@@ -1309,6 +1412,27 @@
     };
     G.__bracierePreparedFormula = function () {
       return preparedFormula(prepared);
+    };
+    /* 4.3 hook per 04-dadi/gesto:
+       - ClearPrepared: tiro esplicito non da preparato azzera la
+         barra (ciclo centralizzato in doRoll);
+       - FlushPendingPreview: selezione in coda mostrata a dadi
+         fermi (finish/cancelRoll);
+       - RestorePreparedPreview: annullo presa nel vassoio
+         ripristina l'anteprima del preparato. */
+    G.__braciereClearPrepared = function () {
+      if (!prepared && !pendingPreview) return;
+      prepared = null;
+      pendingPreview = null;
+      clearPreparedPreview();
+      syncDiceBar();
+    };
+    G.__braciereFlushPendingPreview = function (info) {
+      return flushPendingPreview(info);
+    };
+    G.__braciereRestorePreparedPreview = function () {
+      if (!preparedFormula(prepared)) return false;
+      return previewPrepared();
     };
     on($("#f30LaunchBtn", diceBar), "click", function (e) {
       if (Date.now() < suppressClickUntil) {

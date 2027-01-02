@@ -55,7 +55,7 @@ Nel Worker: **Settings → Variables and Secrets → Add**:
 |---|---|---|
 | `TURN_KEY_ID` | Variable (testo) | Key ID del passo 2 |
 | `TURN_KEY_API_TOKEN` | **Secret** | secret del passo 2 |
-| `ALLOWED_ORIGINS` | Variable | origine web di Braciere, es. `https://roblixpew.github.io` (se Braciere web è altrove, metti quell'origine; più origini separate da virgola) |
+| `ALLOWED_ORIGINS` | Variable (opzionale) | solo se Braciere web è su un'origine diversa da `https://roblixpew.github.io` (già consentita dal codice, come le origini desktop Tauri); più origini separate da virgola |
 | `TURN_TTL` | Variable (opzionale) | `21600` (6 ore, già il default) |
 
 Salva e fai **Deploy** se richiesto. Le origini desktop Tauri
@@ -86,19 +86,22 @@ Se leggi `worker-non-configurato`: manca una variabile del
 passo 4. Se leggi `turn-non-disponibile`: chiave TURN errata o
 quota — ricontrolla passo 2/4.
 
-## Passo 7 — Imposta Braciere (DM + ogni giocatore)
+## Passo 7 — Imposta Braciere (solo DM: i giocatori lo ricevono dal QR)
 
 1. In Braciere: **Sessione giocatori** (o Impostazioni →
-   Sessione giocatori) → box **«Relay per rete mobile»**.
+   Sessione giocatori) → box **«Relay per rete mobile
+   (consigliato per giocare da telefono)»**.
 2. Incolla `https://braciere-relay.<sottodominio>.workers.dev/credenziali-turn`
    → **Salva relay** → **Prova relay ora**.
 3. Verdetto atteso: **«✅ Relay FUNZIONA su questa rete»** con
    candidati relay UDP e/o TCP/TLS.
-4. Premi **«Copia istruzioni per i giocatori»** e manda il testo
-   al gruppo: ogni giocatore incolla lo stesso indirizzo nella
-   schermata di ingresso (box «Relay per rete mobile», visibile
-   senza aprire la diagnostica), salva e prova. **Prova decisiva:
-   telefono con Wi-Fi spento, solo rete dati.**
+4. Avvia la sessione e manda al gruppo il **QR/link invito**: da
+   Braciere 4.3 contiene già codice **e** indirizzo pubblico del
+   relay (`#join=CODICE&relay=…`), quindi ogni telefono se lo
+   ritrova salvato da solo, senza incollare nulla. Chi entra col
+   codice a mano può incollarlo nel box con lo stesso nome nella
+   pagina Sessione e premere **«Prova relay ora»** anche da lì.
+   **Prova decisiva: telefono con Wi-Fi spento, solo rete dati.**
 
 Da quel momento ogni collegamento chiede credenziali fresche al
 Worker e usa il relay Cloudflare; i relay gratuiti morti non
@@ -126,9 +129,10 @@ emergenza). Due modi, in ordine di preferenza:
 | Test: «risposta senza TURN validi» | Variabili/secret mancanti o errati | Passo 4, poi apri `/` e cerca `turnConfigured: true` |
 | Test: «Relay rifiuta le credenziali» (401/403) | Chiave TURN revocata/errata | Nuova chiave (passo 2) e aggiorna i secret |
 | Credenziali OK, nessun candidato relay | Rete blocca anche 443/80 in uscita (Wi-Fi scuola/lavoro, VPN) | Prova da rete dati o altra rete; disattiva VPN |
-| DM OK, giocatore su dati KO | Relay non impostato sul telefono, o test fatto solo in Wi-Fi | Passo 7 sul telefono, Wi-Fi spento |
-| Desktop: endpoint irraggiungibile, web OK | CSP Tauri `connect-src` senza l'origine del Worker | Aggiungi `https://braciere-relay.<sottodominio>.workers.dev` alla CSP in `tauri.conf.json` e ricompila (vedi note slice H) |
+| DM OK, giocatore su dati KO | Telefono entrato col codice a mano senza relay, o test fatto solo in Wi-Fi | Fai aprire il QR/link invito (porta il relay), poi «Prova relay ora» sul telefono, Wi-Fi spento |
+| Desktop: endpoint irraggiungibile, web OK | CSP Tauri `connect-src` senza l'origine del Worker | La CSP include già `https://*.workers.dev` e le porte TURN Cloudflare/Metered; se usi un dominio custom per il Worker, aggiungi la sua origine alla CSP in `tauri.conf.json` e ricompila |
 | Tutto OK ma sessione lenta a partire | Normale: prima si tenta la diretta, poi relay forzato | Attendi il secondo tentativo; la diagnostica dice la strada scelta |
+| Diagnostica da mandare a chi aiuta | — | «Copia diagnostica» (DM e pagina Sessione): verdetto, candidati, errori ICE e strada scelta, senza codice, nomi, IP o indirizzi completi |
 
 ## Costi e limiti, in chiaro
 

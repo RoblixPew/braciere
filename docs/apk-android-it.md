@@ -1,82 +1,85 @@
-# Braciere Android — APK
+# Braciere Android — APK giocatori
 
-Gli APK Android di Braciere (versione corrente **4.2.1**) stanno nella
-**Release v4.2.1** di GitHub, accanto agli installer desktop:
-https://github.com/RoblixPew/braciere/releases/tag/v4.2.1
-
-Sono due file separati, entrambi solo per dispositivi arm64/aarch64:
+Dalla **4.3.0** esiste **un solo APK Android**, quello per i
+giocatori: **Braciere Sessioni**. I due vecchi APK (guscio DM
+completo e Sessioni) sono stati rimossi: il DM usa l'app desktop o
+il browser, sul telefono dei giocatori non girano campagne né
+strumenti del DM.
 
 | File | A chi serve | Contenuto |
 | --- | --- | --- |
-| `Braciere_4.2.1_android-arm64.apk` | **DM / storico** | APK Android di Braciere (su Android apre la vista giocatori integrata) |
-| `Braciere_Sessioni_4.2.1_android-arm64.apk` | **Giocatori** | Solo Sessione: ingresso con codice, mappa, pedina, scheda, dadi, chat |
+| `Braciere_Sessioni_4.3.0_android-arm64.apk` | **Giocatori** | Solo Sessione: ingresso con codice, mappa rivelata, pedina, scheda, dadi, chat |
 
-L'APK **Braciere Sessioni** è la versione leggera per chi si collega al
-tavolo del DM: frontend autonomo in `docs/sessione`, senza il pannello
-del DM, le campagne locali né gli strumenti di preparazione. Si può usare anche dal browser, senza
-installare nulla, su
+> Nota di transizione: la release **v4.3.0** contiene ancora i due
+> APK vecchi. Il nuovo APK unico arriva con la prima release dal
+> crate `apps/android-player` e ha un **nuovo identifier**
+> (`io.github.roblixpew.braciere.sessioni`): la prima volta va
+> **disinstallata una tantum** la vecchia app Sessioni, poi gli
+> aggiornamenti si installano sopra (firma stabile, vedi sotto).
+
+Release: https://github.com/RoblixPew/braciere/releases/tag/v4.3.0
+(versione corrente **4.3.0**; dalla prossima, asset
+`Braciere_Sessioni_4.3.0_android-arm64.apk` con la versione nuova).
+
+Senza installare nulla, la stessa sessione funziona dal browser:
 [braciere/sessione](https://roblixpew.github.io/braciere/sessione/).
+L'invito del DM può aprire direttamente l'app con il link
+`braciere://join/CODICE` (codice già inserito, conferma manuale).
 
 ## Installazione sul telefono
 
 1. Dal telefono apri la Release e scarica
-   `Braciere_4.2.1_android-arm64.apk` (DM) oppure
-   `Braciere_Sessioni_4.2.1_android-arm64.apk` (giocatore).
-2. Tocca il file scaricato: Android chiede di consentire
-   l'installazione da questa origine (browser/file manager) — accetta
-   solo per questa installazione.
-3. Installa e apri l'app. La sessione giocatori richiede internet;
-   il resto di Braciere DM funziona offline. Il microfono serve solo per
-   il vocale opzionale e viene chiesto solo se lo attivi.
+   `Braciere_Sessioni_4.3.0_android-arm64.apk`.
+2. Se hai la vecchia app Sessioni, disinstallala (una tantum:
+   identifier cambiato).
+3. Tocca il file scaricato: Android chiede di consentire
+   l'installazione da questa origine (browser/file manager) —
+   accetta solo per questa installazione.
+4. Installa e apri l'app. La sessione richiede internet; l'app
+   chiede solo il permesso di rete (niente microfono: il vocale in
+   APK non è attivo, resta possibile dal browser).
 
 Requisiti: Android 7.0 o successivo (minSdk 24) e CPU arm64.
-Su dispositivi non arm64 o senza APK si può usare la PWA da
+Su dispositivi non arm64 si può usare la PWA da
 [Braciere online](https://roblixpew.github.io/braciere/) (Chrome →
 menu **⋮ → Installa app**).
 
 ## Come viene prodotto
 
-- **Braciere completo**: workflow `.github/workflows/android.yml`
-  (GitHub Actions).
-- **Braciere Sessioni**: workflow `.github/workflows/android-session.yml`,
-  che usa l'override Tauri `src-tauri/tauri.sessions.conf.json`
-  (`productName` «Braciere Sessioni», identificatore dedicato e
-  `frontendDist` verso `docs/sessione`).
-
-In entrambi i casi la versione viene letta da `src-tauri/tauri.conf.json`,
-quindi nomi dell'asset, artifact e release di destinazione (`v<versione>`)
-non sono scritti a mano; se il workflow parte da un tag, il tag deve
-corrispondere alla versione. Prima della build viene eseguito
-`node tools/build.js` per generare `docs/sessione` dai sorgenti in
-`src/session/`.
-
-- JDK 17, Android SDK 34, NDK 26, target Rust `aarch64-linux-android`,
-  Tauri CLI 2.
-- `cargo tauri android init --ci`, permesso INTERNET (più
-  RECORD_AUDIO/MODIFY_AUDIO_SETTINGS per il vocale nel DM).
-- Build **release solo arm64** (niente APK universale/debug): rimozione
-  dei simboli di debug dalle librerie native e compressione legacy
-  delle `.so`.
-- Firma con `zipalign` + `apksigner`, verifica della firma e controllo
-  della dimensione (< 80 MB). L'APK viene caricato come artifact e
-  allegato con `gh release upload v<versione> --clobber` alla release
-  della versione corrente (attende fino a ~10 minuti che la release
-  desktop esista).
+- Crate Rust dedicato `apps/android-player` (solo Tauri + deep
+  link; capabilities vuote, nessun comando nativo per la webview),
+  frontend da `src/session` + `src/shared` assemblato fuori da
+  `docs/` da `apps/android-player/build-frontend.js`.
+- Workflow unico `.github/workflows/android-player.yml`:
+  push/PR con path-filter compilano e verificano **senza
+  pubblicare** (APK non firmato come artifact); il tag
+  `v<versione>` firma e pubblica nella release.
+- Il progetto Android (`gen/android`) lo genera la CI con
+  `cargo tauri android init --ci`; nel repo è committato solo il
+  manifest canonico (solo INTERNET, deep link, singleTask), che
+  `apps/android-player/android-overlay.js` installa verificando le
+  assunzioni sul template (niente patch silenziose).
+- Versioni pinnate: JDK 17, SDK 34, build-tools 34.0.0,
+  NDK 26.1.10909125, target `aarch64-linux-android`, crate da
+  `Cargo.lock`. Versione e `versionCode` deterministico da
+  `tools/version.js` (fonte unica `src-tauri/tauri.conf.json`).
+- Verifiche sull'APK prodotto: identifier, `versionCode`,
+  `versionName`, minSdk 24, solo `arm64-v8a`, firma (se firmato) e
+  **budget dimensione: gate 20 MB, target 15 MB**.
 
 ## Firma
 
-- **Con secret** `ANDROID_KEYSTORE_BASE64`,
-  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
-  `ANDROID_KEY_PASSWORD` in GitHub Actions: APK release firmata con
-  la chiave di RoblixPew. La chiave privata non sta mai nel
-  repository né in chat: solo nei secret GitHub.
-- **Senza secret**: il workflow genera a ogni run un **keystore
-  effimero** e firma comunque la build release ottimizzata (non una
-  build debug: l'APK resta piccolo e senza simboli). Installabile
-  subito per lui e il gruppo; la firma cambia a ogni run, quindi per
-  aggiornare può servire disinstallare la versione precedente. Con i
-  secret configurati la firma è stabile e gli aggiornamenti si
-  installano sopra.
+- **Release (tag)**: servono tutti e 4 i secret GitHub Actions
+  `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+  `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Se ne manca anche
+  uno, il workflow **fallisce**: nessuna release con firma
+  effimera. La chiave privata non sta mai nel repository né in
+  chat: solo nei secret GitHub.
+- **Prova manuale**: `workflow_dispatch` con
+  `ephemeral_signing=true` produce un APK firmato con keystore
+  effimero (warning esplicito, nome `-effimero`, mai in release);
+  per aggiornare può servire disinstallare.
+- **Push/PR**: APK non firmato, solo verifica di compilazione.
 
 Per generare la chiave definitiva (una tantum, sul proprio PC):
 

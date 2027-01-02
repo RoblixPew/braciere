@@ -7,7 +7,7 @@
    costruito per elenco esplicito di campi. */
 (function(){
   if(window.__BRACIERE_PLAYER_MODE__) return;
-  var APP_VERSION = "4.2.1";
+  var APP_VERSION = "4.3.0";
 
   /* ---------- utilità ---------- */
   function pad2(n){ return (n < 10 ? "0" : "") + n; }
@@ -1270,7 +1270,8 @@
       if(aName && aUrl) asset = {
         name: aName, url: aUrl,
         size: isFinite(+res.asset.size) ? +res.asset.size : 0,
-        kind: String(res.asset.kind || "")
+        kind: String(res.asset.kind || ""),
+        sha256: String(res.asset.sha256 || "") || null
       };
     }
     return {
@@ -1504,7 +1505,8 @@
     setTimeout(function(){
       tauriInvoke("download_update", {
         version: info.version, name: info.asset.name,
-        url: info.asset.url, size: info.asset.size
+        url: info.asset.url, size: info.asset.size,
+        sha256: info.asset.sha256 || null
       }).then(function(res){
         res = (res && typeof res === "object") ? res : {};
         if(!res.path) throw new Error("percorso installer mancante");
@@ -1554,8 +1556,8 @@
       "Braciere scaricherà " + info.asset.name +
       (fmtSize(info.asset.size) ? " (" + fmtSize(info.asset.size) + ")" : "") +
       ", salverà la campagna, installerà e riavvierà Braciere. " +
-      "Su Mac dovrai trascinare l'app in Applicazioni; su Windows " +
-      "può comparire la conferma di sicurezza (build non firmata).",
+      "Fa tutto da solo: si chiude, si installa e si riapre. " +
+      "Su Windows può comparire la conferma di sicurezza (build non firmata).",
       "Scarica aggiornamento").then(function(ok){
         if(!ok) return;
         updateInstalling = true;
@@ -1573,7 +1575,8 @@
           version: info.version,
           name: info.asset.name,
           url: info.asset.url,
-          size: info.asset.size
+          size: info.asset.size,
+          sha256: info.asset.sha256 || null
         }).then(function(res){
           res = (res && typeof res === "object") ? res : {};
           if(!res.path) throw new Error(

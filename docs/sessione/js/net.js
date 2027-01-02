@@ -1,6 +1,9 @@
 /* Braciere Sessioni — collegamento PeerJS al DM, con riconnessione e
    strategie ICE come l'app principale (normale -> relay forzato ->
-   predefinita PeerJS). Nessun dato di stato: solo trasporto e protocol. */
+   ultimo tentativo; avanza solo su evidenza ICE, relay dedicato mai
+   scartato dal nucleo condiviso). Diagnostica strutturata sanificata
+   (passi, candidati, errori ICE, coppia scelta) per il report
+   copiabile. Nessun dato di stato: solo trasporto e protocol. */
 (function (global) {
   "use strict";
   var BS = global.BraciereSession = global.BraciereSession || {};
@@ -10,8 +13,147 @@
     peer: null, conn: null, code: "", name: "", clientId: "",
     welcomed: false, connecting: false, stopped: true, attempts: 0,
     gen: 0, lastMsgAt: 0, pingTimer: null, reconnectTimer: null,
-    mode: 0, everConnected: false, attemptsSinceConnect: 0
+    mode: 0, modeAttempts: 0, everConnected: false,
+    attemptsSinceConnect: 0
   };
+  var Core = global.BraciereSessionCore || {};
+  var MODE_NAMES = P.ICE_MODE_NAMES ||
+    ["normale", "relay forzato", "ultimo tentativo"];
+  /* Diagnostica strutturata: mai codice, nome, peer-id o IP. */
+  var diagState = null;
+  function diagReset(attempt, mode) {
+    diagState = {
+      attempt: attempt || 0, mode: mode || 0,
+      steps: [
+        { id: "broker", label: "Servizio di incontro (broker) raggiunto",
+          status: "in-corso", detail: "" },
+        { id: "id", label: "DM cercato con il codice",
+          status: "attesa", detail: "" },
+        { id: "canale", label: "Canale dati con il DM aperto",
+          status: "attesa", detail: "" },
+        { id: "ice", label: "Strada di rete (ICE: locale / STUN / relay)",
+          status: "attesa", detail: "" },
+        { id: "hello", label: "Benvenuto del DM ricevuto: sei dentro",
+          status: "attesa", detail: "" }
+      ],
+      candidates: { host: 0, srflx: 0, prflx: 0, relay: 0, altro: 0 },
+      candidateErrors: [], selectedPair: null, lastError: null,
+      selfTest: []
+    };
+    return diagState;
+  }
+  diagReset(0, 0);
+  function diagMark(id, status, detail) {
+    if (!diagState) diagReset(0, 0);
+    diagState.steps.forEach(function (st) {
+      if (st.id === id) {
+        st.status = status;
+        if (detail != null) st.detail = String(detail).slice(0, 220);
+      }
+    });
+  }
+  function diagFail(phase, type, detail) {
+    if (!diagState) diagReset(0, 0);
+    diagState.lastError = { phase: phase, type: type,
+      detail: String(detail || "").slice(0, 220) };
+    var step = { broker: "broker", id: "id", canale: "canale",
+                 ice: "ice", hello: "hello", welcome: "hello" }[phase];
+    if (step) diagMark(step, "errore", detail);
+  }
+  function watchIce(conn, onIceFail) {
+    var tries = 0, failFired = false, discTimer = null, seenErr = {};
+    var attach = function () {
+      var pc = conn && conn.peerConnection;
+      if (!pc) { if (++tries < 40) setTimeout(attach, 250); return; }
+      if (pc.__braciereWatched) return;
+      pc.__braciereWatched = true;
+      var fire = function (why) {
+        if (failFired || !onIceFail) return;
+        failFired = true;
+        try { onIceFail(why); } catch (e) {}
+      };
+      pc.addEventListener("icecandidate", function (ev) {
+        if (!ev.candidate) {
+          diag("Raccolta candidati finita (" +
+            (P.candidateSummary
+              ? P.candidateSummary(diagState.candidates)
+              : "candidati raccolti") + ").");
+          return;
+        }
+        var m = /\btyp\s+(host|srflx|prflx|relay)\b/
+          .exec(ev.candidate.candidate || "");
+        var typ = m ? m[1] : "altro";
+        diagState.candidates[typ] =
+          (diagState.candidates[typ] || 0) + 1;
+      });
+      pc.addEventListener("icecandidateerror", function (ev) {
+        var host = String(ev.url || "")
+          .replace(/^(stun|turn|turns):/, "").split(/[?:/]/)[0];
+        if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) host = "";
+        var key = (ev.errorCode || "?") + "|" + host;
+        if (seenErr[key]) return;
+        seenErr[key] = true;
+        if (diagState.candidateErrors.length < 8)
+          diagState.candidateErrors.push(
+            { code: String(ev.errorCode || "?"), host: host });
+        diag("Errore candidato ICE " + (ev.errorCode || "?") +
+          (host ? " da " + host : "") + ".");
+      });
+      pc.addEventListener("iceconnectionstatechange", function () {
+        var st = pc.iceConnectionState;
+        diag("Stato ICE «" + st + "» (" +
+          (P.candidateSummary
+            ? P.candidateSummary(diagState.candidates) : "") + ").");
+        if (st === "connected" || st === "completed") {
+          if (discTimer) { clearTimeout(discTimer); discTimer = null; }
+          diagMark("ice", "ok", "Strada di rete trovata.");
+          if (pc.getStats) pc.getStats().then(function (stats) {
+            var pair = null, byId = {};
+            stats.forEach(function (r) { byId[r.id] = r; });
+            stats.forEach(function (r) {
+              if (r.type === "candidate-pair" &&
+                  (r.selected || r.state === "succeeded") &&
+                  r.localCandidateId) pair = r;
+            });
+            if (!pair) stats.forEach(function (r) {
+              if (r.type === "transport" && r.selectedCandidatePairId)
+                pair = byId[r.selectedCandidatePairId];
+            });
+            if (pair) {
+              var loc = byId[pair.localCandidateId] || {};
+              var rem = byId[pair.remoteCandidateId] || {};
+              var clean = function (t) {
+                return /^(host|srflx|prflx|relay)$/.test(t || "")
+                  ? t : "?";
+              };
+              diagState.selectedPair = {
+                local: clean(loc.candidateType),
+                remote: clean(rem.candidateType),
+                protocol: String(loc.protocol || "?").toUpperCase()
+              };
+              diag("Strada scelta " + diagState.selectedPair.local +
+                " ↔ " + diagState.selectedPair.remote + " via " +
+                diagState.selectedPair.protocol + ".");
+            }
+          }).catch(function () {});
+        }
+        if (st === "failed") {
+          diagFail("ice", "ice-failed",
+            "Nessuna strada di rete tra i due dispositivi.");
+          fire("ice-failed");
+        }
+        if (st === "disconnected" && !discTimer) {
+          discTimer = setTimeout(function () {
+            discTimer = null;
+            if (pc.iceConnectionState === "disconnected" ||
+                pc.iceConnectionState === "failed")
+              fire("ice-disconnected");
+          }, 6000);
+        }
+      });
+    };
+    attach();
+  }
   var listeners = {};
   function on(ev, fn) {
     if (typeof fn !== "function") return;
@@ -75,7 +217,9 @@
     destroyPeer();
     if (resetCode) state.code = "";
   }
-  function scheduleReconnect(reason) {
+  function scheduleReconnect(reason, phase) {
+    if (Core.modeAdvancesOnPhase && Core.modeAdvancesOnPhase(phase))
+      state.modeAttempts++;
     if (state.stopped) return;
     state.welcomed = false;
     state.connecting = false;
@@ -90,7 +234,9 @@
     var delay = Math.min(30000, 1000 * Math.pow(2, Math.min(state.attempts - 1, 5))) +
       Math.floor(Math.random() * 700);
     var secs = Math.max(1, Math.round(delay / 1000));
-    var nextMode = ["normale", "relay forzato", "predefinita PeerJS"][state.attempts % 3];
+    var nextMode = MODE_NAMES[Core.playerModeForAttempt
+      ? Core.playerModeForAttempt(state.modeAttempts)
+      : state.modeAttempts % 3];
     emit("reconnecting", { reason: reason, delay: delay, mode: nextMode });
     if (state.everConnected) {
       status("Collegamento perso: riprovo tra " + secs + " s…", "err");
@@ -133,14 +279,20 @@
     }
     state.connecting = true;
     var gen = ++state.gen;
-    var mode = state.attempts % 3;
+    var mode = Core.playerModeForAttempt
+      ? Core.playerModeForAttempt(state.modeAttempts)
+      : state.modeAttempts % 3;
     state.mode = mode;
     destroyPeer();
+    var prevSelfTest = diagState ? diagState.selfTest : [];
+    diagReset(state.attempts + 1, mode);
+    diagState.selfTest = prevSelfTest;
     diag("Tentativo " + (state.attempts + 1) + ", strategia ICE " +
-      ["normale", "relay forzato", "predefinita PeerJS"][mode] + ".");
+      MODE_NAMES[mode] + ".");
     if (!state.welcomed)
       status("Fase 1/4: contatto il servizio di incontro…");
-    Promise.all([P.peerId(state.code), P.peerOptions(mode)]).then(function (res) {
+    Promise.all([P.peerId(state.code),
+      P.peerOptions(mode, diag)]).then(function (res) {
       if (state.stopped || gen !== state.gen) return;
       var dmPeerId = res[0], options = res[1];
       diag("Cerco il DM con id derivato dal codice…");
@@ -163,16 +315,19 @@
         return t;
       }
       function clearAll() { timers.forEach(clearTimeout); timers = []; }
-      function fail(reason, detail) {
+      function fail(reason, detail, failPhase) {
         if (settled || gen !== state.gen) return;
         settled = true;
         clearAll();
+        var ph = failPhase || phase;
+        diagFail(ph === "welcome" ? "hello" : ph,
+          ph === "broker" ? "broker-timeout" : ph, detail || reason);
         diag(detail || reason);
         try { peer.destroy(); } catch (e) {}
         if (state.peer === peer) state.peer = null;
         state.conn = null;
         state.connecting = false;
-        scheduleReconnect(reason);
+        scheduleReconnect(reason, ph);
       }
       later(function () {
         fail("Il servizio di incontro non risponde: controlla la connessione internet e riprova.",
@@ -182,13 +337,23 @@
         if (gen !== state.gen || settled) return;
         clearAll();
         phase = "ice";
+        diagMark("broker", "ok", "Servizio di incontro raggiunto.");
+        diagMark("id", "in-corso", "DM cercato con il codice…");
         diag("Broker raggiunto: chiamo il DM e negozio ICE (" +
-          ["normale", "relay forzato", "predefinita PeerJS"][mode] + ")…");
+          MODE_NAMES[mode] + ")…");
         if (!state.welcomed)
           status("Fase 2/4: DM cercato, negozio la connessione" +
             (mode === 1 ? " tramite relay" : "") + "…");
         var conn = peer.connect(dmPeerId, { reliable: true });
         state.conn = conn;
+        watchIce(conn, function (why) {
+          if (settled || state.welcomed) return;
+          fail("Le due reti non si raggiungono con questa strategia " +
+            "(NAT/CGNAT): riprovo subito con un'altra" +
+            (mode === 0 ? " (relay forzato)" : "") + ".",
+            "ICE " + why + ": cambio strategia senza aspettare il timeout.",
+            "ice");
+        });
         later(function () {
           fail("Il DM è stato trovato ma la connessione non si è aperta: riprovo con un'altra strategia.",
             "Timeout fase ICE (25 s).");
@@ -197,6 +362,9 @@
           if (gen !== state.gen || settled) return;
           clearAll();
           phase = "welcome";
+          diagMark("id", "ok", "DM trovato.");
+          diagMark("canale", "ok", "Canale dati aperto.");
+          diagMark("ice", "ok", "Strada di rete trovata (canale aperto).");
           diag("Canale dati aperto: invio hello, aspetto il benvenuto del DM.");
           if (!state.welcomed)
             status("Fase 3/4: canale aperto, aspetto il benvenuto del DM…");
@@ -220,6 +388,7 @@
             state.attempts = 0;
             state.attemptsSinceConnect = 0;
             state.everConnected = true;
+            diagMark("hello", "ok", "Benvenuto del DM ricevuto.");
             diag("Benvenuto del DM ricevuto: sei dentro.");
             status("Collegato al DM", "ok");
             startPing();
@@ -231,6 +400,10 @@
             settled = true; clearAll();
             state.stopped = true; state.welcomed = false;
             clearTimers(); destroyPeer();
+            diagFail("hello",
+              data.reason === "pieno" ? "pieno" : "codice",
+              "Il DM ha rifiutato: " +
+              (data.reason || "motivo non detto"));
             diag("Il DM ha rifiutato: " + (data.reason || "motivo non detto"));
             emit("reject", data);
             return;
@@ -239,6 +412,7 @@
             settled = true; clearAll();
             state.stopped = true; state.welcomed = false;
             clearTimers(); destroyPeer();
+            diagFail("hello", "kicked", "Espulso dal DM.");
             diag("Espulso dal DM.");
             emit("kicked", data);
             return;
@@ -289,11 +463,13 @@
           try { peer.destroy(); } catch (e) {}
           if (state.peer === peer) state.peer = null;
           state.connecting = false;
+          diagFail("id", "peer-unavailable",
+            "Sessione non trovata sul servizio di incontro.");
           if (state.attemptsSinceConnect >= 8) {
             state.stopped = true;
             emit("fail", "Sessione non trovata: codice sbagliato, oppure il DM non ha ancora avviato la sessione (o l'ha chiusa). Controlla il codice e riprova.");
           } else {
-            scheduleReconnect("Sessione non trovata: codice sbagliato, DM offline o versione diversa.");
+            scheduleReconnect("Sessione non trovata: codice sbagliato, DM offline o versione diversa.", "broker");
           }
           return;
         }
@@ -322,8 +498,10 @@
     state.welcomed = false;
     state.connecting = false;
     state.attempts = 0;
+    state.modeAttempts = 0;
     state.attemptsSinceConnect = 0;
     state.everConnected = false;
+    diagReset(0, 0);
     state.lastMsgAt = 0;
     state.gen++;
     clearTimers();
@@ -368,6 +546,11 @@
     state: function () {
       return { welcomed: state.welcomed, connecting: state.connecting,
         stopped: state.stopped, attempts: state.attempts, mode: state.mode };
+    },
+    diagState: function () { return diagState; },
+    setSelfTest: function (lines) {
+      if (!diagState) diagReset(0, 0);
+      diagState.selfTest = Array.isArray(lines) ? lines.slice() : [];
     }
   };
 })(typeof window !== "undefined" ? window : globalThis);

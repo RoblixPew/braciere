@@ -42,6 +42,15 @@ function buildMain() {
   console.log("build: dist/braciere.html + docs/index.html (" + out.length + " byte)");
 }
 
+/* Copia binaria: mai leggere/scrivere i file copiati come testo UTF-8.
+ * La vecchia copia read(utf8)+write corrompeva le icone PNG della
+ * sessione (byte non validi UTF-8 sostituiti, file più grandi e
+ * illeggibili). copyFileSync copia i byte esatti per qualunque tipo. */
+function copyFileBinary(from, to) {
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.copyFileSync(from, to);
+}
+
 function copyDir(src, dst) {
   if (!fs.existsSync(src)) return 0;
   let count = 0;
@@ -50,29 +59,32 @@ function copyDir(src, dst) {
     const s = path.join(src, ent.name);
     const d = path.join(dst, ent.name);
     if (ent.isDirectory()) count += copyDir(s, d);
-    else { write(d, read(s)); count++; }
+    else { copyFileBinary(s, d); count++; }
   }
   return count;
 }
 
-function buildSession() {
+/* destDir è parametrizzabile per i test (build in cartella temporanea,
+ * senza rigenerare docs/sessione nel repo). */
+function buildSession(destDir) {
   const src = path.join(SRC, "session");
   if (!fs.existsSync(src)) return;
-  const dst = path.join(ROOT, "docs", "sessione");
+  const dst = destDir || path.join(ROOT, "docs", "sessione");
   // Ricrea solo i file generati, senza toccare eventuali file manuali.
   fs.rmSync(dst, { recursive: true, force: true });
   const n = copyDir(src, dst);
   // nucleo condiviso della sessione (stessa fonte inclusa nell'app DM)
   const shared = path.join(SRC, "shared", "session-core.js");
   if (fs.existsSync(shared)) {
-    write(path.join(dst, "js", "session-core.js"), read(shared));
+    copyFileBinary(shared, path.join(dst, "js", "session-core.js"));
   }
-  // icone condivise con la pagina principale (PWA / manifest sessione)
+  // icone condivise con la pagina principale (PWA / manifest sessione):
+  // copia binaria, hash identico alla sorgente (test in release.test.js)
   for (const icon of ["icon-192.png", "icon-512.png", "icon.svg"]) {
     const from = path.join(ROOT, "docs", icon);
-    if (fs.existsSync(from)) write(path.join(dst, icon), read(from));
+    if (fs.existsSync(from)) copyFileBinary(from, path.join(dst, icon));
   }
-  console.log("build: docs/sessione (" + n + " file)");
+  console.log("build: " + dst + " (" + n + " file)");
 }
 
 function main() {
@@ -81,4 +93,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { buildMain, buildSession };
+module.exports = { buildMain, buildSession, copyDir, copyFileBinary };

@@ -2,7 +2,7 @@
 var joinState = {
   started: false, peer: null, conn: null, code: "", name: "",
   clientId: "", screen: null, welcomed: false, stopped: false,
-  attempts: 0, reconnectTimer: null, pingTimer: null,
+  attempts: 0, modeAttempts: 0, reconnectTimer: null, pingTimer: null,
   lastMsgAt: 0, lastSnap: null, lastSeq: 0, connecting: false,
   offline: false,
   gen: 0 /* generazione: gli eventi di tentativi vecchi si ignorano */
@@ -107,7 +107,12 @@ function joinStop(message, isErr){
   if(btn) btn.disabled = false;
   joinStatus(message, isErr ? "err" : "");
 }
-function joinScheduleReconnect(reason){
+function joinScheduleReconnect(reason, phase){
+  /* La strategia ICE avanza solo su evidenza ICE/canale: un timeout
+     broker o un DM non trovato non devono bruciare il tentativo
+     relay forzato. */
+  if(BraciereSessionCore.modeAdvancesOnPhase(phase))
+    joinState.modeAttempts++;
   if(joinState.stopped) return;
   joinState.welcomed = false;
   joinState.connecting = false;
@@ -125,7 +130,8 @@ function joinScheduleReconnect(reason){
     1000 * Math.pow(2, Math.min(joinState.attempts - 1, 5))) +
     Math.floor(Math.random() * 700);
   var secs = Math.max(1, Math.round(delay / 1000));
-  var nextMode = SESSION_ICE_MODES[joinState.attempts % 3];
+  var nextMode = SESSION_ICE_MODES[
+    BraciereSessionCore.playerModeForAttempt(joinState.modeAttempts)];
   if(joinState.screen && !$("#playerWindow").hidden){
     joinPill("Collegamento perso: riprovo tra " + secs + " s", "off");
   }else{
@@ -153,9 +159,10 @@ function joinConnect(){
   }
   joinState.connecting = true;
   var gen = ++joinState.gen;
-  /* strategia che cambia a ogni tentativo: normale -> relay
-     forzato (CGNAT mobile) -> predefinita PeerJS -> di nuovo… */
-  var mode = joinState.attempts % 3;
+  /* strategia: normale -> relay forzato (CGNAT mobile) -> ultimo
+     tentativo; avanza solo quando l'ICE fallisce davvero */
+  var mode = BraciereSessionCore.playerModeForAttempt(
+    joinState.modeAttempts);
   joinState.mode = mode;
   /* chiudi il tentativo precedente: niente peer/connessioni zombie
      i cui eventi tardivi disturbino quello nuovo */
@@ -164,6 +171,7 @@ function joinConnect(){
   joinState.conn = null;
   joinState.peer = null;
   if(joinState.attempts === 0) sessionDiagReset("giocatore");
+  sessionDiagAttempt("giocatore", joinState.attempts + 1, mode);
   sessionDiagLog("giocatore", "Tentativo " + (joinState.attempts + 1) +
     ", strategia ICE «" + SESSION_ICE_MODES[mode] + "».");
   if(!joinState.welcomed)
@@ -174,8 +182,8 @@ function joinConnect(){
   .then(function(res){
     if(joinState.stopped || gen !== joinState.gen) return;
     var dmPeerId = res[0], options = res[1];
-    sessionDiagLog("giocatore", "Cerco il DM con id " +
-      dmPeerId.slice(0, 18) + "… (derivato dal codice).");
+    sessionDiagLog("giocatore",
+      "Cerco il DM con id derivato dal codice.");
     var peer;
     try{
       peer = new window.Peer(
@@ -200,16 +208,21 @@ function joinConnect(){
       timers.forEach(clearTimeout);
       timers = [];
     };
-    var fail = function(reason, diagMsg){
+    var fail = function(reason, diagMsg, failPhase){
       if(settled || gen !== joinState.gen) return;
       settled = true;
       clearTimers();
+      var ph = failPhase || phase;
+      sessionDiagFail("giocatore",
+        ph === "welcome" ? "hello" : ph,
+        ph === "broker" ? "broker-timeout" : ph,
+        diagMsg || reason);
       sessionDiagLog("giocatore", diagMsg || reason);
       try{ peer.destroy(); }catch(e){}
       if(joinState.peer === peer) joinState.peer = null;
       joinState.conn = null;
       joinState.connecting = false;
-      joinScheduleReconnect(reason);
+      joinScheduleReconnect(reason, ph);
     };
     /* fase 1: registrazione sul broker entro 10s */
     later(function(){
@@ -222,6 +235,10 @@ function joinConnect(){
       if(gen !== joinState.gen || settled) return;
       clearTimers();
       phase = "ice";
+      sessionDiagMark("giocatore", "broker", "ok",
+        "Servizio di incontro raggiunto.");
+      sessionDiagMark("giocatore", "id", "in-corso",
+        "DM cercato con il codice…");
       sessionDiagLog("giocatore", "Broker raggiunto: chiamo il DM, " +
         "negozio la strada di rete (ICE, strategia «" +
         SESSION_ICE_MODES[mode] + "»)…");
@@ -236,7 +253,8 @@ function joinConnect(){
         fail("Le due reti non si raggiungono con questa strategia " +
           "(NAT/CGNAT): riprovo subito con un'altra" +
           (mode === 0 ? " (relay forzato)" : "") + ".",
-          "ICE " + why + ": cambio strategia senza aspettare il timeout.");
+          "ICE " + why + ": cambio strategia senza aspettare il timeout.",
+          "ice");
       });
       /* fase 2/3: canale dati aperto entro 25s (ICE/NAT) */
       later(function(){
@@ -251,6 +269,11 @@ function joinConnect(){
         if(gen !== joinState.gen || settled) return;
         clearTimers();
         phase = "welcome";
+        sessionDiagMark("giocatore", "id", "ok", "DM trovato.");
+        sessionDiagMark("giocatore", "canale", "ok",
+          "Canale dati aperto.");
+        sessionDiagMark("giocatore", "ice", "ok",
+          "Strada di rete trovata (canale aperto).");
         sessionDiagLog("giocatore", "Canale dati aperto: invio " +
           "hello, aspetto il benvenuto del DM (max 10s).");
         if(!joinState.welcomed)
@@ -280,6 +303,8 @@ function joinConnect(){
           joinState.welcomed = true;
           joinState.connecting = false;
           joinState.attempts = 0;
+          sessionDiagMark("giocatore", "hello", "ok",
+            "Benvenuto del DM ricevuto: sei dentro.");
           sessionDiagLog("giocatore", "Benvenuto del DM ricevuto: " +
             "sei dentro (strategia «" + SESSION_ICE_MODES[mode] + "»).");
           joinShowScreen();
@@ -334,6 +359,10 @@ function joinConnect(){
         }else if(data.t === "reject"){
           settled = true;
           clearTimers();
+          sessionDiagFail("giocatore", "hello",
+            data.reason === "pieno" ? "pieno" : "codice",
+            "Il DM ha rifiutato: " +
+            (data.reason || "motivo non detto") + ".");
           sessionDiagLog("giocatore", "Il DM ha rifiutato: " +
             (data.reason || "motivo non detto") + ".");
           if(data.reason === "codice")
@@ -347,6 +376,8 @@ function joinConnect(){
         }else if(data.t === "kicked"){
           settled = true;
           clearTimers();
+          sessionDiagFail("giocatore", "hello", "kicked",
+            "Espulso dal DM.");
           sessionDiagLog("giocatore", "Espulso dal DM.");
           joinStop("Sei stato espulso dalla sessione dal DM.", true);
         }else if(data.t === "closed"){
@@ -396,6 +427,8 @@ function joinConnect(){
         try{ peer.destroy(); }catch(e){}
         if(joinState.peer === peer) joinState.peer = null;
         joinState.connecting = false;
+        sessionDiagFail("giocatore", "id", "peer-unavailable",
+          "Sessione non trovata sul servizio di incontro.");
         if(joinState.attempts >= 8 && !joinState.lastSnap){
           joinStop("Sessione non trovata: codice sbagliato, oppure il " +
             "DM non ha ancora avviato la sessione (o l'ha chiusa). " +
@@ -404,7 +437,7 @@ function joinConnect(){
             "apri «Diagnostica collegamento» e copia il log.", true);
         }else{
           joinScheduleReconnect("Sessione non trovata: codice " +
-            "sbagliato, DM offline o versione diversa.");
+            "sbagliato, DM offline o versione diversa.", "broker");
         }
         return;
       }
@@ -461,6 +494,7 @@ function initJoinMode(){
       return;
     }
     joinState.attempts = 0;
+    joinState.modeAttempts = 0;
     clearTimeout(joinState.reconnectTimer);
     sessionDiagLog("giocatore", "Connessione internet ripristinata: " +
       "avvio subito un nuovo tentativo.");
@@ -473,6 +507,21 @@ function initJoinMode(){
   }catch(e){}
   var urlCode = joinCodeFromUrl();
   if(urlCode) codeInp.value = sessionFormatCode(urlCode);
+  /* Relay portato dal QR/link invito (#join=CODICE&relay=…): si
+     salva da solo, il giocatore non deve incollare nulla. */
+  try{
+    var invite = BraciereSessionCore.parseInvite(
+      window.location.href || "");
+    if(invite.relay &&
+       BraciereSessionCore.applyInviteRelay(
+         window.localStorage, invite.relay)){
+      sessionTurnCache = { at: 0, servers: null };
+      sessionDiagLog("giocatore",
+        "Relay per rete mobile ricevuto dal link invito e salvato.");
+      if(window.Braciere30H && window.Braciere30H.refresh)
+        window.Braciere30H.refresh();
+    }
+  }catch(e){}
   $("#playerWindow").hidden = true;
   $("#joinScreen").hidden = false;
   codeInp.addEventListener("input", function(){
@@ -506,6 +555,7 @@ function initJoinMode(){
     joinState.code = code;
     joinState.stopped = false;
     joinState.attempts = 0;
+    joinState.modeAttempts = 0;
     joinState.lastSeq = 0;
     $("#joinBtn").disabled = true;
     joinConnect();

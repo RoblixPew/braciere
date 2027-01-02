@@ -19,7 +19,40 @@ function sliceText(v, n){
 }
 /* Tetti runtime = tetti sanitize: mai dati che spariscono al reload */
 var CAPS = { characters:24, monsters:200, npcs:200, maps:40, templates:60, dmPins:200,
-             drawing:600, diceCustom:40, initiative:144, attacks:12, diary:500, handouts:60 , tables:60, homebrewSpells:200 };
+             /* 4.3: drawing = proiezione del piano attivo; tetto per piano
+                allineato a Scene43.CAPS.elementsPerFloor (città 30 case
+                materializzata non deve perdere elementi al reload) */
+             drawing:4000, diceCustom:40, initiative:144, attacks:12, diary:500, handouts:60 , tables:60, homebrewSpells:200,
+             sceneFloors:96, sceneStructures:160, sceneElementsPerFloor:4000,
+             sceneElementsTotal:24000 };
+/* 4.3: token.loc validato anche senza scene43.js caricato (ordine
+   include libero); se Scene43 c'è, la sua è la fonte canonica. */
+function sanitizeTokenLoc43(raw, fallback){
+  if(typeof Scene43 !== "undefined" && Scene43.sanitizeTokenLoc)
+    return Scene43.sanitizeTokenLoc(raw, fallback);
+  var f = fallback || {};
+  var id = function(v){
+    return typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : null;
+  };
+  return {
+    mapId: id(raw && raw.mapId) || id(f.mapId) || null,
+    floorId: id(raw && raw.floorId) || id(f.floorId) || "esterno",
+    x: clamp(numField(raw && raw.x, numField(f.x, 0)), -4000, 12000),
+    y: clamp(numField(raw && raw.y, numField(f.y, 0)), -4000, 12000),
+    rot: ((numField(raw && raw.rot, numField(f.rot, 0)) % 360) + 360) % 360,
+    scalePct: clamp(numField(raw && raw.scalePct, numField(f.scalePct, 100)), 40, 300)
+  };
+}
+/* 4.3: garantisce entry.scene (migrazione da drawing se assente) e lo
+   specchio entry.map.scene, che sopravvive a sanitizeMapEntry finché
+   il coordinatore non aggiunge entry.scene lì (vedi report 4.3). */
+function ensureEntryScene43(entry){
+  if(!entry || typeof entry !== "object") return null;
+  if(typeof Scene43 === "undefined" || !Scene43.migrateEntryScene) return null;
+  entry.scene = Scene43.migrateEntryScene(entry);
+  if(entry.map && typeof entry.map === "object") entry.map.scene = entry.scene;
+  return entry.scene;
+}
 function capReached(list, cap, what){
   if(list.length < cap) return false;
   if(typeof showGlobalToast === "function")
@@ -51,6 +84,15 @@ function sanitizeLook3d(raw){
       var v = col(raw.colors[k]); if(v) cols[k] = v;
     });
     if(Object.keys(cols).length) out.colors = cols;
+  }
+  if(raw.aura && typeof raw.aura === "object" &&
+     ["anello","fiamme","freddo","veleno","sacro","ombra","arcano"]
+       .indexOf(raw.aura.kind) >= 0){
+    var inten = parseFloat(raw.aura.intensity);
+    out.aura = { kind: raw.aura.kind,
+      color: col(raw.aura.color) || "#ffb042",
+      intensity: isFinite(inten)
+        ? clamp(inten > 1 ? inten / 100 : inten, 0, 1) : .7 };
   }
   return Object.keys(out).length ? out : undefined;
 }
@@ -119,10 +161,19 @@ function sanitizeCharacter(c, i){
     visible: c.visible !== false,
     conc: String(c.conc || "").slice(0, 80), /* concentrazione attiva */
     look3d: sanitizeLook3d(c.look3d),
-    token:{ x:isFinite((c.token||{}).x) ? clamp(+c.token.x,-200,8200) : WORLD.w/2,
-            y:isFinite((c.token||{}).y) ? clamp(+c.token.y,-200,8200) : WORLD.h/2,
-            rot:((numField((c.token||{}).rot,0)%360)+360)%360,
-            scalePct:clamp(numField((c.token||{}).scalePct,100),40,300) }
+    token:(function(){
+      var t = (c.token && typeof c.token === "object") ? c.token : {};
+      var tok = { x:isFinite(t.x) ? clamp(+t.x,-200,8200) : WORLD.w/2,
+            y:isFinite(t.y) ? clamp(+t.y,-200,8200) : WORLD.h/2,
+            rot:((numField(t.rot,0)%360)+360)%360,
+            scalePct:clamp(numField(t.scalePct,100),40,300) };
+      /* 4.3: posizione canonica token.loc {mapId,floorId,x,y,rot,scalePct};
+         x/y sopra restano specchi canvas per il rendering legacy.
+         Campagne 4.2.1 senza loc: migrazione a piano esterno, la mappa
+         la assegna il tavolo (currentMapId) alla prima sincronizzazione. */
+      tok.loc = sanitizeTokenLoc43(t.loc, tok);
+      return tok;
+    })()
   };
   STATS.forEach(function(s){
     out.stats[s.k] = clamp(intOr((c.stats||{})[s.k], 10), 1, 30);
@@ -141,7 +192,7 @@ var OBJECT_KINDS = ["torcia","tavolo","cassa","scala","trappola","altare",
 function sanitizeDrawing(raw){
   var out = { objects: [] };
   if(!raw || !Array.isArray(raw.objects)) return out;
-  raw.objects.slice(0,600).forEach(function(o){
+  raw.objects.slice(0,CAPS.drawing).forEach(function(o){
     if(!o || DRAW_TYPES.indexOf(o.type) < 0) return;
     var num = function(v, d){ return isFinite(v) ? clamp(+v, -4000, 12000) : d; };
     var obj = { id: typeof o.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(o.id) ? o.id : uid(),
@@ -182,9 +233,38 @@ function sanitizeDrawing(raw){
         if(!obj.text.trim()) return;
       }
     }
+    /* 4.3: campi scena nella proiezione del piano (portale/piano/
+       struttura/stanza): sopravvivono a undo editor e reload. */
+    if(o.portal && typeof o.portal === "object" &&
+       ["porta","scala","cancello","segreta"].indexOf(o.portal.kind) >= 0){
+      var por = { kind:o.portal.kind,
+        x:clamp(isFinite(o.portal.x) ? +o.portal.x : 0, -4000, 12000),
+        y:clamp(isFinite(o.portal.y) ? +o.portal.y : 0, -4000, 12000),
+        open:o.portal.open === true };
+      if(typeof o.portal.toMapId === "string" &&
+         /^[A-Za-z0-9_-]{1,64}$/.test(o.portal.toMapId)) por.toMapId = o.portal.toMapId;
+      if(typeof o.portal.toFloorId === "string" &&
+         /^[A-Za-z0-9_-]{1,64}$/.test(o.portal.toFloorId)) por.toFloorId = o.portal.toFloorId;
+      if(o.portal.locked === true) por.locked = true;
+      if(o.portal.secret === true) por.secret = true;
+      if(o.portal.label) por.label = String(o.portal.label).slice(0,60);
+      obj.portal = por;
+    }
+    ["floorId","structureId"].forEach(function(k){
+      if(typeof o[k] === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(o[k])) obj[k] = o[k];
+    });
+    if(["stanza","corridoio","strada","acqua","muro","porta","portale",
+        "finestra","struttura","oggetto","etichetta"].indexOf(o.sceneKind) >= 0)
+      obj.sceneKind = o.sceneKind;
+    if(o.room && typeof o.room === "object")
+      obj.room = { name:String(o.room.name || "Stanza").slice(0,60),
+                   purpose:String(o.room.purpose || "").slice(0,40) };
+    if(o.label) obj.label = String(o.label).slice(0,60);
+    if(o.secret === true && o.type !== "etichetta") obj.secret = true;
+    if(o.hidden === true) obj.hidden = true;
     /* 3.2: campi costruzione 3D opzionali. Assenti nei vecchi file
        (restano identici); valori fuori range scartati, mai bloccanti. */
-    if(o.type === "oggetto" || o.type === "porta" || o.type === "muro"){
+    if(o.type === "oggetto" || o.type === "porta" || o.type === "muro" || o.type === "stanza"){
       if(isFinite(o.rot)) obj.rot = ((Math.round(+o.rot) % 360) + 360) % 360;
       if(isFinite(o.lvl)) obj.lvl = clamp(Math.round(+o.lvl * 2) / 2, -1, 8);
       if(typeof o.col === "string" && /^#[0-9a-f]{6}$/i.test(o.col))
@@ -211,6 +291,14 @@ function sanitizeMap(raw, fallback){
     h: clamp(+raw.h || WORLD.h, 100, 8000)
   };
   if(m.type !== "image"){ m.image = ""; }
+  /* 4.3: specchio della scena v2 (fonte canonica entry.scene; questo
+     mirror fa sopravvivere la scena a sanitizeMapEntry, che ancora
+     non copia entry.scene: integrazione segnalata al coordinatore).
+     Validata da Scene43: mai oggetti liberi in campagna. */
+  if(raw.scene && typeof Scene43 !== "undefined" && Scene43.sanitizeScene){
+    var sc = Scene43.sanitizeScene(raw.scene);
+    if(sc) m.scene = sc;
+  }
   return m;
 }
 function sanitizeInitiative(raw, characters, creatures){

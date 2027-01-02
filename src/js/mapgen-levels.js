@@ -1,5 +1,5 @@
 
-/* Braciere 3.0 slice-b.js */
+/* Braciere 4.3.0 — preset su scena a piani (ex slice-b 3.0) */
 /* =====================================================================
    Braciere 3.0 — Slice B: mappe / livelli / luci-visione / animazioni
    pedine / effetti magie / temi-skin / accessibilità.
@@ -17,7 +17,9 @@
 
   var LS_KEY = "braciere-30-slice-b-v1";
   var SKINS = ["nessuno", "braciere", "ghiaccio", "arcano", "pergamena", "oled"];
-  var MAP_KINDS = ["dungeon", "citta", "natura", "isola"];
+  var MAP_KINDS = ["dungeon", "citta", "villaggio", "porto", "natura",
+    "isola", "accampamento", "casa", "taverna", "tempio", "torre",
+    "bottega", "rovina", "fortezza"];
   var FX_KINDS = ["fuoco", "fulmine", "gelo"];
   var FX_SHAPES = ["cerchio", "cono", "linea"];
   var VISION_MODES = ["spento", "torce", "scurovisione", "notte"];
@@ -452,315 +454,135 @@
       (global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }
 
-  /* ---------------- 9 · generatore mappe avanzato ---------------- */
-  function renderMapCanvas(model) {
+  /* ---------------- 4.3: preset strutturati su scena a piani -------
+     Niente più raster: ogni preset è una entry con entry.scene
+     (Scene43.buildPreset), edifici entranti con interni pigri,
+     dungeon a piani nello stesso modello. L'anteprima canvas qui
+     sotto è solo un disegno della scena, non la mappa salvata. */
+  var lastGenerated = null; /* {preset, model, dataUrl} */
+  function scene43() {
+    return (typeof global.Scene43 !== "undefined" && global.Scene43) || null;
+  }
+  function renderScenePreview(scene) {
+    var scale = Math.min(1, 900 / scene.w);
     var c = document.createElement("canvas");
-    c.width = model.w; c.height = model.h;
+    c.width = Math.round(scene.w * scale); c.height = Math.round(scene.h * scale);
     var x = c.getContext("2d");
-    var rng = mulberry32(model.seed ^ 0x9e3779b9);
-    var W = model.w, H = model.h, i;
-    function noise(n, colors, rMax) {
-      for (var k = 0; k < n; k++) {
-        x.fillStyle = pick(rng, colors);
-        x.beginPath();
-        x.arc(rng() * W, rng() * H, 2 + rng() * rMax, 0, 6.29); x.fill();
-      }
-    }
-    function polyline(pts, width, style, cap) {
-      x.strokeStyle = style; x.lineWidth = width;
-      x.lineJoin = "round"; x.lineCap = cap || "round";
-      x.beginPath(); x.moveTo(pts[0].x, pts[0].y);
-      pts.slice(1).forEach(function (p) { x.lineTo(p.x, p.y); }); x.stroke();
-    }
-    function door(d, wall) {
-      x.save(); x.translate(d.x, d.y); if (!d.horiz) x.rotate(Math.PI / 2);
-      x.fillStyle = wall; x.fillRect(-19, -7, 38, 14);          /* varco nel muro */
-      x.strokeStyle = "#3a2812"; x.lineWidth = 4;
-      x.beginPath(); x.moveTo(-17, 0); x.lineTo(15, -17); x.stroke(); /* anta */
-      x.beginPath(); x.arc(-17, 0, 32, -0.9, 0); x.stroke();        /* arco */
-      if (d.secret) { x.fillStyle = "#7a1f16"; x.font = "bold 20px Georgia,serif";
-        x.fillText("S", -6, 24); }
-      x.restore();
-    }
-    function tree(t, dark, light) {
-      x.fillStyle = "rgba(0,0,0,.22)";
-      x.beginPath(); x.ellipse(t.x + 5, t.y + t.r * .55, t.r, t.r * .42, 0, 0, 6.29); x.fill();
-      x.fillStyle = dark; x.beginPath(); x.arc(t.x, t.y, t.r, 0, 6.29); x.fill();
-      x.fillStyle = light; x.beginPath();
-      x.arc(t.x - t.r * .3, t.y - t.r * .3, t.r * .62, 0, 6.29); x.fill();
-    }
-
-    if (model.kind === "dungeon") {
-      x.fillStyle = "#191410"; x.fillRect(0, 0, W, H);
-      noise(900, ["rgba(255,230,190,.045)", "rgba(0,0,0,.25)"], 26);
-      model.corridors.forEach(function (cor) {
-        polyline(cor.pts, cor.w + 14, "#0d0a07");
-        polyline(cor.pts, cor.w, "#8d7a5c");
+    x.scale(scale, scale);
+    x.fillStyle = scene.base.terrain === "isola" ? "#2e5d7c" : "#3d4a2e";
+    x.fillRect(0, 0, scene.w, scene.h);
+    var line = function (pts, width, style) {
+      x.strokeStyle = style; x.lineWidth = width; x.lineCap = "round";
+      x.beginPath();
+      pts.forEach(function (pt, i) {
+        if (i) x.lineTo(pt[0], pt[1]); else x.moveTo(pt[0], pt[1]);
       });
-      model.rooms.forEach(function (r, idx) {
-        x.save();
-        x.shadowColor = "rgba(0,0,0,.6)"; x.shadowBlur = 22; x.shadowOffsetY = 8;
-        x.fillStyle = "#a8916b";
-        if (r.round) { x.beginPath(); x.ellipse(r.cx, r.cy, r.w / 2, r.h / 2, 0, 0, 6.29); x.fill(); }
-        else x.fillRect(r.x, r.y, r.w, r.h);
-        x.restore();
-        /* lastre del pavimento */
-        x.strokeStyle = "rgba(70,52,30,.35)"; x.lineWidth = 2;
-        x.save(); x.beginPath();
-        if (r.round) x.ellipse(r.cx, r.cy, r.w / 2, r.h / 2, 0, 0, 6.29);
-        else x.rect(r.x, r.y, r.w, r.h);
-        x.clip();
-        for (var gx = r.x; gx < r.x + r.w; gx += 50) {
-          x.beginPath(); x.moveTo(gx, r.y); x.lineTo(gx, r.y + r.h); x.stroke();
+      x.stroke();
+    };
+    scene.elements.filter(function (e) { return e.floorId === "esterno"; })
+      .forEach(function (e) {
+        if (e.kind === "acqua") line(e.points, e.width, e.col || "#2e5d7c");
+        else if (e.kind === "strada" || e.kind === "corridoio")
+          line(e.points, e.width, e.col || "#9a8461");
+        else if (e.kind === "stanza") {
+          x.fillStyle = e.col || "#c9b48a";
+          x.fillRect(e.x, e.y, e.w, e.h);
+        } else if (e.kind === "muro") line(e.points, e.width, "#6e5f4c");
+        else if (e.kind === "oggetto" &&
+                 ["albero", "pino", "palma", "cespuglio"].indexOf(e.objKind) >= 0) {
+          x.fillStyle = "#4d7038";
+          x.beginPath(); x.arc(e.x, e.y, (e.size || 50) / 2, 0, 6.29); x.fill();
         }
-        for (var gy = r.y; gy < r.y + r.h; gy += 50) {
-          x.beginPath(); x.moveTo(r.x, gy); x.lineTo(r.x + r.w, gy); x.stroke();
-        }
-        if (rng() < 0.7) { /* pilastri / detriti */
-          x.fillStyle = "rgba(60,44,26,.55)";
-          x.beginPath(); x.arc(r.cx + (rng() * 90 - 45), r.cy + (rng() * 70 - 35),
-            13 + rng() * 12, 0, 6.29); x.fill();
-        }
-        x.restore();
-        x.strokeStyle = "#241a10"; x.lineWidth = 9;
-        if (r.round) { x.beginPath(); x.ellipse(r.cx, r.cy, r.w / 2, r.h / 2, 0, 0, 6.29); x.stroke(); }
-        else x.strokeRect(r.x, r.y, r.w, r.h);
-        x.fillStyle = "rgba(48,34,18,.85)"; x.font = "bold 24px Georgia,serif";
-        x.fillText(String(idx + 1), r.x + 16, r.y + 34);
       });
-      model.doors.forEach(function (d) { door(d, "#a8916b"); });
-      /* scala d'ingresso */
-      var e = model.entrance;
-      x.strokeStyle = "#3a2812"; x.lineWidth = 5;
-      for (i = 0; i < 5; i++) {
-        x.beginPath(); x.moveTo(e.x - 34 + i * 4, e.y + 42 - i * 13);
-        x.lineTo(e.x + 34 - i * 4, e.y + 42 - i * 13); x.stroke();
-      }
-    } else if (model.kind === "citta") {
-      var g = x.createLinearGradient(0, 0, W, H);
-      g.addColorStop(0, "#c9b586"); g.addColorStop(1, "#b39c68");
-      x.fillStyle = g; x.fillRect(0, 0, W, H);
-      noise(700, ["rgba(90,70,35,.10)", "rgba(255,246,220,.12)"], 20);
-      model.roads.forEach(function (r) { polyline(r.pts, r.w, "#9a8461", "butt"); });
-      model.roads.forEach(function (r) {
-        x.setLineDash([16, 14]); polyline(r.pts, 3, "rgba(70,52,30,.5)"); x.setLineDash([]);
-      });
-      if (model.plaza) {
-        x.fillStyle = "#bfa878"; x.beginPath();
-        x.arc(model.plaza.x, model.plaza.y, model.plaza.r, 0, 6.29); x.fill();
-        x.strokeStyle = "#7d6540"; x.lineWidth = 6; x.stroke();
-        x.fillStyle = "#5f93a8"; x.beginPath();
-        x.arc(model.plaza.x, model.plaza.y, 30, 0, 6.29); x.fill(); /* fontana */
-        x.strokeStyle = "#46616e"; x.stroke();
-      }
-      model.buildings.forEach(function (b) {
-        x.save(); x.shadowColor = "rgba(40,26,10,.45)"; x.shadowBlur = 14;
-        x.shadowOffsetX = 7; x.shadowOffsetY = 9;
-        x.fillStyle = "#e3d3ab"; x.fillRect(b.x, b.y, b.w, b.h); x.restore();
-        x.fillStyle = b.roof;
-        x.beginPath(); /* tetto a falde */
-        x.moveTo(b.x + 5, b.y + b.h - 5); x.lineTo(b.cx, b.y + 6);
-        x.lineTo(b.x + b.w - 5, b.y + b.h - 5); x.closePath(); x.fill();
-        x.strokeStyle = "rgba(40,24,10,.65)"; x.lineWidth = 4;
-        x.strokeRect(b.x, b.y, b.w, b.h);
-        x.beginPath(); x.moveTo(b.x + 5, b.cy); x.lineTo(b.x + b.w - 5, b.cy); x.stroke();
-      });
-      model.doors.forEach(function (d) { door(d, "#e3d3ab"); });
-      model.trees.forEach(function (t) { tree(t, "#4d7038", "#6d9a4c"); });
-      x.strokeStyle = "#6b5636"; x.lineWidth = 16; x.strokeRect(8, 8, W - 16, H - 16);
-    } else if (model.kind === "isola") {
-      var sea = x.createLinearGradient(0, 0, W, H);
-      sea.addColorStop(0, "#235b78"); sea.addColorStop(0.55, "#2f7f9c");
-      sea.addColorStop(1, "#19465f");
-      x.fillStyle = sea; x.fillRect(0, 0, W, H);
-      /* onde e riflessi */
-      x.strokeStyle = "rgba(235,250,255,.22)"; x.lineWidth = 3;
-      for (i = 0; i < 42; i++) {
-        var wx = rng() * W, wy = rng() * H, wl = 24 + rng() * 56;
-        x.beginPath(); x.moveTo(wx, wy);
-        x.quadraticCurveTo(wx + wl / 2, wy - 7, wx + wl, wy);
-        x.stroke();
-      }
-      var isl = model.island || { cx: W / 2, cy: H / 2, rx: W * 0.36, ry: H * 0.34, beach: 0.15 };
-      /* spiaggia */
-      x.save();
-      x.shadowColor = "rgba(0,20,30,.55)"; x.shadowBlur = 38; x.shadowOffsetY = 16;
-      x.fillStyle = "#e2cf98";
-      x.beginPath(); x.ellipse(isl.cx, isl.cy, isl.rx, isl.ry, 0, 0, 6.29); x.fill();
-      x.restore();
-      /* fascia di battigia */
-      x.strokeStyle = "rgba(255,250,230,.75)"; x.lineWidth = 12;
-      x.beginPath(); x.ellipse(isl.cx, isl.cy, isl.rx + 12, isl.ry + 12, 0, 0, 6.29); x.stroke();
-      /* entroterra verde */
-      var bl = 1 - (isl.beach || 0.14);
-      x.fillStyle = "#5d8a45";
-      x.beginPath(); x.ellipse(isl.cx, isl.cy, isl.rx * bl, isl.ry * bl, 0, 0, 6.29); x.fill();
-      x.fillStyle = "rgba(125,170,84,.55)";
-      x.beginPath(); x.ellipse(isl.cx - isl.rx * 0.1, isl.cy - isl.ry * 0.12,
-        isl.rx * bl * 0.55, isl.ry * bl * 0.5, 0, 0, 6.29); x.fill();
-      noise(500, ["rgba(30,60,22,.14)", "rgba(190,225,140,.12)", "rgba(110,85,40,.11)"], 24);
-      /* sentieri */
-      (Array.isArray(model.path) ? model.path : []).forEach(function (pp) {
-        var pts = Array.isArray(pp) && pp.length && Array.isArray(pp[0]) ? pp : [pp];
-        if (pts.length < 2) return;
-        polyline(pts, 26, "rgba(176,146,94,.85)");
-        polyline(pts, 15, "#d0b27b");
-      });
-      if (model.plaza) {
-        x.fillStyle = "#c2a875"; x.beginPath();
-        x.arc(model.plaza.x, model.plaza.y, model.plaza.r, 0, 6.29); x.fill();
-        x.strokeStyle = "#7d6540"; x.lineWidth = 5; x.stroke();
-      }
-      model.buildings.forEach(function (b) {
-        x.save(); x.shadowColor = "rgba(20,30,20,.45)"; x.shadowBlur = 12;
-        x.shadowOffsetX = 5; x.shadowOffsetY = 7;
-        x.fillStyle = "#ead9af"; x.fillRect(b.x, b.y, b.w, b.h); x.restore();
-        x.fillStyle = b.roof;
-        x.beginPath(); x.moveTo(b.x + 4, b.y + b.h - 4);
-        x.lineTo(b.cx, b.y + 5); x.lineTo(b.x + b.w - 4, b.y + b.h - 4);
-        x.closePath(); x.fill();
-        x.strokeStyle = "rgba(50,34,14,.6)"; x.lineWidth = 3;
-        x.strokeRect(b.x, b.y, b.w, b.h);
-      });
-      model.doors.forEach(function (d) { door(d, "#ead9af"); });
-      model.rooms.forEach(function (r) {
-        x.fillStyle = "#b7a888"; x.fillRect(r.x, r.y, r.w, r.h);
-        x.strokeStyle = "#5d4f38"; x.lineWidth = 7; x.strokeRect(r.x, r.y, r.w, r.h);
-      });
-      model.rocks.forEach(function (r) {
-        x.save(); x.translate(r.x, r.y); x.rotate(r.rot);
-        x.fillStyle = "#8b8d84"; x.beginPath();
-        x.ellipse(0, 0, r.r, r.r * .72, 0, 0, 6.29); x.fill();
-        x.restore();
-      });
-      model.trees.forEach(function (t) {
-        if (t.palm) {
-          x.fillStyle = "rgba(0,0,0,.2)"; x.beginPath();
-          x.ellipse(t.x + 4, t.y + t.r * .5, t.r, t.r * .35, 0, 0, 6.29); x.fill();
-          x.strokeStyle = "#7a5b32"; x.lineWidth = 7; x.beginPath();
-          x.moveTo(t.x, t.y + t.r * .5); x.lineTo(t.x, t.y - t.r * .25); x.stroke();
-          x.fillStyle = "#3d7a3d";
-          for (var q = 0; q < 6; q++) {
-            var aq = q * Math.PI / 3;
-            x.beginPath(); x.moveTo(t.x, t.y - t.r * .25);
-            x.quadraticCurveTo(t.x + Math.cos(aq) * t.r, t.y - Math.sin(aq) * t.r * .8,
-              t.x + Math.cos(aq) * t.r * 1.35, t.y - Math.sin(aq) * t.r * .55);
-            x.lineWidth = 8; x.strokeStyle = "#3d7a3d"; x.stroke();
-          }
-        } else tree(t, "#2f6a2e", "#4e8f40");
-      });
-      /* molo accanto al centro */
-      x.strokeStyle = "#8a6a3f"; x.lineWidth = 16;
-      x.beginPath(); x.moveTo(isl.cx + isl.rx * 0.62, isl.cy + 20);
-      x.lineTo(Math.min(W - 20, isl.cx + isl.rx + 120), isl.cy + 26); x.stroke();
-      x.strokeStyle = "#d9c08a"; x.lineWidth = 6;
-      x.beginPath(); x.moveTo(isl.cx + isl.rx * 0.62, isl.cy + 20);
-      x.lineTo(Math.min(W - 20, isl.cx + isl.rx + 120), isl.cy + 26); x.stroke();
-    } else {
-      var gg = x.createLinearGradient(0, 0, W, H);
-      gg.addColorStop(0, "#6f9450"); gg.addColorStop(1, "#476b34");
-      x.fillStyle = gg; x.fillRect(0, 0, W, H);
-      noise(1100, ["rgba(30,60,22,.16)", "rgba(190,225,140,.13)", "rgba(90,70,35,.10)"], 30);
-      if (model.plaza) {
-        x.fillStyle = "#93ad62"; x.beginPath();
-        x.ellipse(model.plaza.x, model.plaza.y, model.plaza.r * 1.25, model.plaza.r, 0, 0, 6.29);
-        x.fill();
-      }
-      polyline(model.path, 34, "rgba(166,134,84,.9)");
-      polyline(model.path, 22, "#bfa06e");
-      polyline(model.river, 74, "#3d6f8a");
-      polyline(model.river, 56, "#5d97b5");
-      x.strokeStyle = "rgba(240,252,255,.55)"; x.lineWidth = 4; x.setLineDash([26, 30]);
-      x.beginPath(); x.moveTo(model.river[0].x, model.river[0].y);
-      model.river.slice(1).forEach(function (p) { x.lineTo(p.x, p.y); }); x.stroke();
-      x.setLineDash([]);
-      model.rooms.forEach(function (r) { /* rovine */
-        x.fillStyle = "#b7a888"; x.fillRect(r.x, r.y, r.w, r.h);
-        x.strokeStyle = "#5d4f38"; x.lineWidth = 8; x.strokeRect(r.x, r.y, r.w, r.h);
-        x.fillStyle = "rgba(70,58,40,.5)";
-        x.fillRect(r.x + r.w * .2, r.y + r.h * .3, r.w * .25, 12);
-        x.fillRect(r.x + r.w * .6, r.y + r.h * .65, r.w * .3, 12);
-      });
-      model.rocks.forEach(function (r) {
-        x.save(); x.translate(r.x, r.y); x.rotate(r.rot);
-        x.fillStyle = "#8b8d84"; x.beginPath();
-        x.ellipse(0, 0, r.r, r.r * .72, 0, 0, 6.29); x.fill();
-        x.fillStyle = "#a9aba0"; x.beginPath();
-        x.ellipse(-r.r * .25, -r.r * .25, r.r * .55, r.r * .4, 0, 0, 6.29); x.fill();
-        x.restore();
-      });
-      model.trees.forEach(function (t) { tree(t, "#2f5c2a", "#4d8540"); });
-    }
-    /* cornice + rosa dei venti discreta */
-    x.strokeStyle = "rgba(40,28,16,.85)"; x.lineWidth = 5; x.strokeRect(3, 3, W - 6, H - 6);
-    x.fillStyle = "rgba(40,28,16,.8)"; x.font = "bold 26px Georgia,serif";
-    x.fillText("N ↑", W - 74, 44);
+    scene.structures.forEach(function (st) {
+      x.fillStyle = st.roof.color;
+      x.fillRect(st.x, st.y, st.w, st.h);
+      x.strokeStyle = "#2b1d12"; x.lineWidth = 3;
+      x.strokeRect(st.x, st.y, st.w, st.h);
+      x.fillStyle = "#fff3d6";
+      x.font = "600 26px system-ui, sans-serif";
+      x.textAlign = "center";
+      x.fillText(st.name, st.x + st.w / 2, st.y + st.h / 2, st.w - 8);
+    });
     return c;
   }
-
-  var lastGenerated = null; /* {model, dataUrl} */
   function generateMap(kind, seedText, sizeKey) {
-    var model = buildMapModel(kind, seedText, sizeKey);
-    var canvas = renderMapCanvas(model);
-    /* JPEG: le mappe 2000px in PNG sforano la quota localStorage di save() */
+    var S = scene43();
+    if (!S) { toast("Modello scena 4.3 non caricato.", true); return null; }
+    var preset = S.buildPreset(kind, { seed: seedText, size: sizeKey });
+    var canvas = renderScenePreview(preset.scene);
     var dataUrl = canvas.toDataURL("image/jpeg", 0.88);
-    lastGenerated = { model: model, dataUrl: dataUrl };
+    /* model: compatibilità pannello (nome/dimensioni/conteggi) */
+    var model = { kind: preset.scene.kind, seedText: String(seedText || ""),
+      seed: preset.scene.base.seed, name: preset.name,
+      w: preset.scene.w, h: preset.scene.h,
+      rooms: preset.scene.elements.filter(function (e) { return e.kind === "stanza"; }),
+      buildings: preset.scene.structures,
+      doors: preset.scene.elements.filter(function (e) { return e.portal; }),
+      entrance: preset.entrance };
+    lastGenerated = { preset: preset, model: model, dataUrl: dataUrl };
     return lastGenerated;
+  }
+  function entryFromPreset(preset, kindLabel) {
+    var S = scene43();
+    var scene = preset.scene;
+    var name = (preset.name + (kindLabel ? " · " + kindLabel : "")).slice(0, 80);
+    var entry = {
+      id: makeMapId(), name: name,
+      map: { type: "blank", seed: scene.base.seed, name: name,
+        image: "", w: scene.w, h: scene.h, scene: scene },
+      scene: scene,
+      drawing: S.elementsToDrawing(scene, "esterno"),
+      fog: JSON.parse(JSON.stringify(
+        (S.floorById(scene, "esterno") || {}).fog || { mode: "none", ops: [] })),
+      templates: [], dmPins: [],
+      tokenPositions: nearEntrancePositions(preset.entrance, scene.w, scene.h)
+    };
+    return entry;
+  }
+  function openPresetEntry(entry, toastText) {
+    var st = gameState();
+    if (!Array.isArray(st.maps)) st.maps = [];
+    st.maps.push(entry);
+    if (typeof global.loadMapEntry === "function") {
+      global.loadMapEntry(entry, function () {
+        if (typeof global.save === "function") global.save();
+        if (typeof global.renderLibrary === "function") global.renderLibrary();
+        if (typeof global.publishPlayerSnapshot === "function")
+          try { global.publishPlayerSnapshot(true); } catch (e) {}
+      });
+    }
+    if (toastText) toast(toastText);
+    return entry;
+  }
+  function libraryFull(needed) {
+    var st = gameState();
+    var cap = (global.CAPS && global.CAPS.maps) || 40;
+    if (Array.isArray(st.maps) && st.maps.length + (needed || 1) > cap) {
+      toast("Libreria mappe piena (massimo " + cap + "): eliminane una prima.", true);
+      return true;
+    }
+    return false;
   }
   function applyGeneratedMap(gen) {
     gen = gen || lastGenerated;
     var st = gameState();
-    if (!gen || !st) { toast("Genera prima una mappa 3.0.", true); return false; }
-    var doApply = function () {
-      st.map = { type: "image", seed: gen.model.seed,
-        name: gen.model.name + " (3.0)", image: gen.dataUrl,
-        w: gen.model.w, h: gen.model.h };
-      st.fog = { mode: "none", ops: [] };
-      var ent = gen.model.entrance || { x: gen.model.w / 2, y: gen.model.h / 2 };
-      (st.characters || []).forEach(function (ch, idx) {
-        ch.token = ch.token || {};
-        ch.token.x = clamp(ent.x + (idx - ((st.characters.length - 1) / 2)) * 76, 30, gen.model.w - 30);
-        ch.token.y = clamp(ent.y + 30, 30, gen.model.h - 30);
-      });
-      (st.creatures || []).forEach(function (cr, idx) {
-        cr.token = cr.token || {};
-        cr.token.x = clamp(ent.x + (idx % 5 - 2) * 58, 30, gen.model.w - 30);
-        cr.token.y = clamp(ent.y - 80 - Math.floor(idx / 5) * 58, 30, gen.model.h - 30);
-      });
-      global.mapImg = null;
-      if (typeof global.save === "function") global.save();
-      var done = function () {
-        if (typeof global.refreshAll === "function") global.refreshAll();
-        if (typeof global.fitView === "function") global.fitView();
-        refreshOverlays(true);
-      };
-      if (typeof global.loadMapImage === "function") global.loadMapImage(done);
-      else done();
-      toast("Mappa «" + gen.model.name + "» applicata: " +
-        (gen.model.rooms.length || gen.model.buildings.length) +
-        (gen.model.kind === "citta" ? " edifici" : " stanze") + ", " +
-        gen.model.doors.length + " porte. Seme «" + gen.model.seedText + "».");
-    };
-    var kept = typeof global.preserveCurrentMapInLibrary === "function"
-      ? global.preserveCurrentMapInLibrary() : null;
-    if (kept) { doApply(); return true; }
-    if (typeof global.confirmDialog === "function") {
-      global.confirmDialog("Sostituire la mappa attuale?",
-        "La libreria è piena e la mappa attuale non può essere conservata: applicando la mappa generata, mappa, disegno e nebbia attuali andranno persi.",
-        "Applica mappa").then(function (ok) { if (ok) doApply(); });
-      return true;
+    if (!gen || !gen.preset || !st) {
+      toast("Genera prima un'anteprima.", true); return false;
     }
-    doApply(); return true;
+    if (typeof global.syncLibraryEntry === "function") global.syncLibraryEntry();
+    if (libraryFull(1)) return false;
+    var entry = entryFromPreset(gen.preset, null);
+    openPresetEntry(entry, "«" + gen.preset.name + "» aggiunta alla libreria: " +
+      gen.preset.summary.structures + " edifici entranti, " +
+      gen.preset.summary.floors + " piani. La mappa precedente resta in libreria.");
+    return true;
   }
 
-  /* ---------------- 4.2: preset rapidi, scala e piani collegati ---------------- */
+  /* ---------------- preset rapidi nella barra mappa ---------------- */
   function makeMapId() {
     return "m" + Date.now().toString(36) + "-" +
       Math.random().toString(36).slice(2, 9);
-  }
-  function dataUrlFromModel(model) {
-    var c = renderMapCanvas(model);
-    return c.toDataURL("image/jpeg", 0.86);
   }
   function nearEntrancePositions(ent, mapW, mapH) {
     var st = gameState();
@@ -782,133 +604,45 @@
     });
     return out;
   }
-  /* Genera una singola mappa e la AGGIUNGE alla libreria (la mappa
+  var PRESET_LABELS = { dungeon: "Dungeon", citta: "Città",
+    villaggio: "Villaggio", porto: "Porto", natura: "Natura",
+    isola: "Isola", accampamento: "Accampamento", casa: "Casa",
+    taverna: "Taverna", tempio: "Tempio", torre: "Torre",
+    bottega: "Bottega", rovina: "Rovina", fortezza: "Fortezza" };
+  /* Genera un preset strutturato e lo AGGIUNGE alla libreria (la mappa
      attuale non viene persa: la sua voce resta in libreria). */
   function addPresetToLibrary(kind, sizeKey, seedText) {
     var st = gameState();
-    if (!st) return null;
+    var S = scene43();
+    if (!st || !S) return null;
     var kindOk = MAP_KINDS.indexOf(kind) >= 0 ? kind : "dungeon";
     var seed = String(seedText || ("preset-" + Math.floor(Math.random() * 1e6))).trim();
     if (typeof global.syncLibraryEntry === "function") global.syncLibraryEntry();
-    var cap = (global.CAPS && global.CAPS.maps) || 40;
-    if (Array.isArray(st.maps) && st.maps.length >= cap) {
-      toast("Libreria mappe piena (massimo " + cap + "): eliminane una prima.", true);
-      return null;
-    }
-    var model = buildMapModel(kindOk, seed, sizeKey || "media");
-    var dataUrl = dataUrlFromModel(model);
-    var id = makeMapId();
-    var name = model.name + " · " + { dungeon: "Dungeon", citta: "Città",
-      natura: "Natura", isola: "Isola" }[kindOk];
-    var ent = model.entrance || { x: model.w / 2, y: model.h / 2 };
-    var entry = {
-      id: id, name: name.slice(0, 80),
-      map: { type: "image", seed: model.seed, name: name.slice(0, 80),
-        image: dataUrl, w: model.w, h: model.h },
-      drawing: { objects: [] },
-      fog: { mode: "none", ops: [] },
-      templates: [], dmPins: [],
-      tokenPositions: nearEntrancePositions(ent, model.w, model.h)
-    };
-    if (!Array.isArray(st.maps)) st.maps = [];
-    st.maps.push(entry);
-    if (typeof global.loadMapEntry === "function") {
-      global.loadMapEntry(entry, function () {
-        if (typeof global.save === "function") global.save();
-        if (typeof global.renderLibrary === "function") global.renderLibrary();
-        if (typeof global.publishPlayerSnapshot === "function")
-          try { global.publishPlayerSnapshot(true); } catch (e) {}
-      });
-    }
-    toast("Preset «" + name + "» aggiunto alla libreria e aperto. " +
-      "Seme «" + seed + "»: stesso seme = stessa mappa.");
+    if (libraryFull(1)) return null;
+    var preset = S.buildPreset(kindOk, { seed: seed, size: sizeKey || "media" });
+    var entry = entryFromPreset(preset, PRESET_LABELS[kindOk]);
+    openPresetEntry(entry, "Preset «" + entry.name + "» aggiunto e aperto: " +
+      preset.summary.structures + " edifici entranti (tocca una porta per entrare), " +
+      preset.summary.floors + " piani. Seme «" + seed + "»: stesso seme = stessa mappa.");
     return entry;
   }
-  /* Dungeon a piani: N mappe in libreria, collegate da oggetti scala
-     (clic sulla scala in 2D o 3D per salire/scendere). Le posizioni
-     delle pedine sono ricordate per piano. */
+  /* Dungeon a piani: UNA entry, più floors nello stesso modello scena,
+     scale bidirezionali tra piani (niente più mappe collegate). */
   function addFloorsToLibrary(sizeKey, floors, seedText) {
     var st = gameState();
-    if (!st) return null;
-    floors = clamp(Math.round(floors || 3), 2, 4);
+    var S = scene43();
+    if (!st || !S) return null;
+    floors = clamp(Math.round(floors || 3), 2, 6);
     var seed = String(seedText || ("piani-" + Math.floor(Math.random() * 1e6))).trim();
     if (typeof global.syncLibraryEntry === "function") global.syncLibraryEntry();
-    var cap = (global.CAPS && global.CAPS.maps) || 40;
-    if (!Array.isArray(st.maps)) st.maps = [];
-    if (st.maps.length + floors > cap) {
-      toast("Libreria mappe piena: servono " + floors + " posti liberi (max " +
-        cap + "). Elimina qualche mappa e riprova.", true);
-      return null;
-    }
-    var models = [], entries = [], i;
-    var baseName = null;
-    for (i = 0; i < floors; i++) {
-      var model = buildMapModel("dungeon", seed + "-piano-" + (i + 1), sizeKey || "media");
-      if (!baseName) baseName = model.name;
-      models.push(model);
-      var ent = model.entrance || { x: model.w / 2, y: model.h / 2 };
-      var lastRoom = model.rooms.length ? model.rooms[model.rooms.length - 1] : null;
-      var downPos = lastRoom ? { x: lastRoom.cx, y: lastRoom.cy } :
-        { x: ent.x + 140, y: ent.y + 140 };
-      var upPos = { x: ent.x, y: clamp(ent.y + 72, 40, model.h - 40) };
-      var entryId = makeMapId();
-      entries.push({
-        id: entryId,
-        name: (baseName + " · Piano " + (i + 1)).slice(0, 80),
-        map: {
-          type: "image", seed: model.seed,
-          name: (baseName + " · Piano " + (i + 1)).slice(0, 80),
-          image: dataUrlFromModel(model), w: model.w, h: model.h
-        },
-        drawing: { objects: [] },
-        fog: { mode: "none", ops: [] },
-        templates: [], dmPins: [],
-        tokenPositions: nearEntrancePositions(ent, model.w, model.h),
-        _upPos: i > 0 ? upPos : null,
-        _downPos: i < floors - 1 ? downPos : null
-      });
-    }
-    /* collega le scale dopo che tutti gli id esistono */
-    for (i = 0; i < entries.length; i++) {
-      var e = entries[i], objs = [];
-      if (e._upPos && i > 0) {
-        objs.push({
-          id: "scala-up-" + i, type: "oggetto", kind: "scala",
-          x: Math.round(e._upPos.x), y: Math.round(e._upPos.y),
-          size: 62, col: "#cbb693", mat: "pietra",
-          link: { mapId: entries[i - 1].id, x: entries[i - 1]._downPos ?
-            Math.round(entries[i - 1]._downPos.x) : Math.round(e.map.w / 2),
-            y: entries[i - 1]._downPos ?
-            Math.round(entries[i - 1]._downPos.y) : Math.round(e.map.h / 2),
-            label: "Sali al Piano " + i }
-        });
-      }
-      if (e._downPos && i < entries.length - 1) {
-        objs.push({
-          id: "scala-down-" + i, type: "oggetto", kind: "scala",
-          x: Math.round(e._downPos.x), y: Math.round(e._downPos.y),
-          size: 62, col: "#cbb693", mat: "pietra",
-          link: { mapId: entries[i + 1].id,
-            x: Math.round(entries[i + 1]._upPos ? entries[i + 1]._upPos.x : e.map.w / 2),
-            y: Math.round(entries[i + 1]._upPos ? entries[i + 1]._upPos.y : e.map.h / 2),
-            label: "Scendi al Piano " + (i + 2) }
-        });
-      }
-      e.drawing = { objects: objs };
-      delete e._upPos; delete e._downPos;
-      st.maps.push(e);
-    }
-    if (typeof global.loadMapEntry === "function") {
-      global.loadMapEntry(entries[0], function () {
-        if (typeof global.save === "function") global.save();
-        if (typeof global.renderLibrary === "function") global.renderLibrary();
-        if (typeof global.publishPlayerSnapshot === "function")
-          try { global.publishPlayerSnapshot(true); } catch (err) {}
-      });
-    }
-    toast("Dungeon a piani creato: " + floors + " piani collegati da scale. " +
-      "Clicca una scala sulla mappa per salire o scendere. Seme «" + seed + "».");
-    return entries;
+    if (libraryFull(1)) return null;
+    var preset = S.buildPreset("dungeon",
+      { seed: seed, size: sizeKey || "media", floors: floors });
+    var entry = entryFromPreset(preset, "Dungeon a " + floors + " piani");
+    openPresetEntry(entry, "Dungeon a piani creato: " + floors +
+      " piani sotterranei collegati da scale nella stessa mappa. " +
+      "Tocca una scala per salire o scendere. Seme «" + seed + "».");
+    return [entry];
   }
 
   /* ---------------- 10 · livelli / elevazione a piani ----------------
@@ -1306,17 +1040,24 @@
 
       '<fieldset><legend>9 · Generatore mappe avanzato</legend>' +
         '<div class="b30-row"><label>Tipo <select id="b30GenKind">' +
-          '<option value="dungeon">Dungeon (stanze e porte)</option>' +
-          '<option value="citta">Città (edifici e piazza)</option>' +
+          '<option value="dungeon">Dungeon a piani (stanze, porte, segrete)</option>' +
+          '<option value="citta">Città (edifici entranti e piazza)</option>' +
+          '<option value="villaggio">Villaggio</option>' +
+          '<option value="porto">Porto (molo e magazzini)</option>' +
           '<option value="natura">Natura (fiume e rovine)</option>' +
-          '<option value="isola">Isola (mare, spiaggia e palme)</option></select></label>' +
+          '<option value="isola">Isola (villaggio e rovine)</option>' +
+          '<option value="accampamento">Accampamento</option>' +
+          '<option value="taverna">Taverna multipiano</option>' +
+          '<option value="tempio">Tempio multipiano</option>' +
+          '<option value="torre">Torre multipiano</option>' +
+          '<option value="fortezza">Fortezza</option></select></label>' +
         '<label>Dimensione <select id="b30GenSize">' +
           '<option value="piccola">Piccola</option><option value="media">Media</option>' +
           '<option value="grande">Grande</option></select></label></div>' +
         '<div class="b30-row"><label>Seme <input type="text" id="b30GenSeed" ' +
           'maxlength="40" placeholder="es. cripta-7 (vuoto = casuale)"></label></div>' +
         '<div class="b30-row"><button type="button" class="btn primary" id="b30GenBtn">Genera anteprima</button>' +
-        '<button type="button" class="btn" id="b30GenApply" disabled>Applica come mappa</button>' +
+        '<button type="button" class="btn" id="b30GenApply" disabled>Aggiungi alla libreria</button>' +
         '<button type="button" class="btn" id="b30GenDownload" disabled>Scarica PNG</button></div>' +
         '<img id="b30Preview" alt="Anteprima della mappa generata">' +
         '<p class="b30-hint" id="b30GenInfo" role="status"></p></fieldset>' +
@@ -1609,7 +1350,7 @@
     presetBtn.id = "mapPresetBtn";
     presetBtn.className = "btn";
     presetBtn.textContent = "Preset mappe";
-    presetBtn.title = "Genera una mappa pronta: dungeon, dungeon a piani con scale, isola, città, natura";
+    presetBtn.title = "Genera una mappa pronta a piani: città con edifici entranti, dungeon a piani, porto, isola, taverna…";
     presetBtn.setAttribute("aria-haspopup", "dialog");
     presetBtn.setAttribute("aria-expanded", "false");
     presetBtn.addEventListener("click", function (ev) {
@@ -1636,20 +1377,37 @@
         '<option value="media" selected>Media</option>' +
         '<option value="grande">Grande</option></select></label></div>' +
       '<div class="map-preset-grid">' +
-        '<button type="button" data-map-preset="dungeon"><b>Dungeon</b>' +
-          '<small>Stanze, corridoi e porte</small></button>' +
-        '<button type="button" data-map-preset="isola"><b>Isola</b>' +
-          '<small>Mare, spiaggia, palme e capanne</small></button>' +
         '<button type="button" data-map-preset="citta"><b>Città</b>' +
-          '<small>Strade, edifici e piazza</small></button>' +
+          '<small>Edifici nominati, tocca la porta per entrare</small></button>' +
+        '<button type="button" data-map-preset="villaggio"><b>Villaggio</b>' +
+          '<small>Piazza, taverna, tempio e case</small></button>' +
+        '<button type="button" data-map-preset="porto"><b>Porto</b>' +
+          '<small>Molo, barche, magazzini e faro</small></button>' +
+        '<button type="button" data-map-preset="isola"><b>Isola</b>' +
+          '<small>Villaggio, rovine e palme</small></button>' +
+        '<button type="button" data-map-preset="dungeon"><b>Dungeon</b>' +
+          '<small>Stanze, porte segrete e scale</small></button>' +
         '<button type="button" data-map-preset="natura"><b>Natura</b>' +
           '<small>Fiume, sentieri e rovine</small></button>' +
+        '<button type="button" data-map-preset="accampamento"><b>Accampamento</b>' +
+          '<small>Palizzata, tende e cancello</small></button>' +
+        '<button type="button" data-map-preset="taverna"><b>Taverna</b>' +
+          '<small>Sala, cucina, camere e cantina</small></button>' +
+        '<button type="button" data-map-preset="tempio"><b>Tempio</b>' +
+          '<small>Navata, sagrestia e cripta</small></button>' +
+        '<button type="button" data-map-preset="torre"><b>Torre</b>' +
+          '<small>Studio, biblioteca e osservatorio</small></button>' +
+        '<button type="button" data-map-preset="fortezza"><b>Fortezza</b>' +
+          '<small>Cortile, armeria e prigioni</small></button>' +
+        '<button type="button" data-map-preset="casa"><b>Casa</b>' +
+          '<small>Soggiorno, cucina, camere, cantina</small></button>' +
       '</div>' +
       '<div class="map-preset-row">' +
         '<label>Piani collegati da scale' +
           '<select id="mapPresetFloors"><option value="2">2 piani</option>' +
           '<option value="3" selected>3 piani</option>' +
-          '<option value="4">4 piani</option></select></label>' +
+          '<option value="4">4 piani</option>' +
+          '<option value="5">5 piani</option></select></label>' +
         '<button type="button" class="btn primary" data-map-preset="piani">' +
           'Dungeon a piani</button></div>' +
       '<p class="map-preset-status" id="mapPresetStatus" role="status"></p>';
@@ -1669,7 +1427,7 @@
           var fl = +($("#mapPresetFloors", presetPop).value || 3);
           var res = addFloorsToLibrary(size, fl);
           if (status) status.textContent = res
-            ? "Creati " + res.length + " piani collegati con scale."
+            ? "Dungeon a piani creato nella stessa mappa."
             : "Creazione non riuscita.";
         } else {
           var res2 = addPresetToLibrary(kind, size);
@@ -1725,13 +1483,17 @@
     addPresetToLibrary: addPresetToLibrary,
     addFloorsToLibrary: addFloorsToLibrary,
     generateFloors: function (seedText, sizeKey, floors) {
-      var base = String(seedText || "piani").trim();
-      floors = clamp(Math.round(floors || 3), 2, 4);
-      var out = [];
-      for (var i = 0; i < floors; i++)
-        out.push(buildMapModel("dungeon", base + "-piano-" + (i + 1), sizeKey || "media"));
-      return out;
+      var S = scene43();
+      if (!S) return [];
+      var preset = S.buildPreset("dungeon", { seed: String(seedText || "piani"),
+        size: sizeKey || "media", floors: clamp(Math.round(floors || 3), 2, 6) });
+      return preset.scene.floors.filter(function (f) { return f.level < 0; });
     },
+    buildPreset: function (kind, opts) {
+      var S = scene43();
+      return S ? S.buildPreset(kind, opts) : null;
+    },
+    PRESET_KINDS: MAP_KINDS.slice(),
     getLevel: getLevel, setLevel: setLevel,
     setVision: function (mode) {
       S.vision = VISION_MODES.indexOf(mode) >= 0 ? mode : "spento";

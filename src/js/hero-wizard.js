@@ -261,8 +261,204 @@
         "Conferma salita").then(function(ok){ if(ok) apply(); });
     else apply();
   }
+
+  /* ================= 4.3: personaggio casuale e party =================
+     Generatori puri Scene43 (lucchetti per campo, anteprima, rigenera
+     con seme successivo). Il segreto resta fuori dalla scheda finché
+     il DM non sceglie di annotarlo nelle note. */
+  var randomState = { seed: "eroe-1", current: null, party: null };
+  var LOCK_FIELDS = [
+    ["name", "Nome"], ["speciesId", "Specie"], ["classId", "Classe"],
+    ["background", "Background"], ["stats", "Caratteristiche"],
+    ["equipment", "Equipaggiamento"], ["appearance", "Aspetto"],
+    ["trait", "Tratto"], ["secret", "Segreto (solo DM)"]
+  ];
+  function escHtml(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c];
+    });
+  }
+  function locksFromUi(){
+    var locks = {};
+    var cur = randomState.current;
+    if(!cur) return locks;
+    LOCK_FIELDS.forEach(function(pair){
+      var box = $("#rndLock-" + pair[0]);
+      if(!box || !box.checked) return;
+      var k = pair[0], c = cur.character;
+      if(k === "name") locks.name = c.name;
+      else if(k === "speciesId") locks.speciesId = c.speciesId;
+      else if(k === "classId") locks.classId = c.classId;
+      else if(k === "background") locks.background = c.background;
+      else if(k === "stats") locks.stats = Object.assign({}, c.stats);
+      else if(k === "equipment")
+        locks.equipment = c.inventory.map(function(i){ return i.name; });
+      else locks[k] = cur.extras[k];
+    });
+    return locks;
+  }
+  function renderRandomPreview(){
+    var el = $("#rndPreview");
+    if(!el || !randomState.current) return;
+    var m = randomState.current, c = m.character;
+    var stats = ["FOR","DES","COS","INT","SAG","CAR"].map(function(k){
+      return k + " " + c.stats[k];
+    }).join(" · ");
+    var values = {
+      name: c.name,
+      speciesId: c.speciesId, classId: c.classId,
+      background: c.background, stats: stats,
+      equipment: c.inventory.map(function(i){ return i.name; }).join(", "),
+      appearance: m.extras.appearance, trait: m.extras.trait,
+      secret: m.extras.secret
+    };
+    el.innerHTML = LOCK_FIELDS.map(function(pair){
+      var k = pair[0];
+      var box = $("#rndLock-" + k);
+      var checked = box && box.checked ? " checked" : "";
+      return '<label class="rnd-row"><input type="checkbox" id="rndLock-' + k + '"' +
+        checked + '> <span class="rnd-lock" title="Lucchetto: rigenerando, questo campo resta">🔒</span> ' +
+        "<b>" + pair[1] + ":</b> " + escHtml(values[k]) + "</label>";
+    }).join("") +
+    '<p class="dice-hint">Livello ' + c.level + " · " + c.hpMax +
+    " PV · CA " + c.ac + " · ruolo party: " + escHtml(m.extras.role) +
+    " · seme «" + escHtml(m.seed) + "». Spunta il lucchetto per tenere " +
+    "un campo e rigenera il resto.</p>";
+  }
+  function rollRandomHero(reroll){
+    if(typeof Scene43 === "undefined"){
+      showGlobalToast("Generatore 4.3 non caricato.", true); return;
+    }
+    var locks = reroll ? locksFromUi() : {};
+    if(reroll) randomState.seed = Scene43.rerollSeed(randomState.seed);
+    var level = Math.max(1, Math.min(20, +($("#rndLevel") || {}).value || 1));
+    randomState.current = Scene43.randomCharacter(
+      { seed: randomState.seed, level: level, locks: locks });
+    renderRandomPreview();
+  }
+  function createFromGenerated(member, includeSecret){
+    var raw = JSON.parse(JSON.stringify(member.character));
+    raw.id = uid();
+    if(includeSecret)
+      raw.notes = (raw.notes ? raw.notes + "\n" : "") +
+        "Segreto (DM): " + member.extras.secret + ".";
+    var c = sanitizeCharacter(raw, state.characters.length);
+    state.characters.push(c);
+    return c;
+  }
+  function buildRandomCard(){
+    var pane = $("#charPane");
+    if(!pane || $("#randomHeroCard")) return;
+    var card = document.createElement("div");
+    card.className = "section-card";
+    card.id = "randomHeroCard";
+    card.hidden = true;
+    card.setAttribute("aria-label", "Personaggio casuale e party");
+    card.innerHTML =
+      '<h3 class="section-title" style="margin-top:0">Personaggio casuale ' +
+      '<span class="hint">lucchetti per campo, anteprima e rigenera</span></h3>' +
+      '<div class="field"><label for="rndLevel">Livello</label>' +
+      '<input id="rndLevel" type="number" min="1" max="20" step="1" value="1"></div>' +
+      '<div id="rndPreview" class="rnd-preview"></div>' +
+      '<label class="rnd-row"><input type="checkbox" id="rndSecretNotes"> ' +
+      'Annota il segreto nelle note della scheda (visibile a chi la apre)</label>' +
+      '<div class="attack-actions">' +
+      '<button type="button" class="btn" id="rndRerollBtn">🎲 Rigenera</button>' +
+      '<button type="button" class="btn primary" id="rndCreateBtn">Crea personaggio</button>' +
+      '<button type="button" class="btn" id="rndCancelBtn">Annulla</button></div>' +
+      '<h4 class="section-title">Party bilanciato</h4>' +
+      '<div class="field"><label for="rndPartySize">Quanti eroi</label>' +
+      '<select id="rndPartySize"><option>3</option><option selected>4</option>' +
+      '<option>5</option><option>6</option></select></div>' +
+      '<div id="rndPartyPreview" class="rnd-preview"></div>' +
+      '<div class="attack-actions">' +
+      '<button type="button" class="btn" id="rndPartyRollBtn">🎲 Genera party</button>' +
+      '<button type="button" class="btn primary" id="rndPartyCreateBtn" disabled>Crea tutto il party</button></div>';
+    pane.insertBefore(card, pane.children[1] || null);
+    $("#rndRerollBtn").addEventListener("click", function(){ rollRandomHero(true); });
+    $("#rndLevel").addEventListener("change", function(){ rollRandomHero(false); });
+    $("#rndCancelBtn").addEventListener("click", function(){ card.hidden = true; });
+    $("#rndCreateBtn").addEventListener("click", function(){
+      if(!randomState.current) rollRandomHero(false);
+      if(state.characters.length >= 24){
+        showGlobalToast("Al massimo 24 personaggi.", true); return;
+      }
+      var c = createFromGenerated(randomState.current,
+        $("#rndSecretNotes").checked);
+      state.selectedId = c.id;
+      card.hidden = true;
+      save();
+      if(typeof renderSheet === "function") renderSheet();
+      if(typeof renderTokens === "function") renderTokens();
+      showGlobalToast("«" + c.name + "» creato dal generatore: " + c.cls +
+        " livello " + c.level + ".");
+    });
+    $("#rndPartyRollBtn").addEventListener("click", function(){
+      if(typeof Scene43 === "undefined"){
+        showGlobalToast("Generatore 4.3 non caricato.", true); return;
+      }
+      randomState.seed = Scene43.rerollSeed(randomState.seed);
+      var level = Math.max(1, Math.min(20, +($("#rndLevel") || {}).value || 1));
+      randomState.party = Scene43.randomParty({
+        seed: randomState.seed, size: +$("#rndPartySize").value || 4,
+        level: level });
+      $("#rndPartyPreview").innerHTML = randomState.party.members.map(function(m){
+        var c = m.character;
+        return '<p class="rnd-row"><b>' + escHtml(c.name) + "</b> · " +
+          escHtml(c.cls) + " · " + escHtml(m.extras.role) + " · " +
+          c.hpMax + " PV<br><span class=\"hint\">" +
+          escHtml(m.extras.trait) + "</span></p>";
+      }).join("");
+      $("#rndPartyCreateBtn").disabled = false;
+    });
+    $("#rndPartyCreateBtn").addEventListener("click", function(){
+      var party = randomState.party;
+      if(!party) return;
+      if(state.characters.length + party.members.length > 24){
+        showGlobalToast("Non c'è posto per tutto il party (massimo 24 personaggi).", true);
+        return;
+      }
+      var created = party.members.map(function(m){
+        return createFromGenerated(m, $("#rndSecretNotes").checked);
+      });
+      state.selectedId = created[0].id;
+      card.hidden = true;
+      save();
+      if(typeof renderSheet === "function") renderSheet();
+      if(typeof renderTokens === "function") renderTokens();
+      showGlobalToast("Party creato: " + created.map(function(c){
+        return c.name; }).join(", ") + ".");
+    });
+    rollRandomHero(false);
+  }
+  function bindRandomButton(){
+    var head = $(".char-head");
+    if(head && !$("#randomHeroBtn")){
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn small";
+      btn.id = "randomHeroBtn";
+      btn.textContent = "🎲 Casuale / Party";
+      head.appendChild(btn);
+      btn.addEventListener("click", function(){
+        buildRandomCard();
+        var card = $("#randomHeroCard");
+        if(card){
+          card.hidden = !card.hidden;
+          if(!card.hidden) card.scrollIntoView({ behavior:"smooth", block:"start" });
+        }
+      });
+    }
+  }
+  window.__braciereRandomHero = function(){
+    buildRandomCard();
+    var card = $("#randomHeroCard");
+    if(card) card.hidden = false;
+    return randomState.current;
+  };
+
   window.__braciereLevelUp = levelUp;
-  function init(){ buildForm(); bindButtons(); }
+  function init(){ buildForm(); bindButtons(); bindRandomButton(); }
   if(document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", init);
   else init();

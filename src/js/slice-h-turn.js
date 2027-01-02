@@ -10,14 +10,13 @@
    nell'app/repo: qui vive solo l'URL pubblico del Worker.
 
    Layer additivo: incollare come ultimo <script> prima di </body>.
-   Non modifica sorgente/stato campagna/snapshot. Avvolge:
-   - sessionFetchTurnServers: più endpoint in fallback (primario +
-     riserve), fetch parallela con timeout, cache con scadenza;
-   - sessionPeerOptions: la modalità 2 «predefinita PeerJS» non
-     scarta più l'ICE dedicato (era una trappola su CGNAT: buttava
-     via proprio il relay buono); con relay dedicato attivo i TURN
-     morti noti (OpenRelay/PeerJS) escono dalla lista;
-   - sessionDiagLog: se ICE fallisce e manca il relay, banner chiaro.
+   Non modifica sorgente/stato campagna/snapshot. Le protezioni ICE
+   (fetch endpoint parallela, relay dedicato mai scartato, TURN morti
+   rimossi/declassati) vivono nel nucleo condiviso session-core.js e
+   valgono anche per la pagina Sessione: qui restano solo UI del box
+   relay, test «Prova relay ora» e banner se ICE fallisce senza relay.
+   (I vecchi wrap di sessionFetchTurnServers/sessionPeerOptions erano
+   codice morto: il collegamento reale chiama il core, non loro.)
    UI evidente (non più nascosta nella diagnostica): card in
    Sessione, riga in Impostazioni > Sessione giocatori, box nella
    schermata join. Test relay one-click con verdetto per provider.
@@ -196,37 +195,21 @@ function hIsDeadTurnUrl(u){
 
 /* ---------------- storage endpoint ---------------- */
 function hLoadEndpoints(){
-  var list=[];
   try{
-    var raw=window.localStorage.getItem(H_ENDPOINTS_KEY);
-    if(raw) list=hNormalizeEndpoints(JSON.parse(raw));
-  }catch(e){}
-  if(!list.length){
-    try{
-      var legacy=window.localStorage.getItem(H_LEGACY_KEY);
-      if(legacy) list=hNormalizeEndpoints([legacy]);
-    }catch(e){}
-  }
-  return list;
+    return BraciereSessionCore.turnEndpoints(window.localStorage);
+  }catch(e){ return []; }
 }
 function hSaveEndpoints(list){
-  list=hNormalizeEndpoints(list);
+  var saved=[];
   try{
-    if(list.length){
-      window.localStorage.setItem(H_ENDPOINTS_KEY,JSON.stringify(list));
-      /* compat 2.2.0: il primario resta nella chiave vecchia, così
-         sessionTurnEndpoint()/UI esistenti vedono lo stesso valore */
-      window.localStorage.setItem(H_LEGACY_KEY,list[0]);
-    }else{
-      window.localStorage.removeItem(H_ENDPOINTS_KEY);
-      window.localStorage.removeItem(H_LEGACY_KEY);
-    }
+    saved=BraciereSessionCore.saveTurnEndpoints(
+      window.localStorage,list);
   }catch(e){}
   hCache={at:0,servers:null,expiresAt:0};
   if(typeof sessionTurnCache!=="undefined"){
     try{ sessionTurnCache={at:0,servers:null}; }catch(e){}
   }
-  return list;
+  return saved;
 }
 
 /* ---------------- fetch credenziali multi-provider ---------------- */
@@ -272,103 +255,17 @@ function hFetchOne(endpoint,side){
       throw err;
     });
 }
-/* Tutti gli endpoint in parallelo; vince chi risponde, in ordine di
-   priorità. Se più provider rispondono li uniamo (dedup per URL):
-   ICE sceglie la strada che passa. Fallimento totale = [] con
-   diagnostica chiara, mai blocco del collegamento. */
+/* Fetch credenziali per il collegamento: delegata al nucleo
+   condiviso (endpoint in parallelo, timeout breve, merge dedup,
+   cache con scadenza). Qui resta solo per compatibilità API/test. */
 function hFetchTurnServers(side){
-  var endpoints=hLoadEndpoints();
-  if(!endpoints.length) return Promise.resolve([]);
-  var now=Date.now();
-  if(hCache.servers&&now-hCache.at<H_CACHE_MS&&
-     (!hCache.expiresAt||now<hCache.expiresAt-60000))
-    return Promise.resolve(hCache.servers);
-  var settled=endpoints.map(function(ep){
-    return hFetchOne(ep,side).then(
-      function(ok){ return {ok:true,value:ok}; },
-      function(err){ return {ok:false,error:err,endpoint:ep}; });
-  });
-  return Promise.all(settled).then(function(results){
-    var servers=[], seen={}, expiresAt=0, okCount=0;
-    results.forEach(function(r,i){
-      if(r.ok){
-        okCount++;
-        hDiag(side,"Relay dedicato "+(i+1)+"/"+endpoints.length+
-          " ("+hHostOf(r.value.endpoint)+"): credenziali OK, "+
-          hCoverageText(r.value.cov)+".");
-        if(r.value.expiresAt&&
-           (!expiresAt||r.value.expiresAt<expiresAt))
-          expiresAt=r.value.expiresAt;
-        r.value.servers.forEach(function(srv){
-          var key=(Array.isArray(srv.urls)?srv.urls:[srv.urls])
-            .join("|")+"|"+(srv.username||"");
-          if(seen[key]) return;
-          seen[key]=1; servers.push(srv);
-        });
-      }else{
-        hDiag(side,"Relay dedicato "+(i+1)+"/"+endpoints.length+
-          " ("+hHostOf(r.endpoint)+") non utilizzabile: "+
-          (r.error&&r.error.message?r.error.message:"rete")+
-          (endpoints.length>1?"; provo il provider successivo.":"."));
-      }
-    });
-    if(!okCount){
-      hDiag(side,"Nessun relay dedicato utilizzabile: continuo con "+
-        "STUN + relay gratuiti noti (su rete dati possono non "+
-        "bastare). Usa «Prova relay ora» per il verdetto.");
-      return [];
-    }
-    hCache={at:Date.now(),servers:servers,expiresAt:expiresAt};
-    return servers;
+  return BraciereSessionCore.fetchTurnServers({
+    storage:window.localStorage,
+    fetchFn:function(url,opts){ return window.fetch(url,opts); },
+    cache:hCache,
+    onDiag:function(msg){ hDiag(side,msg); }
   });
 }
-
-/* ---------------- wrap sessione esistente ---------------- */
-try{
-  if(typeof sessionFetchTurnServers==="function"){
-    var hOrigFetch=sessionFetchTurnServers;
-    sessionFetchTurnServers=function(side){
-      if(hLoadEndpoints().length) return hFetchTurnServers(side);
-      return hOrigFetch(side); /* config manuale locale 2.2.0 */
-    };
-  }
-}catch(e){}
-try{
-  if(typeof sessionPeerOptions==="function"){
-    var hOrigOptions=sessionPeerOptions;
-    sessionPeerOptions=function(mode,side){
-      var hasDedicated=hLoadEndpoints().length>0;
-      if(mode===2&&hasDedicated){
-        /* Prima: modalità 2 = default PeerJS, buttava via il relay
-           dedicato proprio quando serviva. Ora: relay forzato con
-           la nostra lista completa. */
-        hDiag(side,"Strategia «predefinita PeerJS» sostituita da "+
-          "relay forzato: hai un relay dedicato impostato e non va "+
-          "scartato su rete mobile.");
-        mode=1;
-      }
-      return hOrigOptions(mode,side).then(function(opts){
-        if(opts&&opts.config&&Array.isArray(opts.config.iceServers)&&
-           hasDedicated){
-          /* Via i TURN morti noti: rallentano la raccolta ICE con
-             errori 701 e non hanno mai dato un candidato relay. */
-          opts.config.iceServers=opts.config.iceServers
-            .map(function(srv){
-              var urls=(Array.isArray(srv.urls)?srv.urls:[srv.urls])
-                .filter(function(u){ return !hIsDeadTurnUrl(u); });
-              if(!urls.length) return null;
-              var copy={urls:urls};
-              if(srv.username) copy.username=srv.username;
-              if(srv.credential) copy.credential=srv.credential;
-              return copy;
-            })
-            .filter(Boolean);
-        }
-        return opts;
-      });
-    };
-  }
-}catch(e){}
 
 /* ---------------- test relay one-click ---------------- */
 function hGatherRelay(iceServers,label){
@@ -585,6 +482,8 @@ function hBuildPanel(context){
   var card=hEl("div","h30-card");
   card.setAttribute("data-h30-panel",context);
   var title=hEl("h4",null,
+    (typeof BraciereSessionCore!=="undefined" &&
+     BraciereSessionCore.RELAY_LABEL) ||
     "Relay per rete mobile (consigliato per giocare da telefono)");
   var pill=hEl("span","h30-pill warn","");
   var intro=hEl("p","h30-small",
@@ -592,8 +491,9 @@ function hBuildPanel(context){
     "aprirsi (diagnosi reale: relay gratuiti morti, solo host/srflx). "+
     "Incolla l'indirizzo HTTPS del tuo Worker che fornisce "+
     "credenziali TURN temporanee (Cloudflare: 1000 GB/mese gratis; "+
-    "guida passo-passo in setup-cloudflare-it.md). Va impostato su "+
-    "DM e telefoni dei giocatori. Nessuna chiave va incollata qui: "+
+    "guida passo-passo in setup-cloudflare-it.md). Impostalo sul DM: "+
+    "il QR/link invito lo porta già ai telefoni dei giocatori. "+
+    "Nessuna chiave va incollata qui: "+
     "solo l'URL pubblico, es. https://braciere-relay.TUO-NOME."+
     "workers.dev/credenziali-turn");
   card.appendChild(title); card.appendChild(pill);
@@ -703,9 +603,10 @@ function hBuildPanel(context){
     var eps=hLoadEndpoints();
     var text=eps.length?
       "Per entrare nella sessione Braciere da rete mobile: apri il "+
-      "link del DM, nella schermata di ingresso incolla questo "+
-      "indirizzo nel box «Relay per rete mobile» e premi Salva "+
-      "relay, poi «Prova relay ora»: deve dire Relay FUNZIONA.\n"+
+      "QR/link invito del DM (contiene già codice e relay). Se entri "+
+      "col codice a mano, incolla questo indirizzo nel box «Relay "+
+      "per rete mobile», premi Salva relay, poi «Prova relay ora»: "+
+      "deve dire Relay FUNZIONA.\n"+
       eps[0]:
       "Prima imposta e salva il relay qui sopra, poi copia le "+
       "istruzioni per i giocatori.";

@@ -1,0 +1,45 @@
+---
+area: mappa-3d
+titolo: Mappa 3D e modelli
+versione: 4.3.0
+commit: 1798d6503cd1e51c8ebb08b75286ee1067bfd1a6
+data: 2027-01-01
+stato: parziale
+scope:
+  - src/js/map3d.js
+  - tests/map3d43.test.js
+verifiche:
+  - node --test tests/map3d43.test.js
+  - prova dal vivo DM e finestra giocatori (stessi gesti)
+  - resa su GPU modesta con monitor 5K (tetto pixel, qualità Auto)
+scope_hash: sha256:b361b4de713285000445e7132d8d8d55f397abb4c7a1ffba7d0b90ec004242fc
+---
+
+# Mappa 3D e modelli
+
+Report nato nella 4.3.0 (working tree sopra il commit 4.2.1, bump a
+fine gate). "Chiuso-codice" = corretto nel codice e coperto da test,
+verifica dal vivo ancora pendente.
+
+## Finding
+
+- **MAP-01** [chiuso-codice] Comandi 3D diversi tra DM e finestra
+  giocatori: schema unico `pointerIntent` (sinistro seleziona/muove,
+  destro ruota, centrale sposta, rotella zoom verso il cursore),
+  presidiato da test.
+- **MAP-02** [chiuso-codice] Eventi 3D che trapelavano nel 2D e pedine
+  che si teletrasportavano: isolamento degli eventi e niente
+  teletrasporto, con test di regressione.
+- **MAP-03** [chiuso-codice] Aure pedina: sanitize, override e
+  particelle con tetto (niente esplosione di particelle su GPU
+  modeste).
+- **MAP-04** [chiuso-codice] Classificazione bestiario→modello:
+  corretti ordine/regex e ripiego per tipo; copertura generico sotto
+  il 5% sui 331 mostri. Modelli nuovi leggeri (budget ≤15 mesh) e
+  silhouette d'arma SRD nuove in mano.
+- **MAP-05** [aperto] Resa e fluidità su PC con GPU modesta e monitor
+  5K (eventuale secondo monitor) da giudicare dal vivo: i test non
+  misurano FPS con scena affollata.
+- **MAP-06** [aperto] Screenshot 3D 4.3.0 reali da catturare sulla
+  build finale (checklist in docs/guida/checklist-screenshot.md);
+  nel README gli scatti restano dichiarati 4.2.0.

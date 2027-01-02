@@ -53,7 +53,9 @@
     var stamp = String(t.getHours()).padStart(2, "0") + ":" +
       String(t.getMinutes()).padStart(2, "0") + ":" +
       String(t.getSeconds()).padStart(2, "0");
-    state.diagLines.push("[" + stamp + "] " + msg);
+    var clean = P.sanitizeDiagText
+      ? P.sanitizeDiagText(msg, [state.code, state.name]) : msg;
+    state.diagLines.push("[" + stamp + "] " + clean);
     if (state.diagLines.length > 160)
       state.diagLines.splice(0, state.diagLines.length - 160);
     renderDiag();
@@ -66,26 +68,36 @@
   }
 
   /* ================= INGRESSO ================= */
-  function codeFromUrl() {
+  function inviteFromUrl() {
     try {
-      var hash = window.location.hash || "";
-      var search = window.location.search || "";
-      var m = hash.match(/join[=\/]([A-Za-z0-9-]{5,})/i);
-      if (m) return P.parseCodeFromText(m[1]) || P.normalizeCode(m[1]);
-      var qm = search.match(/[?&]join=([A-Za-z0-9-]{5,})/i);
-      if (qm) return P.parseCodeFromText(qm[1]) || P.normalizeCode(qm[1]);
-    } catch (e) {}
-    return "";
+      return P.parseInvite(window.location.href || "");
+    } catch (e) { return { code: "", relay: "" }; }
+  }
+  function codeFromUrl() {
+    return inviteFromUrl().code || "";
   }
   function loadJoinDefaults() {
     var savedName = "";
     try { savedName = localStorage.getItem("braciere-giocatore-nome-v1") || ""; } catch (e) {}
     if (els.joinName && savedName) els.joinName.value = savedName;
-    var code = codeFromUrl();
+    var invite = inviteFromUrl();
+    var code = invite.code;
     if (els.joinCode && code) els.joinCode.value = P.formatCode(code);
+    /* Relay portato dal QR/link invito: salvato da solo. */
+    var relayFromInvite = invite.relay
+      ? P.applyInviteRelay(invite.relay) : "";
     try {
-      var ep = localStorage.getItem("braciere-turn-endpoint-v1") || "";
+      var ep = (P.turnEndpoints()[0] || "");
       if (els.turnEndpoint) els.turnEndpoint.value = ep;
+      if (relayFromInvite) {
+        diag("Relay per rete mobile ricevuto dal link invito e salvato.");
+        if (els.turnSavedHint) els.turnSavedHint.textContent =
+          "Relay ricevuto dal link invito e salvato su questo " +
+          "dispositivo: verrà usato per entrare.";
+      } else if (ep && els.turnSavedHint) {
+        els.turnSavedHint.textContent =
+          "Relay dedicato impostato su questo dispositivo.";
+      }
     } catch (e) {}
   }
   function doJoin(ev) {
@@ -108,7 +120,7 @@
     if (els.joinCode) els.joinCode.value = P.formatCode(code);
     if (els.joinBtn) els.joinBtn.disabled = true;
     joinStatus("Collegamento in corso…", "");
-    diag("Ingresso nella sessione come «" + name + "».");
+    diag("Ingresso nella sessione in corso.");
     net.connect(code, name);
   }
   function showJoin(message, isErr) {
@@ -660,6 +672,136 @@
     syncChatBadge();
     showJoin("Sei uscito dalla sessione. Puoi rientrare con nome e codice.", false);
   }
+  function diagVerdict() {
+    var d = net.diagState ? net.diagState() : null;
+    if (net.isWelcomed())
+      return { title: "Collegamento riuscito: sei dentro la sessione.",
+        advice: d && d.selectedPair &&
+          (d.selectedPair.local === "relay" ||
+           d.selectedPair.remote === "relay")
+          ? "La strada passa dal relay TURN: normale con reti mobili/CGNAT."
+          : "La strada è diretta tra i dispositivi." };
+    var err = d && d.lastError;
+    if (err && err.type === "peer-unavailable")
+      return { title: "Sessione non trovata sul servizio di incontro.",
+        advice: "Codice sbagliato, DM non ancora in sessione (o già " +
+          "chiusa), oppure versioni diverse: aggiornate entrambi." };
+    if (err && (err.type === "codice" || err.type === "pieno" ||
+                err.type === "kicked"))
+      return { title: "Il DM ha rifiutato l'ingresso.",
+        advice: "Non è un problema di rete: controlla codice col DM." };
+    if (err && err.phase === "broker")
+      return { title: "Il servizio di incontro (broker) non risponde.",
+        advice: "Controlla la connessione internet di questo " +
+          "dispositivo (dati mobili/Wi-Fi, VPN o firewall)." };
+    if (err && err.phase === "ice") {
+      var relay = d && d.candidates && d.candidates.relay;
+      return { title: relay
+          ? "Strada di rete non trovata (ICE fallito) pur avendo " +
+            "candidati relay."
+          : "Le due reti non si raggiungono e non è arrivato nessun " +
+            "candidato relay (NAT/CGNAT).",
+        advice: P.hasDedicatedRelay()
+          ? "Relay dedicato configurato qui: premi «Prova relay ora» " +
+            "con Wi-Fi spento; se fallisce, manda questa diagnostica al DM."
+          : "Serve il relay dedicato: apri il QR/link invito del DM " +
+            "(lo porta con sé) o incolla l'indirizzo nel box «Relay " +
+            "per rete mobile». I relay gratuiti sono inaffidabili." };
+    }
+    if (err && err.phase === "hello")
+      return { title: "Canale aperto ma il benvenuto non è arrivato.",
+        advice: "Probabile versione diversa tra DM e telefono: " +
+          "aggiornate entrambi e riprovate." };
+    return { title: "Collegamento in corso o non ancora tentato.",
+      advice: "Entra con il codice; se si blocca, copia di nuovo " +
+        "questa diagnostica dopo il tentativo." };
+  }
+  function diagReportText() {
+    var d = net.diagState ? net.diagState() : null;
+    var tauri = !!(window.__TAURI__ || window.__TAURI_INTERNALS__);
+    return P.diagReport({
+      side: "giocatore",
+      surface: tauri ? "app Sessioni (telefono)"
+                     : "pagina Sessione (browser)",
+      userAgent: navigator.userAgent || "",
+      tauri: tauri,
+      webrtc: typeof window.RTCPeerConnection === "function",
+      attempt: d ? d.attempt : 0,
+      mode: d ? d.mode : 0,
+      verdict: diagVerdict(),
+      dedicatedRelay: P.hasDedicatedRelay(),
+      steps: d ? d.steps : [],
+      candidates: d ? d.candidates : null,
+      candidateErrors: d ? d.candidateErrors : [],
+      selectedPair: d ? d.selectedPair : null,
+      selfTest: d ? d.selfTest : [],
+      logLines: state.diagLines,
+      secrets: [state.code, state.name]
+    });
+  }
+  /* Prova relay: credenziali dall'endpoint + raccolta candidati
+     relay-only su QUESTA rete (decisiva: Wi-Fi spento, dati mobili). */
+  function testRelay() {
+    var out = els.turnTestResult;
+    var v = els.turnEndpoint ? (els.turnEndpoint.value || "").trim() : "";
+    if (v && !P.isHttpsUrl(v)) {
+      if (out) out.textContent =
+        "Indirizzo non valido: serve https://… Non salvato.";
+      return;
+    }
+    if (v) P.saveTurnEndpoints([v]);
+    if (els.turnTestBtn) els.turnTestBtn.disabled = true;
+    if (out) out.textContent = "Prova relay in corso…";
+    var lines = [];
+    var report = function (ok, label, detail) {
+      var line = (ok ? "OK" : "KO") + " · " + label +
+        (detail ? ": " + detail : "");
+      lines.push(line);
+      diag("Prova relay: " + line);
+      if (net.setSelfTest) net.setSelfTest(lines);
+    };
+    var done = function (verdict) {
+      if (els.turnTestBtn) els.turnTestBtn.disabled = false;
+      if (out) out.textContent = verdict;
+      diag("Prova relay: " + verdict);
+    };
+    var dedicated = P.hasDedicatedRelay();
+    report(dedicated, "Relay dedicato configurato",
+      dedicated ? "endpoint presente su questo dispositivo"
+        : "assente: apri il QR/link del DM o incolla l'indirizzo qui sopra");
+    P.fetchTurnServers(diag).then(function (servers) {
+      var iceServers = dedicated && servers.length
+        ? servers : P.composeIceServers(servers);
+      return P.gatherIceCandidates({
+        iceServers: iceServers, relayOnly: true,
+        timeoutMs: 12000, stopOnRelay: true
+      }).then(function (r) {
+        report(r.counts.relay > 0, "Candidati relay su questa rete",
+          P.candidateSummary(r.counts) +
+          (r.errors.length
+            ? "; errori ICE " + r.errors.map(function (e) {
+                return e.code + (e.host ? " da " + e.host : "");
+              }).join(", ")
+            : ""));
+        if (r.counts.relay > 0)
+          done("✅ Relay FUNZIONA su questa rete (relay ×" +
+            r.counts.relay + ").");
+        else if (!dedicated)
+          done("❌ Nessun relay: senza relay dedicato, da rete dati " +
+            "puoi non entrare. Apri il QR/link invito del DM.");
+        else if (!servers.length)
+          done("❌ Endpoint relay non raggiunto o senza credenziali " +
+            "valide: controlla indirizzo e Worker del DM.");
+        else
+          done("❌ Credenziali ricevute ma nessun candidato relay " +
+            "su questa rete: prova con Wi-Fi spento o altra rete, " +
+            "poi manda la diagnostica al DM.");
+      });
+    }).catch(function (e) {
+      report(false, "Prova relay", e.message || "errore");
+      done("❌ Prova relay fallita: " + (e.message || "errore"));
+    });
+  }
   function wire() {
     els = {
       joinView: $("#joinView"), sessionView: $("#sessionView"),
@@ -667,6 +809,7 @@
       joinBtn: $("#joinBtn"), joinStatus: $("#joinStatus"),
       turnEndpoint: $("#turnEndpoint"), turnSaveBtn: $("#turnSaveBtn"),
       turnSavedHint: $("#turnSavedHint"), diagLog: $("#diagLog"),
+      turnTestBtn: $("#turnTestBtn"), turnTestResult: $("#turnTestResult"),
       diagCopyBtn: $("#diagCopyBtn"), diagClearBtn: $("#diagClearBtn"),
       sCampaign: $("#sCampaign"), sMapName: $("#sMapName"), sRound: $("#sRound"),
       sClock: $("#sClock"), connPill: $("#connPill"), connText: $("#connText"),
@@ -732,25 +875,43 @@
     if (els.leaveBtn) els.leaveBtn.addEventListener("click", leaveSession);
     if (els.turnSaveBtn) els.turnSaveBtn.addEventListener("click", function () {
       var v = (els.turnEndpoint.value || "").trim();
-      try {
-        if (v) localStorage.setItem("braciere-turn-endpoint-v1", v);
-        else localStorage.removeItem("braciere-turn-endpoint-v1");
+      if (v && !P.isHttpsUrl(v)) {
         if (els.turnSavedHint) els.turnSavedHint.textContent =
-          v ? "Indirizzo salvato: verrà usato al prossimo collegamento." : "Indirizzo rimosso.";
-      } catch (e) {
-        if (els.turnSavedHint) els.turnSavedHint.textContent = "Impossibile salvare su questo browser.";
+          "Serve un indirizzo HTTPS completo (https://…). Non salvato.";
+        return;
       }
+      var saved = P.saveTurnEndpoints(v ? [v] : []);
+      if (els.turnSavedHint) els.turnSavedHint.textContent =
+        saved.length
+          ? "Relay salvato: verrà usato al prossimo collegamento. " +
+            "Premi «Prova relay ora» per verificarlo su questa rete."
+          : "Relay rimosso: da rete dati la sessione può non aprirsi.";
     });
+    if (els.turnTestBtn) els.turnTestBtn.addEventListener("click", testRelay);
     if (els.diagCopyBtn) els.diagCopyBtn.addEventListener("click", function () {
-      var textDiag = "Braciere Sessioni · diagnostica\nBrowser: " +
-        String(navigator.userAgent || "").slice(0, 160) + "\n" +
-        (state.diagLines.join("\n") || "Nessun tentativo ancora.");
-      var done = function () { toast("Diagnostica copiata."); };
+      var textDiag = diagReportText();
+      var done = function () {
+        toast("Diagnostica copiata (senza codice, nomi, IP o indirizzi).");
+      };
+      var fallback = function () {
+        try {
+          var ta = document.createElement("textarea");
+          ta.value = textDiag;
+          ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.focus(); ta.select();
+          var ok = document.execCommand("copy");
+          ta.remove();
+          return !!ok;
+        } catch (e) { return false; }
+      };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(textDiag).then(done, function () {
-          toast("Copia non riuscita: seleziona il testo manualmente.", true);
+          if (fallback()) done();
+          else toast("Copia non riuscita: seleziona il testo manualmente.", true);
         });
-      } else toast("Copia non riuscita: seleziona il testo manualmente.", true);
+      } else if (fallback()) done();
+      else toast("Copia non riuscita: seleziona il testo manualmente.", true);
     });
     if (els.diagClearBtn) els.diagClearBtn.addEventListener("click", function () {
       state.diagLines = []; renderDiag();

@@ -117,6 +117,17 @@ function cleanLook3d(raw){
     });
     if(Object.keys(cols).length) out.colors=cols;
   }
+  /* aura 4.3: kind noto, colore hex, intensità 0..1 */
+  if(raw.aura && typeof raw.aura==="object" &&
+     ["anello","fiamme","freddo","veleno","sacro","ombra","arcano"]
+       .indexOf(raw.aura.kind) >= 0){
+    var inten=parseFloat(raw.aura.intensity);
+    out.aura={ kind:raw.aura.kind,
+      color:col(raw.aura.color) || "#ffb042",
+      intensity:isFinite(inten)
+        ? Math.max(0, Math.min(1, inten > 1 ? inten/100 : inten))
+        : .7 };
+  }
   return Object.keys(out).length ? out : undefined;
 }
 function sanitizeSnapshot(snap){

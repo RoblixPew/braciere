@@ -389,7 +389,8 @@ function v22UpdateRender(){
 
   if(s.phase === "countdown"){
     status.textContent = "Aggiornamenti automatici attivi: salvo la " +
-      "campagna, scarico e riavvio tra " + s.countdownLeft + " s.";
+      "campagna, scarico, installo e riapro Braciere da solo tra " +
+      s.countdownLeft + " s.";
     hint.textContent = "«Aggiorna ora» parte subito. «Più tardi» annulla " +
       "e non te lo ripropongo per questa versione (lo ritrovi in " +
       "Archivio → Aggiornamenti). Esc chiude solo per questa apertura.";
@@ -406,13 +407,14 @@ function v22UpdateRender(){
       ("Scarico Braciere " + String(info.version || "") +
        "… Non chiudere Braciere.");
     hint.textContent = "La campagna è salvata. A download finito " +
-      "Braciere si installa e si riavvia da solo.";
+      "Braciere si chiude, si installa e si riapre da solo.";
   }else if(s.phase === "restarting"){
     status.textContent = s.text ||
       "Installo e riavvio Braciere…";
-    hint.textContent = "Su Mac dovrai trascinare l'app in Applicazioni; " +
-      "su Windows può comparire la conferma di sicurezza " +
-      "(build non firmata).";
+    hint.textContent = "Fa tutto da solo su Mac, Windows e Linux: " +
+      "niente da trascinare né chiudere a mano. Solo eventuali " +
+      "conferme del sistema (Windows SmartScreen/UAC, password su " +
+      "Linux .deb/.rpm) perché la build non è firmata.";
   }else if(s.phase === "failed"){
     status.textContent = s.error;
     hint.textContent = "La versione attuale resta attiva e la campagna " +

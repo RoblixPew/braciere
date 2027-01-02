@@ -62,7 +62,7 @@ test("sorgente: canali rapidi e controlli presenti",()=>{
       "b3d-resize-handle","Alt+rotella","writeTokenTransform","scalePct",
       "interpolazione ~90ms","}, 50);"])
     assert.ok(html.includes(needle), "manca: "+needle);
-  assert.ok(html.includes("4.2.1"));
+  assert.ok(html.includes("4.3.0"));
   assert.ok(!html.includes("Date.now() - lastPublishedAt < 2500"), "strozzatura drag rimossa");
 });
 test("diagnostica non registra il codice di invito",()=>{
@@ -82,9 +82,8 @@ test("riconnessione giocatore sospesa offline e riavviata online",()=>{
   const init = html.slice(
     html.indexOf("function initJoinMode()"),
     html.indexOf("/* ---------- collegamenti UI delle nuove funzioni ---------- */"));
-  const reconnect = html.slice(
-    html.indexOf("function joinScheduleReconnect(reason)"),
-    html.indexOf("function joinConnect()"));
+  const rStart = html.indexOf("function joinScheduleReconnect(reason");
+  const reconnect = html.slice(rStart, rStart + 2500);
   assert.ok(reconnect.includes("navigator.onLine === false"));
   assert.ok(init.includes('window.addEventListener("offline"'));
   assert.ok(init.includes('window.addEventListener("online"'));

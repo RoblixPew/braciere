@@ -109,7 +109,12 @@ function bindExtensionEvents(){
       if(lib && lib.scrollIntoView) lib.scrollIntoView({ block:"start" });
     }, 80);
   });
-  $("#mapViewport").addEventListener("dblclick", function(){
+  $("#mapViewport").addEventListener("dblclick", function(e){
+    /* guardia 4.3: doppio clic nato in 3D non chiude il righello 2D */
+    if(e && e.target && e.target.closest &&
+       e.target.closest(".b3d-wrap,.b3d-bar,.b3d-panel," +
+                        ".b3d-build,.b3d-help,.b3d-resize-handle"))
+      return;
     if(toolMode === "righello" && ruler.points.length){
       ruler.done = true; ruler.preview = null;
       drawMap(); updateRulerReadout();

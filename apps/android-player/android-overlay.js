@@ -1,0 +1,134 @@
+#!/usr/bin/env node
+/* Overlay Android deterministico per Braciere Sessioni.
+ *
+ * Il progetto gen/android NON è committato (niente toolchain Android
+ * in locale): la CI lo genera con `cargo tauri android init --ci`,
+ * poi questo script applica le nostre decisioni con asserzioni
+ * esplicite — mai sed/regex silenziose. Se il template Tauri cambia
+ * forma, lo script FALLISCE dicendo cosa è cambiato, invece di
+ * produrre un APK sbagliato in silenzio.
+ *
+ * Uso (in CI, dopo android init):
+ *   node apps/android-player/android-overlay.js <manifest-canonico>
+ * dove <manifest-canonico> è la copia messa da parte prima dell'init
+ * di src-tauri/gen/android/app/src/main/AndroidManifest.xml.
+ *
+ * Decisioni applicate:
+ *  1. Manifest canonico committato (solo INTERNET, deep link
+ *     braciere://join/CODICE, singleTask, niente cleartext/backup),
+ *     con tema/label/configChanges presi dal template generato.
+ *  2. build.gradle.kts: rimozione keepDebugSymbols (simboli debug
+ *     fuori dall'APK) e compressione legacy delle .so; verifica che
+ *     la firma da keystore.properties (env/secret CI) esista ancora
+ *     nel template e che il namespace sia il nostro identifier.
+ * minSdk 24 e versionCode stanno in tauri.conf.json
+ * (bundle.android), arm64 è il target di build: entrambi verificati
+ * sull'APK prodotto dal workflow, non qui.
+ */
+"use strict";
+const fs = require("fs");
+const path = require("path");
+
+const APP_DIR = __dirname;
+const GEN = path.join(APP_DIR, "src-tauri", "gen", "android");
+const IDENTIFIER = "io.github.roblixpew.braciere.sessioni";
+
+function fail(msg) { throw new Error("android-overlay: " + msg); }
+
+function attr(text, name) {
+  const m = text.match(new RegExp('android:' + name + '="([^"]+)"'));
+  return m ? m[1] : null;
+}
+
+function applyManifest(canonical, generated) {
+  if (!generated.includes("MainActivity")) {
+    fail("manifest generato senza MainActivity: template cambiato?");
+  }
+  const theme = attr(generated, "theme");
+  const label = attr(generated, "label");
+  const configChanges = attr(generated, "configChanges");
+  if (!theme || !label || !configChanges) {
+    fail("manifest generato senza theme/label/configChanges " +
+      "(theme=" + theme + ", label=" + label + ")");
+  }
+  const out = canonical
+    .split("__TAURI_THEME__").join(theme)
+    .split("__TAURI_LABEL__").join(label)
+    .split("__TAURI_CONFIG_CHANGES__").join(configChanges);
+  if (out.includes("__TAURI_")) fail("segnaposto non sostituiti nel manifest");
+  for (const needle of [
+    "android.permission.INTERNET",
+    'android:scheme="braciere"',
+    'android:host="join"',
+    'android:launchMode="singleTask"',
+  ]) {
+    if (!out.includes(needle)) fail("manifest finale senza " + needle);
+  }
+  if (/RECORD_AUDIO|WRITE_EXTERNAL_STORAGE|POST_NOTIFICATIONS/.test(out)) {
+    fail("manifest finale con permessi non previsti per i giocatori");
+  }
+  return out;
+}
+
+function transformGradle(text) {
+  if (!text.includes("keystore.properties") ||
+      !text.includes("signingConfigs")) {
+    fail("build.gradle.kts senza firma da keystore.properties: " +
+      "template cambiato, aggiornare l'overlay");
+  }
+  const ns = text.match(/namespace\s*=\s*"([^"]+)"/);
+  if (ns && ns[1] !== IDENTIFIER) {
+    fail("namespace gradle " + ns[1] + " != identifier " + IDENTIFIER);
+  }
+  let out = text;
+  // Simboli di debug fuori dalle .so (il template li tiene).
+  const before = out;
+  out = out.replace(/^[^\n]*keepDebugSymbols[^\n]*(\n|$)/gm, "");
+  const stripped = before !== out;
+  // Compressione legacy delle librerie native nell'APK release.
+  let packaged = false;
+  if (!out.includes("useLegacyPackaging")) {
+    const anchor = 'getByName("release") {';
+    const count = out.split(anchor).length - 1;
+    if (count !== 1) {
+      fail('ancora gradle "' + anchor + '" trovata ' + count +
+        " volte (attesa 1): template cambiato");
+    }
+    out = out.replace(anchor, anchor +
+      "\n            packaging {\n" +
+      "                jniLibs {\n" +
+      "                    useLegacyPackaging = true\n" +
+      "                }\n" +
+      "            }");
+    packaged = true;
+  }
+  return { text: out, stripped, packaged };
+}
+
+function main(canonicalPath) {
+  if (!canonicalPath) {
+    fail("uso: node android-overlay.js <manifest-canonico>");
+  }
+  const manifestPath = path.join(GEN, "app", "src", "main",
+    "AndroidManifest.xml");
+  const gradlePath = path.join(GEN, "app", "build.gradle.kts");
+  for (const p of [canonicalPath, manifestPath, gradlePath]) {
+    if (!fs.existsSync(p)) {
+      fail("file mancante: " + p +
+        " (hai eseguito cargo tauri android init --ci?)");
+    }
+  }
+  const canonical = fs.readFileSync(canonicalPath, "utf8");
+  const generated = fs.readFileSync(manifestPath, "utf8");
+  fs.writeFileSync(manifestPath, applyManifest(canonical, generated));
+  console.log("android-overlay: manifest canonico installato");
+
+  const gradle = transformGradle(fs.readFileSync(gradlePath, "utf8"));
+  fs.writeFileSync(gradlePath, gradle.text);
+  console.log("android-overlay: gradle ok (keepDebugSymbols rimossi: " +
+    gradle.stripped + ", packaging legacy aggiunto: " +
+    gradle.packaged + ")");
+}
+
+if (require.main === module) main(process.argv[2]);
+module.exports = { applyManifest, transformGradle, IDENTIFIER };

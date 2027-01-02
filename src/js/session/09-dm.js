@@ -8,6 +8,8 @@ var dmSession = {
   moveLock: false, moveLimit: 0, /* 2.0: pedine dei giocatori */
   charPickMode: null, charPickRev: 0, /* 3.0.0 modulo L: scelta personaggio */
   broadcastTimer: null, heartbeatTimer: null, startRetries: 0,
+  brokerRetries: 0, iceFailures: 0, reregisterTimer: null,
+  lastReregisterAt: 0, preserveBlocked: null,
   gen: 0 /* generazione: invalida avvii superati */
 };
 function sessionStatus(msg, kind){
@@ -67,9 +69,11 @@ function renderDmSession(){
     $("#sessionCode").textContent = sessionFormatCode(dmSession.code);
     var hint = $("#sessionHint");
     if(hint) hint.textContent =
-      "I giocatori aprono la pagina Sessione (braciere/sessione/) e " +
-      "inseriscono il codice, oppure aprono il link #join=" +
-      sessionFormatCode(dmSession.code) + " per trovarlo già inserito.";
+      "I giocatori inquadrano il QR o aprono il link invito: codice" +
+      (sessionHasDedicatedRelay()
+        ? " e relay per rete mobile sono già dentro il link."
+        : " già inserito. Senza relay dedicato, da rete dati " +
+          "possono non entrare (box «Relay per rete mobile»).");
   }
   var list = sessionPlayerList();
   publishSessionStatus();
@@ -465,9 +469,12 @@ function sessionHandlePlayerData(player, data){
     }
     player.hello = true;
     if(player.helloTimer){ clearTimeout(player.helloTimer); player.helloTimer = null; }
-    sessionDiagLog("DM", "Hello ricevuto: giocatore «" +
-      (sliceText(String(data.name || "").trim(), 40) || "Giocatore") +
-      "» ammesso, invio benvenuto + snapshot.");
+    sessionDiagLog("DM",
+      "Hello ricevuto: giocatore ammesso, invio benvenuto + snapshot.");
+    if(typeof sessionDiagMark === "function")
+      sessionDiagMark("DM", "hello", "ok",
+        "Giocatore ammesso: benvenuto + snapshot inviati.");
+    dmSession.iceFailures = 0;
     player.clientId = clientId;
     player.name = sliceText(String(data.name || "").trim(), 40) || "Giocatore";
     player.since = now;
@@ -502,7 +509,7 @@ function sessionDropPlayer(connId, silent){
   if(!player) return;
   delete dmSession.players[connId];
   sessionDiagLog("DM", player.hello
-    ? "Giocatore «" + player.name + "» scollegato."
+    ? "Un giocatore si è scollegato."
     : "Tentativo giocatore chiuso prima dell'hello (canale mai aperto o hello mai arrivato).");
   if(player.hello && !silent)
     showGlobalToast(player.name + " si è scollegato dalla sessione giocatori.");
@@ -511,6 +518,9 @@ function sessionDropPlayer(connId, silent){
   renderDmSession();
 }
 function startDmSession(code, mode){
+  /* mode ignorato di proposito (compatibilità chiamate vecchie): il
+     DM resta SEMPRE in modalità 0 con lista ICE completa. */
+  mode = 0;
   if(dmSession.active || dmSession.starting) return;
   if(remoteSessionStatus()){
     sessionStatus("Sessione già attiva in un'altra finestra di Braciere: " +
@@ -522,27 +532,38 @@ function startDmSession(code, mode){
     sessionStatus(sessionNoWebRtcMessage(), "err");
     return;
   }
-  mode = (typeof mode === "number") ? mode : 0;
-  dmSession.mode = mode;
+  dmSession.mode = 0;
   dmSession.starting = true;
-  if(!code){ dmSession.startRetries = 0; sessionDiagReset("DM"); }
+  if(!code){
+    dmSession.startRetries = 0;
+    dmSession.brokerRetries = 0;
+    dmSession.iceFailures = 0;
+    sessionDiagReset("DM");
+  }
   dmSession.code = code || sessionRandomCode();
-  dmSession.blocked = {};
+  dmSession.blocked = dmSession.preserveBlocked || {};
+  dmSession.preserveBlocked = null;
+  if(dmSession.preserveDiagOnce){
+    dmSession.preserveDiagOnce = false;
+    sessionDiagMark("DM", "broker", "in-corso",
+      "Re-registrazione pulita in corso…");
+  }else{
+    sessionDiagAttempt("DM", dmSession.brokerRetries + 1, 0);
+  }
   dmSession.lastFp = null;
   dmSession.lastSnap = null;
   var gen = ++dmSession.gen;
   renderDmSession();
-  sessionStatus("Avvio sessione (strategia " + SESSION_ICE_MODES[mode] +
-    "): contatto il servizio di collegamento…");
-  sessionDiagLog("DM", "Avvio sessione, strategia ICE «" +
-    SESSION_ICE_MODES[mode] + "».");
+  sessionStatus("Avvio sessione: contatto il servizio di incontro…");
+  sessionDiagLog("DM", "Avvio sessione, strategia ICE «normale» " +
+    "(lista completa: il DM non restringe mai le strade).");
   Promise.all([sessionPeerId(dmSession.code),
-               sessionPeerOptions(mode, "DM")])
+               sessionPeerOptions(0, "DM")])
   .then(function(res){
     if(!dmSession.starting || gen !== dmSession.gen) return;
     var peerId = res[0], options = res[1];
-    sessionDiagLog("DM", "Id di incontro " + peerId.slice(0, 18) +
-      "… (derivato dal codice, uguale su ogni dispositivo).");
+    sessionDiagLog("DM",
+      "Id di incontro derivato dal codice (uguale su ogni dispositivo).");
     var peer;
     try{ peer = new window.Peer(peerId, options); }
     catch(e){
@@ -554,9 +575,12 @@ function startDmSession(code, mode){
     }
     dmSession.peer = peer;
     var opened = false;
-    /* fase broker: 10 secondi, poi si cambia strategia */
+    /* fase broker: 10 secondi, poi si riprova SENZA cambiare
+       strategia (il broker non c'entra con l'ICE) */
     var brokerTimer = setTimeout(function(){
       if(opened || gen !== dmSession.gen || !dmSession.starting) return;
+      sessionDiagFail("DM", "broker", "broker-timeout",
+        "Il servizio di incontro non ha confermato la registrazione.");
       sessionDiagLog("DM", "Timeout broker (10s): il servizio di " +
         "incontro non ha confermato la registrazione.");
       try{ peer.destroy(); }catch(e){}
@@ -572,9 +596,14 @@ function startDmSession(code, mode){
       dmSession.starting = false;
       dmSession.active = true;
       dmSession.startRetries = 0;
+      dmSession.brokerRetries = 0;
       renderDmSession();
-      sessionDiagLog("DM", "Registrato sul broker: in attesa dei " +
-        "giocatori (strategia «" + SESSION_ICE_MODES[mode] + "»).");
+      sessionDiagMark("DM", "broker", "ok",
+        "Servizio di incontro raggiunto.");
+      sessionDiagMark("DM", "id", "ok",
+        "Codice registrato: sessione in attesa dei giocatori.");
+      sessionDiagLog("DM",
+        "Registrato sul broker: in attesa dei giocatori.");
       sessionStatus("Sessione attiva: manda il codice al gruppo. " +
         "Tieni aperta questa finestra finché giocate.", "ok");
       try{ publishPlayerSnapshot(true); }catch(e){}
@@ -590,11 +619,18 @@ function startDmSession(code, mode){
       dmSession.players[player.connId] = player;
       sessionDiagLog("DM", "Tentativo di un giocatore ricevuto dal " +
         "broker: negozio la strada di rete (ICE)…");
-      sessionWatchIce(conn, "DM", "Giocatore");
+      sessionDiagMark("DM", "canale", "in-corso",
+        "Giocatore trovato dal broker: negozio la strada di rete…");
+      sessionWatchIce(conn, "DM", "Giocatore", function(why){
+        sessionDmOnIceFail(player, why);
+      });
       /* 2.1.0: l'hello si aspetta 30s da quando il CANALE è aperto,
          non dall'offerta: con NAT lento/CGNAT la negoziazione ICE
          può prendere parecchi secondi e prima chiudevamo noi. */
       conn.on("open", function(){
+        sessionDiagMark("DM", "canale", "ok", "Canale dati aperto.");
+        sessionDiagMark("DM", "ice", "ok",
+          "Strada di rete trovata (canale aperto).");
         sessionDiagLog("DM", "Canale dati aperto col giocatore: " +
           "aspetto l'hello (max 30s).");
         player.helloTimer = setTimeout(function(){
@@ -649,8 +685,10 @@ function startDmSession(code, mode){
           dmSession.peer = null;
           dmSession.starting = false;
           var retryCode = dmSession.code;
+          sessionDiagFail("DM", "id", "unavailable-id",
+            "Codice ancora registrato: riprovo tra poco.");
           setTimeout(function(){
-            if(gen === dmSession.gen) startDmSession(retryCode, mode);
+            if(gen === dmSession.gen) startDmSession(retryCode, 0);
           }, 2500);
           sessionStatus("Il codice risulta ancora occupato: riprovo…");
           return;
@@ -692,31 +730,112 @@ function startDmSession(code, mode){
     }
   });
 }
-/* Avvio DM fallito: riprova cambiando strategia ICE, poi errore
-   preciso con rimando alla diagnostica copiabile. */
+/* Avvio DM fallito lato broker: riprova in modalità 0 con attesa
+   crescente (mai solo-relay/predefinita: restringere l'ICE del DM
+   per un problema di broker rende la sessione irraggiungibile),
+   poi errore preciso con rimando alla diagnostica copiabile. */
 function sessionDmRetryOrFail(gen, mode, why){
   if(gen !== dmSession.gen) return;
-  if(mode < 2){
-    var next = mode + 1;
-    sessionDiagLog("DM", "Riprovo con strategia «" +
-      SESSION_ICE_MODES[next] + "»…");
-    sessionStatus("Avvio non riuscito (" + why + "): riprovo con " +
-      "strategia «" + SESSION_ICE_MODES[next] + "»…");
+  dmSession.brokerRetries++;
+  var decision = BraciereSessionCore.dmRetryDecision({
+    attempt: dmSession.brokerRetries, maxAttempts: 4 });
+  if(decision.shouldRetry){
+    sessionDiagLog("DM", "Riprovo la registrazione tra " +
+      Math.round(decision.delayMs / 1000) +
+      " s, stessa strategia «normale» (tentativo " +
+      (dmSession.brokerRetries + 1) + " di 4)…");
+    sessionStatus("Avvio non riuscito (" + why + "): riprovo tra " +
+      Math.round(decision.delayMs / 1000) + " secondi…");
     var code = dmSession.code;
     setTimeout(function(){
-      if(gen === dmSession.gen) startDmSession(code, next);
-    }, 1500);
+      if(gen === dmSession.gen) startDmSession(code, 0);
+    }, decision.delayMs);
     return;
   }
-  sessionDiagLog("DM", "Avvio fallito con tutte le strategie: " + why + ".");
+  sessionDiagLog("DM", "Avvio fallito dopo 4 tentativi: " + why + ".");
   sessionStatus("Sessione non avviata: " + why + " (serve internet). " +
     "Controlla la connessione, apri «Diagnostica collegamento» qui " +
     "sotto e copia il log se ti serve aiuto.", "err");
   renderDmSession();
 }
+/* ICE fallito lato DM su un tentativo giocatore (evidenza ICE vera,
+   non broker): chiudi quel tentativo; se nessun giocatore è dentro,
+   re-registrazione pulita con lo stesso codice e credenziali relay
+   fresche, sempre modalità 0. Con giocatori dentro non si tocca
+   nulla: la loro strada funziona già. */
+function sessionDmOnIceFail(player, why){
+  if(!dmSession.active) return;
+  dmSession.iceFailures++;
+  sessionDiagLog("DM", "ICE fallito con un giocatore (" + why +
+    ", fallimento n. " + dmSession.iceFailures + "): " +
+    (sessionHasDedicatedRelay()
+      ? "relay dedicato configurato qui; controlla che il telefono " +
+        "abbia lo stesso relay (il QR/link lo porta) o un'altra rete."
+      : "nessun relay dedicato: su reti diverse/CGNAT serve il box " +
+        "«Relay per rete mobile», i gratuiti sono inaffidabili."));
+  if(player && !player.hello){
+    try{ player.conn.close(); }catch(e){}
+    sessionDropPlayer(player.connId, true);
+  }
+  if(sessionPlayerList().length > 0) return;
+  if(dmSession.reregisterTimer) return;
+  var wait = Math.max(2500,
+    20000 - (Date.now() - dmSession.lastReregisterAt));
+  sessionStatus("Un giocatore non è riuscito a raggiungere questa " +
+    "rete (ICE): re-registro la sessione pulita tra pochi secondi, " +
+    "stesso codice. " + (sessionHasDedicatedRelay()
+      ? "Se si ripete, copia la diagnostica."
+      : "Senza relay dedicato, da rete dati può non entrare: " +
+        "configuralo nel box «Relay per rete mobile»."), "err");
+  dmSession.reregisterTimer = setTimeout(function(){
+    dmSession.reregisterTimer = null;
+    if(!dmSession.active || sessionPlayerList().length > 0) return;
+    /* negoziazione fresca in corso: non ucciderla, ricontrolla */
+    var negotiating = Object.keys(dmSession.players).some(function(k){
+      var p = dmSession.players[k];
+      return p && !p.hello && Date.now() - p.since < 10000;
+    });
+    if(negotiating){
+      dmSession.reregisterTimer = setTimeout(function(){
+        dmSession.reregisterTimer = null;
+        sessionDmOnIceFail(null, "re-registrazione rimandata");
+      }, 5000);
+      return;
+    }
+    var code = dmSession.code;
+    dmSession.preserveBlocked = dmSession.blocked;
+    dmSession.preserveDiagOnce = true;
+    dmSession.lastReregisterAt = Date.now();
+    sessionDiagLog("DM", "Re-registrazione pulita dopo fallimento " +
+      "ICE: stesso codice, credenziali relay fresche, strategia " +
+      "«normale».");
+    sessionTurnCache = { at: 0, servers: null };
+    dmSession.gen++;
+    Object.keys(dmSession.players).forEach(function(k){
+      try{ dmSession.players[k].conn.close(); }catch(e){}
+    });
+    dmSession.players = {};
+    if(dmSession.peer){
+      try{ dmSession.peer.destroy(); }catch(e){}
+      dmSession.peer = null;
+    }
+    dmSession.active = false;
+    dmSession.starting = false;
+    dmSession.brokerRetries = 0;
+    setTimeout(function(){ startDmSession(code, 0); }, 800);
+  }, wait);
+}
 function stopDmSession(reason, keepCode){
   var wasActive = dmSession.active || dmSession.starting;
   dmSession.gen++; /* invalida avvii/retry in volo */
+  if(dmSession.reregisterTimer){
+    clearTimeout(dmSession.reregisterTimer);
+    dmSession.reregisterTimer = null;
+  }
+  if(!keepCode){
+    dmSession.brokerRetries = 0;
+    dmSession.iceFailures = 0;
+  }
   if(dmSession.broadcastTimer){
     clearTimeout(dmSession.broadcastTimer);
     dmSession.broadcastTimer = null;
@@ -751,71 +870,126 @@ function kickPlayer(connId){
   sessionDropPlayer(connId, true);
   showGlobalToast(name + " è stato espulso dalla sessione giocatori.");
 }
-/* Verifica locale del collegamento: dice subito se il problema è
-   WebRTC assente, il broker irraggiungibile o il relay mancante. */
+/* Verifica locale del collegamento: WebRTC, broker e raccolta ICE
+   vera con la lista completa (candidati per tipo, errori ICE,
+   verdetto relay). Dice subito se il problema è WebRTC assente, il
+   broker irraggiungibile o il relay mancante/morto. */
 function sessionSelfTest(){
   var out = $("#sessionSelfTestResult");
   var lines = [];
   function report(ok, label, detail){
-    lines.push((ok ? "OK" : "KO") + " · " + label + (detail ? ": " + detail : ""));
-    sessionDiagLog("DM", "Autoverifica: " + (ok ? "OK" : "KO") + " · " +
-      label + (detail ? " (" + detail + ")" : ""));
+    var line = (ok ? "OK" : "KO") + " · " + label +
+      (detail ? ": " + detail : "");
+    lines.push(line);
+    sessionDiagLog("DM", "Autoverifica: " + line);
+    var diag = sessionDiagStruct("DM");
+    if(diag) diag.selfTest = lines.slice();
+    if(out) out.textContent = lines.join("\n");
   }
   function finish(){
     if(out) out.textContent = lines.join("\n");
+    var bad = lines.some(function(x){ return x.indexOf("KO") === 0; });
     if(typeof showGlobalToast === "function")
       showGlobalToast("Verifica collegamento completata: " +
-        (lines.some(function(x){ return x.indexOf("KO") === 0; })
-          ? "ci sono problemi (dettagli sotto)." : "tutto pronto."),
-        lines.some(function(x){ return x.indexOf("KO") === 0; }));
+        (bad ? "ci sono problemi (dettagli sotto)." : "tutto pronto."),
+        bad);
   }
   var hasPeer = typeof window.Peer === "function";
   report(hasPeer, "Libreria PeerJS caricata");
   var hasRtc = typeof window.RTCPeerConnection === "function";
   report(hasRtc, "WebRTC disponibile nel motore dell'app",
     typeof isTauri === "function" && isTauri() ? "app desktop" : "browser");
-  if(hasRtc){
-    try{
-      var pc = new RTCPeerConnection({ iceServers: [] });
-      pc.close();
-      report(true, "Creazione connessione WebRTC");
-    }catch(e){ report(false, "Creazione connessione WebRTC", e.message || "errore"); }
-  }
   if(typeof navigator !== "undefined")
     report(navigator.onLine !== false, "Rete dichiarata online");
+  report(sessionHasDedicatedRelay(), "Relay dedicato configurato",
+    sessionHasDedicatedRelay()
+      ? "endpoint presente su questo dispositivo"
+      : "assente: su reti diverse/CGNAT i relay gratuiti sono " +
+        "dichiarati inaffidabili, serve il box «Relay per rete mobile»");
   if(!hasPeer || !hasRtc){ finish(); return; }
-  var ws = null, done = false;
-  var timer = setTimeout(function(){
-    if(done) return;
-    done = true;
+  var brokerDone = false, iceDone = false;
+  var maybeFinish = function(){
+    if(brokerDone && iceDone) finish();
+  };
+  /* broker */
+  var ws = null;
+  var brokerTimer = setTimeout(function(){
+    if(brokerDone) return;
+    brokerDone = true;
     report(false, "Contatto broker PeerJS (0.peerjs.com)",
       "nessuna risposta entro 6 secondi");
     try{ ws && ws.close(); }catch(e){}
-    finish();
+    maybeFinish();
   }, 6000);
   try{
     var id = "braciere-selftest-" + Date.now().toString(36);
     ws = new WebSocket("wss://0.peerjs.com:443/peerjs?key=peerjs&id=" +
-      encodeURIComponent(id) + "&token=selftest&version=1.5.5");
+      encodeURIComponent(id) + "&token=" +
+      Math.random().toString(36).slice(2, 12) + "&version=1.5.5");
     ws.onopen = function(){
-      if(done) return; done = true;
-      clearTimeout(timer);
+      if(brokerDone) return;
+      brokerDone = true;
+      clearTimeout(brokerTimer);
       report(true, "Contatto broker PeerJS (0.peerjs.com)");
       try{ ws.close(); }catch(e){}
-      finish();
+      maybeFinish();
     };
     ws.onerror = function(){
-      if(done) return; done = true;
-      clearTimeout(timer);
+      if(brokerDone) return;
+      brokerDone = true;
+      clearTimeout(brokerTimer);
       report(false, "Contatto broker PeerJS (0.peerjs.com)",
         "WebSocket bloccato o rete assente");
-      finish();
+      maybeFinish();
     };
   }catch(e){
-    clearTimeout(timer);
-    report(false, "Contatto broker PeerJS (0.peerjs.com)", e.message || "errore");
-    finish();
+    brokerDone = true;
+    clearTimeout(brokerTimer);
+    report(false, "Contatto broker PeerJS (0.peerjs.com)",
+      e.message || "errore");
   }
+  /* raccolta ICE con la stessa lista del collegamento vero */
+  sessionPeerOptions(0, "DM").then(function(options){
+    var servers = options && options.config
+      ? options.config.iceServers : [];
+    return BraciereSessionCore.gatherIceCandidates({
+      iceServers: servers, timeoutMs: 9000 });
+  }).then(function(r){
+    iceDone = true;
+    var diag = sessionDiagStruct("DM");
+    if(diag && typeof v22DiagCandidate === "function"){
+      Object.keys(r.counts).forEach(function(typ){
+        for(var i = 0; i < r.counts[typ]; i++)
+          v22DiagCandidate(diag, typ);
+      });
+      r.errors.forEach(function(e){
+        if(typeof v22DiagCandidateError === "function")
+          v22DiagCandidateError(diag, e.code, e.host);
+      });
+    }
+    report(r.counts.host + r.counts.srflx + r.counts.relay > 0,
+      "Raccolta candidati ICE",
+      BraciereSessionCore.candidateSummary(r.counts) +
+      (r.gathered ? "" : " (raccolta non completata entro 9 s)"));
+    report(r.counts.relay > 0, "Candidati relay TURN",
+      r.counts.relay > 0
+        ? "relay ×" + r.counts.relay + ": la strada per reti diverse c'è"
+        : sessionHasDedicatedRelay()
+          ? "nessuno nonostante il relay dedicato: endpoint/credenziali " +
+            "o rete che blocca il TURN (prova «Prova relay ora»)"
+          : "nessuno: atteso coi relay gratuiti morti; senza relay " +
+            "dedicato, da rete dati i giocatori possono non entrare");
+    if(r.errors.length)
+      report(false, "Errori candidato ICE",
+        r.errors.map(function(e){
+          return e.code + (e.host ? " da " + e.host : "");
+        }).join("; "));
+    maybeFinish();
+  }).catch(function(e){
+    iceDone = true;
+    report(false, "Raccolta candidati ICE", e.message || "errore");
+    maybeFinish();
+  });
 }
 function initDmSessionUI(){
   var startBtn = $("#sessionStartBtn");

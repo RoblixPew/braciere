@@ -61,17 +61,36 @@
   function turnEndpoints() {
     try { return Core.turnEndpoints(global.localStorage); } catch (e) { return []; }
   }
-  function peerOpts() {
+  function peerOpts(onDiag) {
     return { storage: global.localStorage, fetchFn: global.fetch,
-      cache: SESSION_TURN_CACHE };
+      cache: SESSION_TURN_CACHE, onDiag: onDiag };
   }
-  function fetchTurnServers() {
-    try { return Core.fetchTurnServers(peerOpts()); }
+  function fetchTurnServers(onDiag) {
+    try { return Core.fetchTurnServers(peerOpts(onDiag)); }
     catch (e) { return Promise.resolve([]); }
   }
-  function peerOptions(mode) {
-    try { return Core.peerOptions(mode, peerOpts()); }
+  function peerOptions(mode, onDiag) {
+    try { return Core.peerOptions(mode, peerOpts(onDiag)); }
     catch (e) { return Promise.resolve({ debug: 0 }); }
+  }
+  function parseInvite(text) { return Core.parseInvite(text); }
+  function applyInviteRelay(relay) {
+    try {
+      var applied = Core.applyInviteRelay(global.localStorage, relay);
+      if (applied) SESSION_TURN_CACHE = { at: 0, servers: [] };
+      return applied;
+    } catch (e) { return ""; }
+  }
+  function saveTurnEndpoints(list) {
+    try {
+      var saved = Core.saveTurnEndpoints(global.localStorage, list);
+      SESSION_TURN_CACHE = { at: 0, servers: [] };
+      return saved;
+    } catch (e) { return []; }
+  }
+  function hasDedicatedRelay() {
+    try { return Core.hasDedicatedRelayConfig(global.localStorage); }
+    catch (e) { return false; }
   }
 
   /* ---------- sanitizzazione snapshot (difesa in profondità) ---------- */
@@ -353,7 +372,17 @@
     normalizeCode: normalizeCode, formatCode: formatCode, codeValid: codeValid,
     parseCodeFromText: parseCodeFromText, peerId: peerId,
     baseIceServers: baseIceServers, peerOptions: peerOptions,
+    fetchTurnServers: fetchTurnServers,
     turnEndpoints: turnEndpoints, sanitizeIceServers: sanitizeIceServers,
+    parseInvite: parseInvite, applyInviteRelay: applyInviteRelay,
+    saveTurnEndpoints: saveTurnEndpoints,
+    hasDedicatedRelay: hasDedicatedRelay,
+    RELAY_LABEL: Core.RELAY_LABEL, ICE_MODE_NAMES: Core.ICE_MODE_NAMES,
+    isHttpsUrl: Core.isHttpsUrl, diagReport: Core.diagReport,
+    sanitizeDiagText: Core.sanitizeDiagText,
+    candidateSummary: Core.candidateSummary,
+    gatherIceCandidates: Core.gatherIceCandidates,
+    composeIceServers: Core.composeIceServers,
     sanitizeSnapshot: sanitizeSnapshot, cleanChat: cleanChat, cleanText: cleanText,
     cleanName: cleanName, uid: uid, escHtml: escHtml, clamp: clamp, isNum: isNum,
     validateMark: validateMark, formatClock: formatClock, cleanFog: cleanFog

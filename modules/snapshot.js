@@ -13,17 +13,18 @@ var clamp = _core.clamp, DATA_IMG_RE = _core.DATA_IMG_RE;
 var deepClone = _core.deepClone;
 var sanitizeLook3d = _state.sanitizeLook3d;
 var sortedInitiative = _combat.sortedInitiative;
+var Scene43 = require("../src/js/scene43.js");
 var state = null;
 function configure(deps) { if (deps && deps.state) state = deps.state; }
 
-/* [verbatim] findEntity — index.html:16953 */
+/* [verbatim] findEntity — index.html:20305 */
 function findEntity(kind, id){
   var list = kind === "creature" ? state.creatures : state.characters;
   if(!Array.isArray(list)) return null;
   return list.filter(function(x){ return x && x.id === id; })[0] || null;
 }
 
-/* [verbatim] allEntities — index.html:16958 */
+/* [verbatim] allEntities — index.html:20310 */
 function allEntities(){
   var chars = Array.isArray(state.characters) ? state.characters : [];
   var creatures = Array.isArray(state.creatures) ? state.creatures : [];
@@ -31,7 +32,7 @@ function allEntities(){
     .concat(creatures.map(function(c){ return { kind:"creature", obj:c }; }));
 }
 
-/* [verbatim] pointInShape — index.html:17599 */
+/* [verbatim] pointInShape — index.html:21240 */
 function pointInShape(p, shape){
   if(shape.type === "cells"){
     var cell = shape.cell || 25;
@@ -46,7 +47,7 @@ function pointInShape(p, shape){
   return Math.hypot(p.x - shape.x, p.y - shape.y) <= shape.r;
 }
 
-/* [verbatim] pointFogged — index.html:17612 */
+/* [verbatim] pointFogged — index.html:21253 */
 function pointFogged(p, fog){
   fog = fog || state.fog;
   if(!fog || fog.mode !== "fog") return false;
@@ -57,26 +58,247 @@ function pointFogged(p, fog){
   return fogged;
 }
 
-/* [verbatim] buildPlayerSnapshot — index.html:18860 */
-function buildPlayerSnapshot(){
-  var map = state.map || {};
+/* [verbatim] pendingPlayerSnapshotOpts43 — index.html:22539 */
+var pendingPlayerSnapshotOpts43 = null;
+
+/* [verbatim] sceneSnapCache43 — index.html:22540 */
+var sceneSnapCache43 = { scene:null, mapId:"", floorId:"", key:"", snap:null };
+
+/* [verbatim] tokenLoc43 — index.html:22541 */
+function tokenLoc43(obj, fallbackMapId){
+  var tok = (obj && obj.token) || {};
+  var loc = tok.loc && typeof tok.loc === "object" ? tok.loc : null;
+  return {
+    mapId: (loc && loc.mapId) || fallbackMapId || null,
+    floorId: (loc && loc.floorId) || "esterno",
+    x: loc && isFinite(loc.x) ? +loc.x : (isFinite(tok.x) ? tok.x : 0),
+    y: loc && isFinite(loc.y) ? +loc.y : (isFinite(tok.y) ? tok.y : 0)
+  };
+}
+
+/* [verbatim] scene43OfEntry — index.html:22551 */
+function scene43OfEntry(entry){
+  if(!entry || typeof Scene43 === "undefined") return null;
+  if(entry.scene) return entry.scene;
+  if(entry.map && entry.map.scene) return entry.map.scene;
+  if(Scene43.migrateEntryScene){
+    entry.scene = Scene43.migrateEntryScene(entry);
+    return entry.scene;
+  }
+  return null;
+}
+
+/* [verbatim] cachedSceneSnap43 — index.html:22561 */
+function cachedSceneSnap43(scene, mapId, floorId){
+  var floor = Scene43.floorById(scene, floorId);
+  var key = [scene.elements ? scene.elements.length : 0,
+             scene.structures ? scene.structures.length : 0,
+             scene.floors ? scene.floors.length : 0,
+             floor && floor.fog && floor.fog.ops ? floor.fog.ops.length : 0
+            ].join(":");
+  var c = sceneSnapCache43;
+  if(c.scene === scene && c.mapId === mapId && c.floorId === floorId &&
+     c.key === key && c.snap) return c.snap;
+  var snap = Scene43.snapshotSceneForPlayer(scene, { floorId:floorId });
+  if(snap){
+    /* strutture pubbliche, non grezze: via l'elenco degli altri
+       piani della struttura; elementi: via le destinazioni dei
+       portali (il giocatore vede la porta, non dove porta) */
+    (snap.structures || []).forEach(function(st){ delete st.floorIds; });
+    (snap.elements || []).forEach(function(el){
+      if(el.portal){ delete el.portal.toFloorId; delete el.portal.toMapId; }
+    });
+  }
+  sceneSnapCache43 = { scene:scene, mapId:mapId, floorId:floorId,
+                       key:key, snap:snap };
+  return snap;
+}
+
+/* [verbatim] resolvePlayerView43 — index.html:22585 */
+function resolvePlayerView43(opts){
+  var dmMapId = state.currentMapId || null;
+  var dmFloorId = typeof activeFloorId !== "undefined" && activeFloorId
+    ? activeFloorId : "esterno";
+  var targetMapId = dmMapId, targetFloorId = dmFloorId;
+  if(opts && opts.charId){
+    var ch = (state.characters || []).filter(function(c){
+      return c && c.id === opts.charId; })[0];
+    if(ch){
+      var loc = tokenLoc43(ch, dmMapId);
+      targetMapId = loc.mapId; targetFloorId = loc.floorId;
+    }
+  }else if(opts && opts.loc){
+    targetMapId = opts.loc.mapId || dmMapId;
+    targetFloorId = opts.loc.floorId || "esterno";
+  }else if(opts && (opts.floorId || opts.mapId)){
+    targetMapId = opts.mapId || dmMapId;
+    targetFloorId = opts.floorId || "esterno";
+  }
+  var maps = Array.isArray(state.maps) ? state.maps : [];
+  var entry = maps.filter(function(m){ return m && m.id === targetMapId; })[0] ||
+              maps.filter(function(m){ return m && m.id === dmMapId; })[0] ||
+              maps[0] || null;
+  var view = { entry:entry, mapId:entry ? entry.id : dmMapId,
+               floorId:targetFloorId, dmMapId:dmMapId,
+               dmFloorId:dmFloorId, scene:null, sceneSnap:null,
+               floor:null, offset:{ x:0, y:0 }, legacy:true,
+               isDmFocus:false };
+  if(!entry || typeof Scene43 === "undefined") return view;
+  if(entry.id !== targetMapId){
+    /* mappa del giocatore non più in libreria: focus DM */
+    targetFloorId = dmFloorId; view.floorId = targetFloorId;
+  }
+  var scene = scene43OfEntry(entry);
+  if(!scene) return view;
+  if(!Scene43.floorById(scene, targetFloorId) &&
+     Scene43.materializeStructure){
+    /* piano pigro non ancora materializzato: crealo ora, altrimenti
+       il giocatore dentro riceverebbe l'esterno */
+    var owner = (scene.structures || []).filter(function(st){
+      return (st.floorIds || []).indexOf(targetFloorId) >= 0; })[0];
+    if(owner){
+      scene = Scene43.materializeStructure(scene, owner.id);
+      entry.scene = scene;
+    }
+  }
+  if(!Scene43.floorById(scene, targetFloorId)){
+    if(entry.id === dmMapId && Scene43.floorById(scene, dmFloorId)){
+      targetFloorId = dmFloorId; view.floorId = targetFloorId;
+    }else return view;
+  }
+  view.scene = scene;
+  view.sceneSnap = cachedSceneSnap43(scene, entry.id, targetFloorId);
+  if(!view.sceneSnap) return view;
+  view.floor = view.sceneSnap.floor;
+  view.floorId = view.floor.id;
+  view.offset = { x:view.floor.x || 0, y:view.floor.y || 0 };
+  view.legacy = false;
+  view.isDmFocus = entry.id === dmMapId && view.floorId === dmFloorId;
+  return view;
+}
+
+/* [verbatim] publicDrawingObject43 — index.html:22648 */
+function publicDrawingObject43(o){
+  if(!o || o.hidden === true || o.secret === true) return null;
+  if(o.type === "oggetto" && o.kind === "trappola") return null;
+  if(o.type === "etichetta" && o.secret) return null;
+  var out = { id:o.id, type:o.type };
+  ["x","y","w","h","width","dir","size","open","kind","text",
+   "rot","lvl","col","mat","label"].forEach(function(k){
+    if(o[k] !== undefined) out[k] = o[k];
+  });
+  if(Array.isArray(o.points))
+    out.points = o.points.map(function(p){ return [p[0], p[1]]; });
+  return out;
+}
+
+/* [verbatim] drawingVisibleInFog43 — index.html:22661 */
+function drawingVisibleInFog43(o, fog){
+  if(!fog || fog.mode !== "fog") return true;
+  if(o.type === "stanza")
+    return ![[o.x,o.y],[o.x+o.w,o.y],[o.x,o.y+o.h],
+             [o.x+o.w,o.y+o.h],[o.x+o.w/2,o.y+o.h/2]]
+      .every(function(p){ return pointFogged({x:p[0],y:p[1]}, fog); });
+  if((o.type === "muro" || o.type === "corridoio") &&
+     Array.isArray(o.points) && o.points.length)
+    return !o.points.every(function(p){
+      return pointFogged({ x:p[0], y:p[1] }, fog); });
+  if(o.type === "porta"){
+    var ang=(o.rot ? o.rot : (o.dir==="v"?90:0))*Math.PI/180;
+    var nx=-Math.sin(ang), ny=Math.cos(ang), off=(o.size||50)*.38;
+    return [[o.x,o.y],[o.x+nx*off,o.y+ny*off],
+            [o.x-nx*off,o.y-ny*off]]
+      .some(function(pt){
+        return !pointFogged({x:pt[0],y:pt[1]}, fog);
+      });
+  }
+  return !pointFogged({ x:o.x, y:o.y }, fog);
+}
+
+/* [verbatim] offsetFog43 — index.html:20405 */
+function offsetFog43(fog, dx, dy){
+  var out = deepClone(fog || { mode:"none", ops:[] });
+  if((!dx && !dy) || out.mode !== "fog") return out;
+  (out.ops || []).forEach(function(op){
+    var sh = op && op.shape; if(!sh) return;
+    if(sh.type === "rect" || sh.type === "circle"){ sh.x += dx; sh.y += dy; }
+    /* shape "cells": griglia locale del piano, non traslabile in
+       generale; resta com'è (documentato nel report 4.3) */
+  });
+  return out;
+}
+
+/* [verbatim] drawingForView43 — index.html:22691 */
+function drawingForView43(view){
+  if(view.legacy || view.isDmFocus){
+    /* piano del DM: disegno vivo dell'editor, filtrato come sempre */
+    var objs = (state.drawing && Array.isArray(state.drawing.objects))
+      ? state.drawing.objects : [];
+    return objs.filter(function(o){
+      return o && drawingVisibleInFog43(o, state.fog);
+    }).map(publicDrawingObject43).filter(Boolean);
+  }
+  /* altro piano: elementi già filtrati da snapshotSceneForPlayer
+     (segreti, nascosti e nebbia del piano), proiettati in legacy
+     e traslati sull'impronta come nella vista DM */
+  var drawing = Scene43.elementsToDrawing(
+    { elements:view.sceneSnap.elements }, view.floorId);
+  return drawing.objects.map(function(o){
+    var c = Object.assign({}, o);
+    if(isFinite(c.x)) c.x += view.offset.x;
+    if(isFinite(c.y)) c.y += view.offset.y;
+    if(Array.isArray(c.points))
+      c.points = c.points.map(function(p){
+        return [p[0] + view.offset.x, p[1] + view.offset.y]; });
+    return publicDrawingObject43(c);
+  }).filter(Boolean);
+}
+
+/* [verbatim] buildPlayerSnapshot — index.html:22715 */
+function buildPlayerSnapshot(opts){
+  installSessionPersonalizeFloor43();
+  var view = resolvePlayerView43(opts || pendingPlayerSnapshotOpts43);
+  var entryMap = (view.entry && view.entry.map) || state.map || {};
+  var map = view.legacy ? (state.map || {}) : entryMap;
   var grid = state.grid || {};
   var initiativeState = state.initiative || {};
-  var drawingObjects = (state.drawing && Array.isArray(state.drawing.objects))
-    ? state.drawing.objects : [];
+  var fogLocal = view.legacy ? state.fog
+    : (view.floor && view.floor.fog) || { mode:"none", ops:[] };
+  var entityOnView = function(ent){
+    if(!ent) return false;
+    if(view.legacy) return true;
+    var loc = tokenLoc43(ent, view.dmMapId);
+    return loc.mapId === view.mapId && loc.floorId === view.floorId;
+  };
+  var entityFogged = function(ent){
+    var tok = (ent && ent.token) || {};
+    if(view.legacy || view.isDmFocus)
+      return pointFogged({ x:tok.x, y:tok.y }, state.fog);
+    var loc = tokenLoc43(ent, view.dmMapId);
+    return pointFogged({ x:loc.x, y:loc.y }, fogLocal);
+  };
   var tokens = allEntities().filter(function(e){
-    var tok = (e.obj && e.obj.token) || {};
     return e.obj && e.obj.visible !== false &&
-      !pointFogged({ x:tok.x, y:tok.y }, state.fog);
+      entityOnView(e.obj) && !entityFogged(e.obj);
   }).map(function(e){
     var o = e.obj, tok = o.token || {};
+    var loc = tokenLoc43(o, view.dmMapId);
+    var pos = (view.legacy || view.isDmFocus)
+      ? { x:isFinite(tok.x) ? tok.x : 0, y:isFinite(tok.y) ? tok.y : 0 }
+      : { x:loc.x + view.offset.x, y:loc.y + view.offset.y };
+    var lf = typeof v22SnapshotTokenFields === "function"
+      ? v22SnapshotTokenFields(o, state.clock) : null;
     return {
       /* 3.2: id anche delle creature VISIBILI (nascoste/sotto nebbia
          sono già escluse sopra): serve a indicare il bersaglio.
          È un id opaco, nessun dato segreto. */
       id: String(o.id || ""),
       name: String(o.name || ""), color: o.color,
-      x: isFinite(tok.x) ? tok.x : 0, y: isFinite(tok.y) ? tok.y : 0,
+      x: pos.x, y: pos.y,
+      /* luce/elevazione della pedina visibile (come il wrapper
+         light-mobile, ma per id e anche sugli altri piani) */
+      elev: lf ? lf.elev : undefined,
+      light: lf ? lf.light : undefined,
       portrait: e.kind === "char" && o.portrait && DATA_IMG_RE.test(o.portrait) ? o.portrait : "",
       hpPct: e.kind === "char" && o.hpMax ? Math.round(clamp(o.hp / o.hpMax * 100, 0, 100)) : null,
       hpBand: e.kind === "char" ? null :
@@ -86,16 +308,31 @@ function buildPlayerSnapshot(){
       defeated: o.hp <= 0,
       /* aspetto 3D scelto dal DM (modello/arma/colori): solo pedine
          già visibili, campi sanificati, nessun segreto */
-      look3d: sanitizeLook3d(o.look3d),
+      look3d: (function(){
+        var look = sanitizeLook3d(o.look3d) || {};
+        var aura = o.look3d && o.look3d.aura;
+        if(aura && ["anello","fiamme","freddo","veleno","sacro",
+                    "ombra","arcano"].indexOf(aura.kind) >= 0){
+          var inten = parseFloat(aura.intensity);
+          look.aura = { kind:aura.kind,
+            color:/^#[0-9a-f]{6}$/i.test(aura.color || "")
+              ? String(aura.color).toLowerCase() : "#ffb042",
+            intensity:isFinite(inten)
+              ? clamp(inten > 1 ? inten/100 : inten, 0, 1) : .7 };
+        }
+        return Object.keys(look).length ? look : undefined;
+      })(),
       rot: ((tok.rot || 0) % 360 + 360) % 360,
       scalePct: clamp(tok.scalePct || 100, 40, 300),
       isChar: e.kind === "char"
     };
   });
   var entityHiddenForPlayers = function(ent){
+    /* nascosta, su un'altra mappa/piano, o sotto la nebbia di
+       QUESTO piano: iniziativa e cronologia non la nominano */
     if(!ent || ent.visible === false) return true;
-    var tok = ent.token || {};
-    return pointFogged({ x:tok.x, y:tok.y }, state.fog);
+    if(!entityOnView(ent)) return true;
+    return entityFogged(ent);
   };
   var initiative = sortedInitiative().filter(function(en){
     /* nascosta se QUALSIASI entità collegata è nascosta */
@@ -113,40 +350,43 @@ function buildPlayerSnapshot(){
     return { name:String(name || ""), init:en.init,
              active:en.id === initiativeState.activeId };
   });
+  var exterior = view.legacy || view.floorId === "esterno";
+  var floorName = view.floor && view.floorId !== "esterno"
+    ? view.floor.name : "";
   return {
     campaignName: state.campaignName || "Campagna",
-    map: { type:map.type || "blank", seed:map.seed, name:map.name || "Mappa",
-           image:map.image || "", w:map.w, h:map.h },
-    drawing: { objects: drawingObjects.filter(function(o){
-      if(!o || (o.type === "oggetto" && o.kind === "trappola") ||
-         (o.type === "etichetta" && o.secret)) return false;
-      if(!state.fog || state.fog.mode !== "fog") return true;
-      /* sotto nebbia non viaggia: punti (etichette/oggetti/porte)
-         col centro coperto; stanze solo se interamente coperte;
-         muri/corridoi solo se tutti i punti sono coperti */
-      if(o.type === "stanza")
-        return ![[o.x,o.y],[o.x+o.w,o.y],[o.x,o.y+o.h],
-                 [o.x+o.w,o.y+o.h],[o.x+o.w/2,o.y+o.h/2]]
-          .every(function(p){ return pointFogged({x:p[0],y:p[1]}, state.fog); });
-      if((o.type === "muro" || o.type === "corridoio") &&
-         Array.isArray(o.points) && o.points.length)
-        return !o.points.every(function(p){
-          return pointFogged({ x:p[0], y:p[1] }, state.fog); });
-      if(o.type === "porta"){
-        /* porta sul confine: visibile se un lato è rivelato */
-        var ang=(o.rot ? o.rot : (o.dir==="v"?90:0))*Math.PI/180;
-        var nx=-Math.sin(ang), ny=Math.cos(ang), off=(o.size||50)*.38;
-        return [[o.x,o.y],[o.x+nx*off,o.y+ny*off],
-                [o.x-nx*off,o.y-ny*off]]
-          .some(function(pt){
-            return !pointFogged({x:pt[0],y:pt[1]}, state.fog);
-          });
-      }
-      return !pointFogged({ x:o.x, y:o.y }, state.fog);
-    }) },
-    fog: deepClone(state.fog || { mode:"none", ops: [] }),
-    templates: deepClone((Array.isArray(state.templates) ? state.templates : [])
-      .filter(function(t){ return t && !pointFogged({ x:t.x, y:t.y }, state.fog); })),
+    /* Fondale: immagine/schizzo solo all'esterno; dentro un piano
+       il fondale è neutro (l'esterno non trapela). Il seme della
+       scena non viaggia mai; map.seed resta solo per lo schizzo
+       legacy/migrato, dove genera solo i tratti del fondale. */
+    map: { type: exterior ? (map.type || "blank") : "blank",
+           seed: exterior && (view.legacy ||
+                   (view.sceneSnap && view.sceneSnap.kind === "natura"))
+             ? map.seed : 0,
+           name: (map.name || (view.sceneSnap && view.sceneSnap.name) ||
+                  "Mappa") + (floorName ? " \u00b7 " + floorName : ""),
+           image: exterior ? (map.image || "") : "",
+           w: view.sceneSnap ? view.sceneSnap.w : map.w,
+           h: view.sceneSnap ? view.sceneSnap.h : map.h },
+    floor: view.floor ? { id:view.floor.id, name:view.floor.name,
+                          level:view.floor.level } : null,
+    scene: view.sceneSnap ? {
+      v: view.sceneSnap.v, kind: view.sceneSnap.kind,
+      name: view.sceneSnap.name, w: view.sceneSnap.w,
+      h: view.sceneSnap.h, base: view.sceneSnap.base,
+      floor: deepClone(view.sceneSnap.floor),
+      structures: deepClone(view.sceneSnap.structures || [])
+    } : null,
+    drawing: { objects: drawingForView43(view) },
+    fog: (view.legacy || view.isDmFocus)
+      ? deepClone(state.fog || { mode:"none", ops: [] })
+      : offsetFog43(fogLocal, view.offset.x, view.offset.y),
+    /* sagome del DM: solo sul piano che sta guardando */
+    templates: (view.legacy || view.isDmFocus)
+      ? deepClone((Array.isArray(state.templates) ? state.templates : [])
+          .filter(function(t){
+            return t && !pointFogged({ x:t.x, y:t.y }, state.fog); }))
+      : [],
     grid: { on:!!grid.on, size:grid.size || 50 },
     tokens: tokens,
     handouts: (Array.isArray(state.handouts) ? state.handouts : [])
@@ -231,7 +471,56 @@ function buildPlayerSnapshot(){
   };
 }
 
-/* [verbatim] snapshotFingerprint — index.html:19038 */
+/* [verbatim] buildPlayerSnapshotForPlayer43 — index.html:22935 */
+function buildPlayerSnapshotForPlayer43(player){
+  var charId = typeof player === "string" ? player
+    : (player && player.charId) || "";
+  var prev = pendingPlayerSnapshotOpts43;
+  pendingPlayerSnapshotOpts43 = charId ? { charId:charId } : null;
+  try{ return buildPlayerSnapshot(pendingPlayerSnapshotOpts43); }
+  finally{ pendingPlayerSnapshotOpts43 = prev; }
+}
+
+/* [verbatim] installSessionPersonalizeFloor43 — index.html:22948 */
+function installSessionPersonalizeFloor43(){
+  if(typeof sessionPersonalize !== "function" ||
+     sessionPersonalize.__floor43Wrapped) return;
+  var orig = sessionPersonalize;
+  var wrapped = function(player, snap){
+    var mine = snap;
+    try{ mine = buildPlayerSnapshotForPlayer43(player); }
+    catch(e){ mine = snap; }
+    return orig(player, mine);
+  };
+  wrapped.__floor43Wrapped = true;
+  sessionPersonalize = wrapped;
+}
+
+/* [verbatim] playerViewsFingerprint43 — index.html:22965 */
+function playerViewsFingerprint43(){
+  try{
+    var parts = [state.currentMapId || "",
+      typeof activeFloorId !== "undefined" ? activeFloorId : ""];
+    (Array.isArray(state.maps) ? state.maps : []).forEach(function(m){
+      if(!m) return;
+      var sc = m.scene || (m.map && m.map.scene);
+      parts.push(m.id + ":" + (sc
+        ? (sc.floors || []).map(function(f){
+            return f.id + "/" + (f.fog && f.fog.ops ? f.fog.ops.length : 0);
+          }).join(",") + ":" + (sc.elements || []).length
+        : "-"));
+    });
+    allEntities().forEach(function(e){
+      var o = e.obj || {}, loc = tokenLoc43(o, state.currentMapId);
+      parts.push([o.id, loc.mapId, loc.floorId, Math.round(loc.x),
+        Math.round(loc.y), o.visible === false ? 0 : 1, o.hp,
+        (o.conditions || []).join("+")].join(":"));
+    });
+    return parts.join("|");
+  }catch(e){ return ""; }
+}
+
+/* [verbatim] snapshotFingerprint — index.html:22993 */
 function snapshotFingerprint(snap){
   try{
     var light = {
@@ -240,6 +529,12 @@ function snapshotFingerprint(snap){
              w:snap.map.w, h:snap.map.h,
              image: snap.map.image
                ? snap.map.image.length + ":" + snap.map.image.slice(-24) : "" },
+      floor: snap.floor || null,
+      structures: snap.scene && snap.scene.structures
+        ? snap.scene.structures.map(function(st){
+            return st.id + ":" + (st.roofVisibility
+              ? st.roofVisibility.opacity : ""); })
+        : [],
       drawing: snap.drawing, fog: snap.fog, templates: snap.templates,
       grid: snap.grid, initiative: snap.initiative, history: snap.history,
       factions: snap.factions || [],
@@ -259,10 +554,10 @@ function snapshotFingerprint(snap){
   }catch(e){ return null; }
 }
 
-/* [verbatim] CODE_RE — index.html:57175 */
+/* [verbatim] CODE_RE — index.html:62286 */
 var CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$/;
 
-/* [verbatim] parseInvite — index.html:57176 */
+/* [verbatim] parseInvite — index.html:62287 */
 function parseInvite(text){
   var raw = String(text == null ? "" : text).trim();
   if(!raw) return "";
@@ -282,13 +577,13 @@ function parseInvite(text){
   return "";
 }
 
-/* [verbatim] formatCode — index.html:57194 */
+/* [verbatim] formatCode — index.html:62305 */
 function formatCode(code){
   code = String(code || "");
   return code.length > 5 ? code.slice(0,5) + "-" + code.slice(5) : code;
 }
 
-/* [verbatim] permissionsOf — index.html:57198 */
+/* [verbatim] permissionsOf — index.html:62309 */
 function permissionsOf(snap){
   var p = (snap && ((snap.you && snap.you.permissions) ||
                     snap.permissions)) || {};
@@ -296,7 +591,7 @@ function permissionsOf(snap){
            target: p.target === true };
 }
 
-/* [verbatim] formulaFromPrep — index.html:57204 */
+/* [verbatim] formulaFromPrep — index.html:62315 */
 function formulaFromPrep(prep, mod){
   var parts = [], total = 0;
   [100,20,12,10,8,6,4].forEach(function(s){
@@ -310,7 +605,7 @@ function formulaFromPrep(prep, mod){
   return f;
 }
 
-/* [verbatim] phaseOf — index.html:57216 */
+/* [verbatim] phaseOf — index.html:62327 */
 function phaseOf(statusText, welcomed, connecting){
   if(welcomed) return 4;
   var m = /Fase\s*(\d)\s*\/\s*4/i.exec(String(statusText || ""));
@@ -318,19 +613,19 @@ function phaseOf(statusText, welcomed, connecting){
   return connecting ? 1 : 0;
 }
 
-/* [verbatim] num — index.html:57222 */
+/* [verbatim] num — index.html:62333 */
 function num(v, d){ v = +v; return isFinite(v) ? v : (d || 0); }
 
-/* [verbatim] str — index.html:57223 */
+/* [verbatim] str — index.html:62334 */
 function str(v, n){ return String(v == null ? "" : v).slice(0, n || 200); }
 
-/* [verbatim] dataImg — index.html:57224 */
+/* [verbatim] dataImg — index.html:62335 */
 function dataImg(v){
   return (typeof v === "string" &&
     /^data:image\/(png|jpe?g|gif|webp);base64,/i.test(v)) ? v : "";
 }
 
-/* [verbatim] cleanPoints — index.html:57228 */
+/* [verbatim] cleanPoints — index.html:62339 */
 function cleanPoints(points){
   if(!Array.isArray(points)) return [];
   return points.slice(0, 400).map(function(p){
@@ -338,7 +633,7 @@ function cleanPoints(points){
   });
 }
 
-/* [verbatim] cleanDrawingObject — index.html:57234 */
+/* [verbatim] cleanDrawingObject — index.html:62345 */
 function cleanDrawingObject(o){
   if(!o || typeof o !== "object") return null;
   if(o.secret) return null;
@@ -354,7 +649,7 @@ function cleanDrawingObject(o){
     width:num(o.width), seed:num(o.seed) };
 }
 
-/* [verbatim] cleanFog — index.html:57248 */
+/* [verbatim] cleanFog — index.html:62359 */
 function cleanFog(fog){
   if(!fog || fog.mode !== "fog" || !Array.isArray(fog.ops))
     return { mode:"none", ops:[] };
@@ -370,7 +665,7 @@ function cleanFog(fog){
   }) };
 }
 
-/* [verbatim] cleanLook3d — index.html:57262 */
+/* [verbatim] cleanLook3d — index.html:62373 */
 function cleanLook3d(raw){
   if(!raw || typeof raw !== "object") return undefined;
   var id=function(v){ return typeof v==="string" && /^[a-z0-9-]{1,40}$/.test(v) ? v : ""; };
@@ -385,10 +680,21 @@ function cleanLook3d(raw){
     });
     if(Object.keys(cols).length) out.colors=cols;
   }
+  /* aura 4.3: kind noto, colore hex, intensità 0..1 */
+  if(raw.aura && typeof raw.aura==="object" &&
+     ["anello","fiamme","freddo","veleno","sacro","ombra","arcano"]
+       .indexOf(raw.aura.kind) >= 0){
+    var inten=parseFloat(raw.aura.intensity);
+    out.aura={ kind:raw.aura.kind,
+      color:col(raw.aura.color) || "#ffb042",
+      intensity:isFinite(inten)
+        ? Math.max(0, Math.min(1, inten > 1 ? inten/100 : inten))
+        : .7 };
+  }
   return Object.keys(out).length ? out : undefined;
 }
 
-/* [verbatim] sanitizeSnapshot — index.html:57278 */
+/* [verbatim] sanitizeSnapshot — index.html:62400 */
 function sanitizeSnapshot(snap){
   if(!snap || typeof snap !== "object" || !snap.map ||
      typeof snap.map !== "object") return null;

@@ -860,6 +860,23 @@ var Dice3D = (function(){
   }
 
   /* ---------- lancio fisico ---------- */
+  /* 4.3.0: interruzione esplicita del tiro in volo. Ferma la
+     fisica senza leggere nessuna faccia: nessun risultato,
+     nessuna cronologia. Il token e l'UI li invalida 04-dadi
+     (cancelRoll); qui si ferma solo la scena. */
+  function cancelRoll(reason){
+    var was = !!anim;
+    anim = null;
+    holdPreview = null;
+    mode = "idle";
+    updateRollingSound();
+    if(pendingTrayResize){ pendingTrayResize = false; resize(); }
+    setBadge(reason === "webgl"
+      ? "Grafica 3D interrotta: tiro annullato, nessun risultato"
+      : "Tiro interrotto: nessun risultato");
+    renderOnce(); wakeLoop();
+    return was;
+  }
   function throwSpecs(specs, opts, cb){
     ensure();
     if(!ok || !specs || !specs.length) return false;
@@ -1045,9 +1062,22 @@ var Dice3D = (function(){
              z: clamp(z, -(BZ - 0.62), BZ - 0.62),
              inside: Math.abs(x) <= BX && Math.abs(z) <= BZ };
   }
-  function holdStart(specs, point){
-    if(!ok || anim || !specs || !specs.length) return false;
+  /* owner: "preview" (preparato in vassoio, default), "button"
+     (tasto dado/Lancia tenuto premuto), "tray" (mano nel
+     vassoio). Solo il proprietario muove/chiude la presa.
+     4.3.0: afferrare durante il volo interrompe il tiro in
+     corso (via hook di 04-dadi: token invalidato, niente
+     cronologia) e i dadi passano subito in mano agitabili.
+     L'anteprima preparato NON passa di qui durante il volo:
+     previewPrepared la mette in coda. */
+  function holdStart(specs, point, owner){
+    if(!specs || !specs.length || !point) return false;
     if(typeof BraciereDiceGesture === "undefined") return false;
+    var interrupted = !!anim;
+    if(anim && typeof window !== "undefined" &&
+       typeof window.__braciereCancelRoll === "function")
+      window.__braciereCancelRoll("afferra");
+    if(!ok || anim) return false;
     previewSpin = false;
     lastStaticKey = null;
     $("#dieFace").hidden = true;
@@ -1055,6 +1085,7 @@ var Dice3D = (function(){
     var maxRadius = 0;
     items.forEach(function(it){ maxRadius = Math.max(maxRadius, it.body.radius); });
     holdPreview = {
+      owner: owner || "preview",
       point: { x:point.x, z:point.z },
       smooth: { x:point.x, z:point.z },
       energy: 0, t: 0,
@@ -1069,15 +1100,18 @@ var Dice3D = (function(){
       it.body.active = true; it.body.asleep = false; it.body.settled = false;
     });
     mode = "hold";
-    setBadge("Agita e rilascia per lanciare");
+    setBadge(interrupted
+      ? "Tiro interrotto, nessun risultato — agita e rilascia per lanciare"
+      : "Agita e rilascia per lanciare");
     updateHold(0);
     syncMeshes(null);
     renderOnce();
     wakeLoop();
     return true;
   }
-  function holdMove(point, energy){
+  function holdMove(point, energy, owner){
     if(!holdPreview || !point) return;
+    if(owner && holdPreview.owner !== owner) return;
     holdPreview.point.x = clamp(point.x, -(BX - 0.62), BX - 0.62);
     holdPreview.point.z = clamp(point.z, -(BZ - 0.62), BZ - 0.62);
     holdPreview.energy = clamp(energy || 0, 0, 3);
@@ -1111,13 +1145,16 @@ var Dice3D = (function(){
       DiceEngine.updateWorldVerts(it.body);
     });
   }
-  function holdCancel(visual){
-    if(!holdPreview) return;
+  function holdCancel(visual, owner){
+    if(!holdPreview) return false;
+    if(owner && holdPreview.owner !== owner) return false;
     holdPreview = null;
     setBadge(null);
     if(visual && visual.length) showStatic(visual);
     else idle();
+    return true;
   }
+  function holdOwner(){ return holdPreview ? holdPreview.owner : null; }
 
   /* ---------- scena ---------- */
   function resize(){
@@ -1244,12 +1281,21 @@ var Dice3D = (function(){
       renderer.domElement.addEventListener("webglcontextlost", function(e){
         e.preventDefault(); ok = false;
         $("#dieFace").hidden = false;
-        if(anim){
-          var done = anim.onSettledBatch;
-          var readings = items.map(function(it){ return DiceEngine.read(it.body).value; });
-          anim = null;
-          if(done) done(readings);
-        }
+        /* 4.3.0: contesto perso a meta' volo = tiro annullato.
+           MAI leggere le facce dei dadi in aria (prima lo faceva
+           e inventava un risultato). Token/UI/broadcast li
+           chiude cancelRoll di 04-dadi via hook. */
+        var wasAnim = !!anim;
+        anim = null;
+        holdPreview = null;
+        mode = "idle";
+        if(typeof BraciereDiceGesture !== "undefined" &&
+           BraciereDiceGesture.flow)
+          BraciereDiceGesture.flow.contextLost();
+        if(wasAnim && typeof window.__braciereCancelRoll === "function")
+          window.__braciereCancelRoll("webgl");
+        else if(wasAnim)
+          setBadge("Grafica 3D interrotta: tiro annullato, nessun risultato");
       });
       scene = new THREE.Scene();
       camera = new THREE.PerspectiveCamera(40, 1.6, .1, 60);
@@ -1353,7 +1399,11 @@ var Dice3D = (function(){
       if(previewSpin) wakeLoop();
     },
     trayPoint: trayPoint, holdStart: holdStart,
-    holdMove: holdMove, holdCancel: holdCancel,
+    holdMove: holdMove, holdCancel: holdCancel, holdOwner: holdOwner,
+    cancelRoll: cancelRoll,
+    badge: setBadge,
+    /* bounds reali correnti del vassoio (scala finestra inclusa) */
+    bounds: function(){ return { x:BX, z:BZ }; },
     available: function(){ return ok; },
     rolling: function(){ return !!anim; } };
   if(typeof window !== "undefined") window.__braciereDice = api;

@@ -5,10 +5,12 @@
    al DM via WebRTC (PeerJS incorporato; il broker pubblico
    0.peerjs.com serve solo a far incontrare i dispositivi, i dati
    viaggiano peer-to-peer. ICE esplicito e identico su entrambi i
-   lati (2.1.0): STUN Google+Cloudflare, relay TURN PeerJS UDP+TCP
-   come fallback, eventuale TURN dedicato da endpoint credenziali
-   opzionale; i retry del giocatore cambiano strategia:
-   normale -> relay forzato -> configurazione predefinita PeerJS).
+   lati: STUN Google+Cloudflare, relay dedicato da endpoint
+   credenziali (mai scartato da nessuna strategia), relay gratuiti
+   noti dichiarati inaffidabili e ultimi in lista. DM sempre in
+   modalità normale con lista completa; i retry del giocatore
+   cambiano strategia solo su evidenza ICE:
+   normale -> relay forzato -> ultimo tentativo).
 
    Protocollo v1 (JSON sul canale dati, validazione stretta):
      giocatore -> DM : hello {name, code, clientId} · ping · roll {formula} ·
@@ -97,7 +99,7 @@ function sessionNoWebRtcMessage(){
    connect-src dell'app Tauri e rispondere con CORS. */
 var SESSION_TURN_ENDPOINT_KEY = BraciereSessionCore.TURN_ENDPOINT_KEY;
 var SESSION_TURN_CONFIG_KEY = BraciereSessionCore.TURN_CONFIG_KEY;
-var SESSION_ICE_MODES = ["normale", "relay forzato", "predefinita PeerJS"];
+var SESSION_ICE_MODES = BraciereSessionCore.ICE_MODE_NAMES;
 var sessionTurnCache = { at: 0, servers: null };
 function sessionBaseIceServers(){
   return BraciereSessionCore.baseIceServers();
@@ -126,34 +128,118 @@ function sessionFetchTurnServers(side){
   return BraciereSessionCore.fetchTurnServers(sessionTurnOpts(side));
 }
 function sessionPeerOptions(mode, side){
+  /* DM sempre modalità 0 lista completa: mai solo-relay, mai
+     predefinita PeerJS (audit 4.3: sessione attiva ma irraggiungibile). */
+  if(side === "DM")
+    return BraciereSessionCore.dmPeerOptions(sessionTurnOpts(side));
   return BraciereSessionCore.peerOptions(mode, sessionTurnOpts(side));
+}
+function sessionHasDedicatedRelay(){
+  try{
+    return BraciereSessionCore.hasDedicatedRelayConfig(window.localStorage);
+  }catch(e){ return false; }
+}
+function sessionSaveTurnEndpoint(value){
+  var saved = BraciereSessionCore.saveTurnEndpoints(
+    window.localStorage, value ? [value] : []);
+  sessionTurnCache = { at: 0, servers: null };
+  return saved;
 }
 
 /* Diagnostica passo-passo: fasi, stati ICE, tipi di candidato
    (host/srflx/relay, mai indirizzi IP), coppia scelta da getStats.
    Il log è copiabile e resta solo su questo dispositivo. */
 var sessionDiag = { lines: [], t0: 0, side: "" };
+/* Oggetto diagnostica strutturata del lato (definito in
+   08-scelta-personaggio.js, aggiornato qui e in 09/10: prima restava
+   sempre «in attesa» perché nessuno lo alimentava). */
+function sessionDiagStruct(side){
+  if(side === "DM")
+    return (typeof v22DiagDm !== "undefined") ? v22DiagDm : null;
+  return (typeof v22DiagJoin !== "undefined") ? v22DiagJoin : null;
+}
+function sessionDiagSecrets(){
+  var secrets = [];
+  try{
+    if(typeof dmSession !== "undefined" && dmSession.code)
+      secrets.push(dmSession.code);
+  }catch(e){}
+  try{
+    if(typeof joinState !== "undefined"){
+      if(joinState.code) secrets.push(joinState.code);
+      if(joinState.name) secrets.push(joinState.name);
+    }
+  }catch(e){}
+  return secrets;
+}
+function sessionDiagAttempt(side, attempt, mode){
+  var diag = sessionDiagStruct(side);
+  if(diag && typeof v22DiagResetAttempt === "function"){
+    v22DiagResetAttempt(diag, attempt, mode);
+    diag.dedicatedRelay = sessionHasDedicatedRelay();
+  }
+  sessionDiagRender();
+}
+function sessionDiagMark(side, step, status, detail){
+  var diag = sessionDiagStruct(side);
+  if(diag && typeof v22DiagMark === "function")
+    v22DiagMark(diag, step, status, detail);
+  sessionDiagRender();
+}
+function sessionDiagFail(side, phase, type, detail){
+  var diag = sessionDiagStruct(side);
+  if(diag && typeof v22DiagFail === "function")
+    v22DiagFail(diag, phase, type, detail);
+  sessionDiagRender();
+}
 function sessionDiagReset(side){
   sessionDiag.lines = [];
   sessionDiag.t0 = Date.now();
   sessionDiag.side = side || "";
+  var diag = sessionDiagStruct(side);
+  if(diag && typeof v22DiagResetAttempt === "function"){
+    v22DiagResetAttempt(diag, 0, 0);
+    diag.attempt = 0;
+    diag.dedicatedRelay = sessionHasDedicatedRelay();
+    diag.selfTest = [];
+  }
   sessionDiagRender();
 }
 function sessionDiagLog(side, msg){
   if(!sessionDiag.t0) sessionDiag.t0 = Date.now();
+  if(side) sessionDiag.side = side;
   var secs = ((Date.now() - sessionDiag.t0) / 1000).toFixed(1);
-  sessionDiag.lines.push("[" + secs + "s] " + msg);
+  /* Sanificato alla fonte: il log mostrato e quello copiato non
+     contengono mai codice, peer-id, nomi, IP o URL completi. */
+  var clean = BraciereSessionCore.sanitizeDiagText(
+    String(msg || ""), sessionDiagSecrets());
+  sessionDiag.lines.push("[" + secs + "s] " + clean);
   if(sessionDiag.lines.length > 160)
     sessionDiag.lines.splice(0, sessionDiag.lines.length - 160);
   sessionDiagRender();
 }
 function sessionDiagText(){
-  var head = "Braciere 4.2.1 · diagnostica sessione " +
-    (sessionDiag.side || "") + " · " +
-    new Date().toLocaleString("it-IT") + "\n" +
-    "Browser: " + String(navigator.userAgent || "").slice(0, 160) + "\n";
-  return head + (sessionDiag.lines.length
-    ? sessionDiag.lines.join("\n") : "Nessun tentativo ancora.");
+  var side = sessionDiag.side || "DM";
+  var diag = sessionDiagStruct(side);
+  var opts = {
+    surface: (typeof isTauri === "function" && isTauri())
+      ? "app desktop Braciere" : "app Braciere (browser)",
+    userAgent: navigator.userAgent || "",
+    tauri: typeof isTauri === "function" && isTauri(),
+    webrtc: sessionPeerAvailable(),
+    logLines: sessionDiag.lines,
+    secrets: sessionDiagSecrets()
+  };
+  if(diag){
+    diag.dedicatedRelay = sessionHasDedicatedRelay();
+    if(typeof v22DiagText === "function") return v22DiagText(diag, opts);
+  }
+  return BraciereSessionCore.diagReport({
+    side: side, surface: opts.surface, userAgent: opts.userAgent,
+    tauri: opts.tauri, webrtc: opts.webrtc,
+    dedicatedRelay: sessionHasDedicatedRelay(),
+    logLines: sessionDiag.lines, secrets: opts.secrets
+  });
 }
 function sessionDiagRender(){
   if(typeof v22DiagPaint==="function") setTimeout(v22DiagPaint,0);
@@ -168,7 +254,7 @@ function sessionDiagCopy(){
   var text = sessionDiagText();
   var done = function(){
     if(typeof showGlobalToast === "function")
-      showGlobalToast("Diagnostica copiata: incollala dove vuoi (senza IP o codice sessione).");
+      showGlobalToast("Diagnostica copiata: incollala dove vuoi (senza codice, nomi, IP o indirizzi).");
   };
   var failed = function(){
     if(typeof showGlobalToast === "function")
@@ -222,6 +308,11 @@ function sessionWatchIce(conn, side, label, onIceFail){
       var m = / typ (\w+)/.exec(ev.candidate.candidate || "");
       var typ = m ? m[1] : "?";
       counts[typ] = (counts[typ] || 0) + 1;
+      var diagC = sessionDiagStruct(side);
+      if(diagC && typeof v22DiagCandidate === "function"){
+        v22DiagCandidate(diagC, typ);
+        sessionDiagRender();
+      }
     });
     pc.addEventListener("icecandidateerror", function(ev){
       var host = "";
@@ -231,6 +322,9 @@ function sessionWatchIce(conn, side, label, onIceFail){
         String(ev.errorText || "").slice(0, 40);
       if(seenErr[key]) return; /* niente righe doppie nel log */
       seenErr[key] = true;
+      var diagE = sessionDiagStruct(side);
+      if(diagE && typeof v22DiagCandidateError === "function")
+        v22DiagCandidateError(diagE, ev.errorCode || "?", host);
       sessionDiagLog(side, label + ": errore candidato ICE " +
         (ev.errorCode || "?") + (host ? " da " + host : "") +
         (ev.errorText ? " (" + String(ev.errorText).slice(0, 80) + ")" : "") + ".");
@@ -246,6 +340,8 @@ function sessionWatchIce(conn, side, label, onIceFail){
         sessionDiagSelectedPair(pc, side, label);
       }
       if(st === "failed"){
+        sessionDiagFail(side, "ice", "ice-failed",
+          "Nessuna strada di rete tra i due dispositivi.");
         sessionDiagLog(side, label + ": ICE fallito: nessuna strada " +
           "di rete tra i due dispositivi con questa strategia " +
           "(NAT/CGNAT o relay irraggiungibile).");
@@ -300,6 +396,12 @@ function sessionDiagSelectedPair(pc, side, label){
     if(pair){
       var loc = byId[pair.localCandidateId] || {};
       var rem = byId[pair.remoteCandidateId] || {};
+      var diagP = sessionDiagStruct(side);
+      if(diagP && typeof v22DiagSelectedPair === "function"){
+        v22DiagSelectedPair(diagP, loc.candidateType,
+          rem.candidateType, loc.protocol);
+        sessionDiagRender();
+      }
       sessionDiagLog(side, label + ": strada scelta " +
         (loc.candidateType || "?") + " ↔ " + (rem.candidateType || "?") +
         " via " + String(loc.protocol || "?").toUpperCase() +
@@ -312,29 +414,28 @@ function sessionDiagSelectedPair(pc, side, label){
 function sessionBindTurnUI(inputSel, saveSel, noteSel){
   var inp = $(inputSel), btn = $(saveSel), note = $(noteSel);
   if(!inp || !btn) return;
+  inp.setAttribute("aria-label", BraciereSessionCore.RELAY_LABEL);
   inp.value = sessionTurnEndpoint();
   var showNote = function(){
     if(note) note.textContent = sessionTurnEndpoint()
-      ? "Relay dedicato impostato su questo dispositivo: verrà usato dal prossimo collegamento."
-      : "Nessun relay dedicato: si usano STUN pubblici + relay gratuito PeerJS.";
+      ? "Relay dedicato impostato su questo dispositivo: verrà usato " +
+        "dal prossimo collegamento e viaggia nel QR/link invito."
+      : "Nessun relay dedicato: su reti diverse (dati mobili/CGNAT) " +
+        "i relay gratuiti sono dichiarati inaffidabili e la sessione " +
+        "può non aprirsi.";
   };
   showNote();
   btn.addEventListener("click", function(){
     var v = String(inp.value || "").trim();
-    if(v && !/^https:\/\//i.test(v)){
+    if(v && !BraciereSessionCore.isHttpsUrl(v)){
       if(note) note.textContent =
         "Serve un indirizzo HTTPS completo (https://…). Non salvato.";
       return;
     }
-    try{
-      if(v) window.localStorage.setItem(SESSION_TURN_ENDPOINT_KEY, v);
-      else window.localStorage.removeItem(SESSION_TURN_ENDPOINT_KEY);
-    }catch(e){}
-    sessionTurnCache = { at: 0, servers: null };
+    sessionSaveTurnEndpoint(v);
     showNote();
     if(typeof showGlobalToast === "function")
-      showGlobalToast(v ? "Relay TURN dedicato salvato su questo dispositivo."
-                        : "Relay TURN dedicato rimosso.");
+      showGlobalToast(v ? "Relay dedicato salvato su questo dispositivo."
+                        : "Relay dedicato rimosso.");
   });
 }
-

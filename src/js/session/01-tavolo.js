@@ -147,6 +147,244 @@ function lastRollTotal(){
   return h ? h.total : null;
 }
 
+
+/* ---------- 4.3: scena a piani (modello Scene43) ----------
+   entry.scene è la fonte canonica; state.drawing/state.fog restano la
+   proiezione canvas del piano attivo (coordinate scena: gli interni
+   sono traslati sull'impronta), così editor/render 2D esistenti
+   continuano a funzionare. Al salvataggio la proiezione rientra nella
+   scena (merge per id: portali/strutture/stanze sopravvivono) e la
+   nebbia torna nelle coordinate locali del piano. token.loc è la
+   posizione canonica; token.x/y sono specchi canvas. */
+var activeFloorId = "esterno";
+function scene43api(){
+  return (typeof Scene43 !== "undefined" && Scene43) ? Scene43 : null;
+}
+function currentScene(){
+  var entry = currentMapEntry();
+  return entry ? ensureEntryScene43(entry) : null;
+}
+function activeFloor(scene){
+  var S = scene43api();
+  if(!S || !scene) return null;
+  return S.floorById(scene, activeFloorId) || scene.floors[0] || null;
+}
+function floorOffset(scene, floorId){
+  var S = scene43api();
+  var f = S && scene ? S.floorById(scene, floorId) : null;
+  return f ? { x:f.x || 0, y:f.y || 0 } : { x:0, y:0 };
+}
+function offsetDrawing43(drawing, dx, dy){
+  if(!dx && !dy) return drawing;
+  return { objects:(drawing.objects || []).map(function(o){
+    var c = Object.assign({}, o);
+    if(isFinite(c.x)) c.x += dx;
+    if(isFinite(c.y)) c.y += dy;
+    if(Array.isArray(c.points))
+      c.points = c.points.map(function(pt){ return [pt[0] + dx, pt[1] + dy]; });
+    return c;
+  }) };
+}
+function offsetFog43(fog, dx, dy){
+  var out = deepClone(fog || { mode:"none", ops:[] });
+  if((!dx && !dy) || out.mode !== "fog") return out;
+  (out.ops || []).forEach(function(op){
+    var sh = op && op.shape; if(!sh) return;
+    if(sh.type === "rect" || sh.type === "circle"){ sh.x += dx; sh.y += dy; }
+    /* shape "cells": griglia locale del piano, non traslabile in
+       generale; resta com'è (documentato nel report 4.3) */
+  });
+  return out;
+}
+/* Proietta il piano attivo in state.drawing/state.fog (canvas). */
+function projectActiveFloor(entry){
+  var S = scene43api();
+  if(!S || !entry) return false;
+  var scene = ensureEntryScene43(entry);
+  if(!scene) return false;
+  var floor = S.floorById(scene, activeFloorId);
+  if(!floor){ activeFloorId = scene.floors[0].id; floor = scene.floors[0]; }
+  state.scene = scene;
+  state.activeFloorId = activeFloorId;
+  var off = floorOffset(scene, activeFloorId);
+  state.drawing = offsetDrawing43(
+    S.elementsToDrawing(scene, activeFloorId), off.x, off.y);
+  state.fog = offsetFog43(floor.fog, off.x, off.y);
+  entry.drawing = state.drawing;
+  entry.fog = state.fog;
+  return true;
+}
+/* Rientro: proiezione canvas -> scena (coordinate locali del piano). */
+function commitActiveFloor(entry){
+  var S = scene43api();
+  if(!S || !entry) return null;
+  var scene = state.scene && entry.id === state.currentMapId
+    ? state.scene : ensureEntryScene43(entry);
+  if(!scene) return null;
+  var floor = S.floorById(scene, activeFloorId) || scene.floors[0];
+  var off = floorOffset(scene, floor.id);
+  scene = S.mergeDrawingIntoScene(scene, floor.id,
+    offsetDrawing43(state.drawing || { objects:[] }, -off.x, -off.y));
+  var f2 = S.floorById(scene, floor.id);
+  if(f2) f2.fog = offsetFog43(state.fog, -off.x, -off.y);
+  entry.scene = scene;
+  if(entry.map) entry.map.scene = scene;
+  if(entry.id === state.currentMapId) state.scene = scene;
+  return scene;
+}
+function materializeFloorIfLazy(scene, floorId){
+  var S = scene43api();
+  if(!S || !scene || S.floorById(scene, floorId)) return scene;
+  var owner = (scene.structures || []).filter(function(st){
+    return st.floorIds.indexOf(floorId) >= 0;
+  })[0];
+  return owner ? S.materializeStructure(scene, owner.id) : scene;
+}
+/* Sincronizza token.loc <-> specchi canvas per la mappa attiva. */
+function syncTokenLocs(entry, scene){
+  var S = scene43api();
+  if(!S || !entry || !scene) return;
+  var off = floorOffset(scene, activeFloorId);
+  var syncList = function(list){
+    (list || []).forEach(function(c){
+      if(!c || !c.token) return;
+      var loc = S.migrateTokenLoc(c.token, entry.id);
+      if(!loc.mapId){
+        loc.mapId = entry.id; loc.floorId = "esterno";
+        loc.x = c.token.x; loc.y = c.token.y;
+      }
+      if(loc.mapId === entry.id && loc.floorId === activeFloorId &&
+         isFinite(c.token.x) && isFinite(c.token.y)){
+        loc.x = c.token.x - off.x; loc.y = c.token.y - off.y;
+        loc.rot = c.token.rot; loc.scalePct = c.token.scalePct;
+      }
+      c.token.loc = loc;
+      if(loc.mapId === entry.id && loc.floorId === activeFloorId){
+        c.token.x = loc.x + off.x; c.token.y = loc.y + off.y;
+      }else{
+        c.token.x = loc.x; c.token.y = loc.y;
+      }
+      c.token.rot = loc.rot; c.token.scalePct = loc.scalePct;
+    });
+  };
+  syncList(state.characters);
+  syncList(state.creatures);
+}
+/* Cambia piano nella stessa mappa (entrata in un edificio, scale
+   interne, dungeon). opts: {tokenRef:{kind,id}, x, y, toast} */
+function setActiveFloor(floorId, opts){
+  opts = opts || {};
+  var S = scene43api();
+  var entry = currentMapEntry();
+  if(!S || !entry) return false;
+  var scene = commitActiveFloor(entry) || ensureEntryScene43(entry);
+  scene = materializeFloorIfLazy(scene, floorId);
+  if(!S.floorById(scene, floorId)){
+    showGlobalToast("Questo piano non esiste più nella scena.", true);
+    return false;
+  }
+  entry.scene = scene;
+  if(entry.map) entry.map.scene = scene;
+  state.scene = scene;
+  activeFloorId = floorId;
+  projectActiveFloor(entry);
+  if(opts.tokenRef && isFinite(opts.x) && isFinite(opts.y)){
+    var destFloor = S.floorById(scene, floorId);
+    if(destFloor){
+      opts.x = clamp(opts.x, 24, Math.max(24, destFloor.w - 24));
+      opts.y = clamp(opts.y, 24, Math.max(24, destFloor.h - 24));
+    }
+    var ent = findEntity(opts.tokenRef.kind, opts.tokenRef.id);
+    if(ent && ent.token){
+      ent.token.loc = S.sanitizeTokenLoc({ mapId:entry.id, floorId:floorId,
+        x:opts.x, y:opts.y, rot:ent.token.rot, scalePct:ent.token.scalePct });
+      var off = floorOffset(scene, floorId);
+      ent.token.x = opts.x + off.x; ent.token.y = opts.y + off.y;
+    }
+  }
+  syncTokenLocs(entry, scene);
+  fogCache.key = "";
+  selectedTemplateId = null;
+  if(typeof resetEditorState === "function") resetEditorState();
+  save();
+  if(typeof drawMap === "function") drawMap();
+  if(typeof renderTokens === "function") renderTokens();
+  if(typeof positionTokens === "function") positionTokens();
+  if(typeof renderLibrary === "function") renderLibrary();
+  if(typeof publishPlayerSnapshot === "function"){
+    try { publishPlayerSnapshot(true); } catch(e) {}
+  }
+  if(opts.toast) showGlobalToast(opts.toast);
+  return true;
+}
+window.__braciereSetActiveFloor = setActiveFloor;
+window.__braciereActiveFloor = function(){
+  return { floorId:activeFloorId, scene:currentScene(),
+           entryId:state.currentMapId };
+};
+/* Portale unificato 4.3 (porta/scala/cancello/segreta): stessa mappa
+   = cambio piano; altra mappa = cambio entry + loc aggiornato. */
+function usePortal43(obj){
+  var S = scene43api();
+  var entry = currentMapEntry();
+  if(!S || !entry || !obj || !obj.id) return false;
+  var scene = commitActiveFloor(entry) || ensureEntryScene43(entry);
+  var ref = selectedTokenRef && selectedTokenRef.id
+    ? { kind:selectedTokenRef.kind || "char", id:selectedTokenRef.id }
+    : { kind:"char", id:state.selectedId };
+  var ent = findEntity(ref.kind, ref.id);
+  var loc = ent && ent.token ? S.migrateTokenLoc(ent.token, entry.id) : null;
+  var res = S.traversePortal(scene, obj.id, loc);
+  if(!res){
+    showGlobalToast("Questo passaggio non porta da nessuna parte.", true);
+    return false;
+  }
+  if(res.locked){
+    showGlobalToast("È chiuso a chiave.", true);
+    return true;
+  }
+  var go = function(){
+    if(res.toMapId && res.toMapId !== entry.id){
+      var target = (state.maps || []).filter(function(m){
+        return m && m.id === res.toMapId;
+      })[0];
+      if(!target){
+        showGlobalToast("La destinazione non è più nella libreria mappe.", true);
+        return;
+      }
+      syncLibraryEntry();
+      loadMapEntry(target, function(){
+        var e2 = findEntity(ref.kind, ref.id);
+        if(e2 && e2.token){
+          e2.token.loc = S.sanitizeTokenLoc({ mapId:target.id,
+            floorId:res.toFloorId || "esterno", x:res.loc.x, y:res.loc.y,
+            rot:e2.token.rot, scalePct:e2.token.scalePct });
+          e2.token.x = res.loc.x; e2.token.y = res.loc.y;
+        }
+        if(res.toFloorId && res.toFloorId !== "esterno")
+          setActiveFloor(res.toFloorId, { tokenRef:ref, x:res.loc.x, y:res.loc.y });
+        else { save(); renderTokens(); }
+      });
+      return;
+    }
+    var floor = S.floorById(scene, res.toFloorId) ||
+      (materializeFloorIfLazy(scene, res.toFloorId),
+       S.floorById(materializeFloorIfLazy(scene, res.toFloorId), res.toFloorId));
+    setActiveFloor(res.toFloorId, { tokenRef:ref, x:res.loc.x, y:res.loc.y,
+      toast:"Sei passato a «" + ((floor && floor.name) || res.label || "altro piano") + "»" +
+        (ent ? " con " + ent.name : "") + "." });
+  };
+  if(obj.portal && obj.portal.kind === "scala" &&
+     typeof confirmDialog === "function"){
+    confirmDialog("Usare la scala?",
+      "Passare a «" + (res.label || "altro piano") + "»? Le pedine " +
+      "restano dove sono su questo piano e tornano lì quando risali.",
+      "Usa la scala").then(function(ok){ if(ok) go(); });
+  }else go();
+  return true;
+}
+window.__braciereUsePortal = usePortal43;
+
 /* ---------- libreria mappe: sincronizzazione voce attiva ---------- */
 function currentMapEntry(){
   return state.maps.filter(function(m){ return m.id === state.currentMapId; })[0] ||
@@ -159,6 +397,7 @@ function ensureCampaignShape(){
                   templates:state.templates, dmPins:state.dmPins };
     state.maps = [entry];
     state.currentMapId = entry.id;
+    ensureEntryScene43(entry);
   }
   if(!state.selectedMonsterId && Array.isArray(state.monsters) && state.monsters.length)
     state.selectedMonsterId = state.monsters[0].id;
@@ -177,17 +416,26 @@ function syncLibraryEntry(){
   entry.fog = state.fog;
   entry.templates = state.templates;
   entry.dmPins = state.dmPins;
+  /* 4.3: scena canonica + nebbia del piano + token.loc. La proiezione
+     canvas (drawing/fog) resta salvata per compatibilità legacy. */
+  var scene = commitActiveFloor(entry);
+  if(scene) syncTokenLocs(entry, scene);
   /* 4.2: ricorda dove stanno le pedine su questo piano/mappa, così
-     tornando indietro (es. scale su/giù) ognuna riappare dov'era. */
+     tornando indietro (es. scale su/giù) ognuna riappare dov'era.
+     4.3: derivato da token.loc (coordinate canvas della mappa). */
   var tp = {};
-  (state.characters || []).forEach(function(c){
-    if(c && c.id && c.token && isFinite(c.token.x) && isFinite(c.token.y))
+  var S = scene43api();
+  var collect = function(c){
+    if(!c || !c.id || !c.token) return;
+    if(S && c.token.loc && c.token.loc.mapId === entry.id && scene){
+      var wp = S.worldPos(scene, c.token.loc);
+      tp[String(c.id)] = { x: wp.x, y: wp.y };
+    }else if(isFinite(c.token.x) && isFinite(c.token.y)){
       tp[String(c.id)] = { x: c.token.x, y: c.token.y };
-  });
-  (state.creatures || []).forEach(function(c){
-    if(c && c.id && c.token && isFinite(c.token.x) && isFinite(c.token.y))
-      tp[String(c.id)] = { x: c.token.x, y: c.token.y };
-  });
+    }
+  };
+  (state.characters || []).forEach(collect);
+  (state.creatures || []).forEach(collect);
   entry.tokenPositions = tp;
 }
 function preserveCurrentMapInLibrary(){
@@ -225,6 +473,26 @@ function loadMapEntry(entry, done){
     applyPos(state.characters);
     applyPos(state.creatures);
   }
+  /* 4.3: scena della entry, piano dal loc del personaggio selezionato
+     (o esterno), proiezione canvas del piano attivo. */
+  var S = scene43api();
+  if(S){
+    var scene = ensureEntryScene43(entry);
+    if(scene){
+      var sel = (state.characters || []).filter(function(c){
+        return c && c.id === state.selectedId;
+      })[0];
+      var loc = sel && sel.token ? S.migrateTokenLoc(sel.token, entry.id) : null;
+      activeFloorId = loc && loc.mapId === entry.id && loc.floorId
+        ? loc.floorId : "esterno";
+      scene = materializeFloorIfLazy(scene, activeFloorId);
+      if(!S.floorById(scene, activeFloorId)) activeFloorId = "esterno";
+      entry.scene = scene;
+      if(entry.map) entry.map.scene = scene;
+      projectActiveFloor(entry);
+      syncTokenLocs(entry, scene);
+    }
+  }
   state.baseBackup = null;
   selectedTemplateId = null;
   ruler = { points: [], preview: null, done: false };
@@ -240,6 +508,8 @@ function loadMapEntry(entry, done){
    Cambia piano, conserva le posizioni per mappa e sposta lì la
    pedina selezionata (se c'è). */
 window.__braciereUseStairs = function(stairsObj){
+  /* 4.3: portale unificato (porta d'ingresso, scala interna, cancello) */
+  if(stairsObj && stairsObj.portal) return usePortal43(stairsObj);
   if(!stairsObj || !stairsObj.link) return false;
   var link = stairsObj.link;
   var target = (state.maps || []).filter(function(m){
@@ -264,6 +534,11 @@ window.__braciereUseStairs = function(stairsObj){
         var ws = worldSize();
         ent.token.x = clamp(link.x, 24, Math.max(24, ws.w - 24));
         ent.token.y = clamp(link.y, 24, Math.max(24, ws.h - 24));
+        if(scene43api())
+          ent.token.loc = scene43api().sanitizeTokenLoc({
+            mapId:target.id, floorId:"esterno",
+            x:ent.token.x, y:ent.token.y,
+            rot:ent.token.rot, scalePct:ent.token.scalePct });
         moved = true;
       }
       syncLibraryEntry();
