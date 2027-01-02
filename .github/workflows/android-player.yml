@@ -1,0 +1,303 @@
+name: Braciere Sessioni Android APK
+
+# Unico workflow Android (4.3.0): APK SOLO giocatori dal crate dedicato
+# apps/android-player (niente guscio DM). Sostituisce android.yml e
+# android-session.yml.
+#
+# - push su main / PR (path-filter): compila e verifica, NON pubblica,
+#   APK non firmato come artifact.
+# - tag v<versione>: richiede i 4 secret ANDROID_KEYSTORE_* (senza,
+#   FALLISCE subito: niente firma effimera verde in release), firma
+#   stabile e pubblica l'asset nella release.
+# - workflow_dispatch con ephemeral_signing=true: firma effimera
+#   esplicita con warning, solo artifact, mai in release.
+#
+# Budget dimensione: gate 20 MB, target 15 MB. Solo arm64, minSdk 24,
+# versionCode deterministico (tools/version.js). Asset:
+# Braciere_Sessioni_<versione>_android-arm64.apk
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+    paths:
+      - "apps/android-player/**"
+      - "src/session/**"
+      - "src/shared/**"
+      - "src-tauri/tauri.conf.json"
+      - "tools/version.js"
+      - "tools/build.js"
+      - ".github/workflows/android-player.yml"
+  pull_request:
+    paths:
+      - "apps/android-player/**"
+      - "src/session/**"
+      - "src/shared/**"
+      - "src-tauri/tauri.conf.json"
+      - "tools/version.js"
+      - "tools/build.js"
+      - ".github/workflows/android-player.yml"
+  workflow_dispatch:
+    inputs:
+      ephemeral_signing:
+        description: "Firma effimera (solo prova, mai in release)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: android-player-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "20"
+  JAVA_VERSION: "17"
+  ANDROID_PLATFORM: "34"
+  ANDROID_BUILD_TOOLS: "34.0.0"
+  ANDROID_NDK: "26.1.10909125"
+  # Crate tauri/deep-link pinnati da Cargo.lock (--locked); CLI alla
+  # major 2 come il resto del repo.
+  TAURI_CLI_VERSION: "^2"
+  APK_BUDGET_BYTES: "20000000"
+  APK_TARGET_BYTES: "15000000"
+
+jobs:
+  build:
+    name: APK giocatori arm64 (compila e verifica)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Versione unica e coerenza tag
+        id: ver
+        run: |
+          node tools/version.js check
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          CODE=$(node -p "require('./tools/version.js').versionCodeFor('$VERSION')")
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "APP_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Braciere Sessioni $VERSION (versionCode $CODE)"
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [ "${GITHUB_REF_NAME:-}" != "v$VERSION" ]; then
+            echo "::error::Il tag ${GITHUB_REF_NAME} non corrisponde a v$VERSION"
+            exit 1
+          fi
+
+      - name: Modalità firma (tag = secret obbligatori)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EPHEMERAL: ${{ inputs.ephemeral_signing }}
+        run: |
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            MISSING=""
+            [ -z "$KEYSTORE_B64" ] && MISSING="$MISSING ANDROID_KEYSTORE_BASE64"
+            [ -z "$KEYSTORE_PASSWORD" ] && MISSING="$MISSING ANDROID_KEYSTORE_PASSWORD"
+            [ -z "$KEY_ALIAS" ] && MISSING="$MISSING ANDROID_KEY_ALIAS"
+            [ -z "$KEY_PASSWORD" ] && MISSING="$MISSING ANDROID_KEY_PASSWORD"
+            if [ -n "$MISSING" ]; then
+              echo "::error::Release APK senza firma stabile: mancano i secret:$MISSING"
+              echo "Configurarli in Settings -> Secrets -> Actions (vedi docs/apk-android-it.md)."
+              exit 1
+            fi
+            echo "SIGNING_MODE=release" >> "$GITHUB_ENV"
+          elif [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "$EPHEMERAL" = "true" ]; then
+            echo "::warning::Firma EFFIMERA richiesta esplicitamente: APK di prova, firma diversa a ogni run, mai pubblicato in release."
+            echo "SIGNING_MODE=ephemeral" >> "$GITHUB_ENV"
+          else
+            echo "SIGNING_MODE=unsigned" >> "$GITHUB_ENV"
+          fi
+
+      - name: Frontend giocatori (src/session + shared, fuori da docs)
+        run: node apps/android-player/build-frontend.js
+
+      - name: Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Android SDK del runner
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -1)
+          if [ -z "$SDKMANAGER" ]; then SDKMANAGER=$(command -v sdkmanager); fi
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+          yes | "$SDKMANAGER" --licenses || true
+
+      - name: Pacchetti SDK e NDK (versioni pinnate)
+        run: |
+          for attempt in 1 2 3; do
+            echo "Tentativo $attempt/3 installazione pacchetti SDK"
+            if "$SDKMANAGER" "platform-tools" "platforms;android-${ANDROID_PLATFORM}" "build-tools;${ANDROID_BUILD_TOOLS}" "ndk;${ANDROID_NDK}"; then
+              break
+            fi
+            if [ "$attempt" = "3" ]; then exit 1; fi
+            sleep 20
+          done
+          echo "NDK_HOME=$ANDROID_HOME/ndk/${ANDROID_NDK}" >> "$GITHUB_ENV"
+
+      - name: Rust + target Android arm64
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/android-player/src-tauri
+
+      - name: Tauri CLI
+        run: cargo install tauri-cli --version "$TAURI_CLI_VERSION" --locked
+
+      - name: Genera le icone
+        working-directory: apps/android-player
+        run: |
+          base64 -d src-tauri/icons/app-icon.png.b64 > src-tauri/icons/app-icon.png
+          cargo tauri icon src-tauri/icons/app-icon.png -o src-tauri/icons
+
+      # gen/android non è committato (solo il manifest canonico):
+      # si mette da parte il manifest, si genera il progetto e
+      # l'overlay applica le nostre decisioni con asserzioni.
+      - name: Inizializza progetto Android + overlay
+        working-directory: apps/android-player
+        run: |
+          cp src-tauri/gen/android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.canonical.xml
+          rm -rf src-tauri/gen
+          cargo tauri android init --ci
+          node android-overlay.js /tmp/AndroidManifest.canonical.xml
+          cat src-tauri/gen/android/app/src/main/AndroidManifest.xml
+
+      - name: Keystore (secret in release, effimero solo su richiesta)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          GEN=apps/android-player/src-tauri/gen/android
+          if [ "$SIGNING_MODE" = "release" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$GEN/keystore.jks"
+            printf 'storeFile=../keystore.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+              "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > "$GEN/keystore.properties"
+            echo "Keystore dai secret configurato (firma stabile)."
+          elif [ "$SIGNING_MODE" = "ephemeral" ]; then
+            keytool -genkeypair -v -keystore "$GEN/keystore.jks" \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass android -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US"
+            printf 'storeFile=../keystore.jks\nstorePassword=android\nkeyAlias=androiddebugkey\nkeyPassword=android\n' \
+              > "$GEN/keystore.properties"
+            echo "::warning::Keystore effimero: per aggiornare può servire disinstallare."
+          else
+            rm -f "$GEN/keystore.properties"
+            echo "Build di verifica non firmata (nessuna pubblicazione)."
+          fi
+
+      - name: Build APK arm64 release
+        working-directory: apps/android-player
+        run: cargo tauri android build --apk --target aarch64
+
+      - name: Verifica APK (identifier, versionCode, minSdk, arm64, budget, firma)
+        run: |
+          find apps/android-player/src-tauri/gen/android -name "*.apk" -exec ls -lh {} \;
+          APK=$(find apps/android-player/src-tauri/gen/android -path "*release*" -name "*.apk" | head -1)
+          if [ -z "$APK" ]; then
+            echo "::error::Nessun APK release prodotto"
+            exit 1
+          fi
+          echo "APK prodotto: $APK"
+          AAPT="$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS}/aapt"
+          BADGING=$("$AAPT" dump badging "$APK")
+          echo "$BADGING" | head -5
+          echo "$BADGING" | grep -q "package: name='io.github.roblixpew.braciere.sessioni'" || {
+            echo "::error::identifier APK inatteso"; exit 1; }
+          echo "$BADGING" | grep -q "versionCode='$APP_VERSION_CODE'" || {
+            echo "::error::versionCode inatteso (atteso $APP_VERSION_CODE)"; exit 1; }
+          echo "$BADGING" | grep -q "versionName='$APP_VERSION'" || {
+            echo "::error::versionName inatteso (atteso $APP_VERSION)"; exit 1; }
+          echo "$BADGING" | grep -q "sdkVersion:'24'" || {
+            echo "::error::minSdk inatteso (atteso 24)"; exit 1; }
+          NATIVE=$(echo "$BADGING" | grep "^native-code:" || true)
+          echo "native-code: $NATIVE"
+          [ "$NATIVE" = "native-code: 'arm64-v8a'" ] || {
+            echo "::error::APK non solo-arm64: $NATIVE"; exit 1; }
+          if [ "$SIGNING_MODE" != "unsigned" ]; then
+            "$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS}/apksigner" \
+              verify --verbose --print-certs "$APK"
+          fi
+          SUFFIX=""
+          [ "$SIGNING_MODE" = "ephemeral" ] && SUFFIX="-effimero"
+          [ "$SIGNING_MODE" = "unsigned" ] && SUFFIX="-unsigned"
+          APK_OUT="Braciere_Sessioni_${APP_VERSION}_android-arm64${SUFFIX}.apk"
+          cp "$APK" "$APK_OUT"
+          SIZE=$(stat -c%s "$APK_OUT")
+          echo "APK_OUT=$APK_OUT" >> "$GITHUB_ENV"
+          echo "Dimensione APK: $SIZE byte (target $APK_TARGET_BYTES, gate $APK_BUDGET_BYTES)"
+          if [ "$SIZE" -gt "$APK_BUDGET_BYTES" ]; then
+            echo "::error::APK troppo grande: $SIZE byte (gate 20 MB)"
+            exit 1
+          fi
+          if [ "$SIZE" -gt "$APK_TARGET_BYTES" ]; then
+            echo "::warning::APK sopra il target di 15 MB: $SIZE byte"
+          fi
+
+      - name: Carica artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Braciere_Sessioni_${{ steps.ver.outputs.version }}_android-arm64
+          path: ${{ env.APK_OUT }}
+          if-no-files-found: error
+
+  publish:
+    name: Pubblica APK nella release (solo tag)
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Scarica artifact APK
+        uses: actions/download-artifact@v4
+        with:
+          name: Braciere_Sessioni_${{ needs.build.outputs.version }}_android-arm64
+
+      - name: Carica nella release della versione
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          APK="Braciere_Sessioni_${VERSION}_android-arm64.apk"
+          test -f "$APK"
+          # La release può essere creata in parallelo dalla CI desktop:
+          # attendila, poi carica l'asset.
+          for attempt in $(seq 1 30); do
+            if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release upload "v$VERSION" "$APK" --clobber --repo "$GITHUB_REPOSITORY"
+              gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" \
+                --json assets --jq '.assets[] | "\(.name) \(.size) byte"'
+              exit 0
+            fi
+            echo "Release v$VERSION non ancora presente (tentativo $attempt/30), attendo 20s"
+            sleep 20
+          done
+          echo "::error::Release v$VERSION non trovata dopo 10 minuti: APK resta come artifact."
+          exit 1

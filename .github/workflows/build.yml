@@ -111,6 +111,9 @@ jobs:
         uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          # Salva la cache anche se la build fallisce: la run successiva
+          # riparte dalle dipendenze già compilate invece che da zero.
+          cache-on-failure: true
 
       - name: Node.js (per la CLI Tauri)
         uses: actions/setup-node@v4
@@ -138,6 +141,9 @@ jobs:
         with:
           name: Braciere-${{ matrix.name }}
           retention-days: 7
+          # Gli installer sono già compressi: ricomprimerli costa tempo
+          # di upload/download senza ridurre la dimensione.
+          compression-level: 0
           path: |
             ${{ matrix.bundles }}/**/*.dmg
             ${{ matrix.bundles }}/**/*.msi
@@ -164,6 +170,43 @@ jobs:
           path: installer
           merge-multiple: true
 
+      - name: Verifica asset attesi e genera SHA256SUMS
+        run: |
+          # Elenco esplicito degli installer attesi: se manca anche uno
+          # solo (build parziale, artifact scaduto, nome cambiato) la
+          # release NON viene pubblicata a metà.
+          echo "Contenuto artifact scaricati:"
+          find installer -type f | sort
+          missing=0
+          for pattern in '*.dmg' '*.msi' '*-setup.exe' '*.deb' \
+              '*.AppImage' '*.rpm'; do
+            if ! find installer -type f -name "$pattern" \
+                ! -path '*/tools/*' | grep -q .; then
+              echo "::error::Asset atteso mancante: $pattern"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+          # Somme di controllo pubblicate con la release: chi scarica
+          # può verificare con `sha256sum -c SHA256SUMS.txt`.
+          # Solo nomi file (gli asset in release sono piatti): così
+          # `sha256sum -c SHA256SUMS.txt` funziona nella cartella di
+          # download. Nomi duplicati tra piattaforme = errore esplicito.
+          : > SHA256SUMS.txt
+          while IFS= read -r -d '' file; do
+            name=$(basename "$file")
+            if grep -q "  $name\$" SHA256SUMS.txt; then
+              echo "::error::Nome asset duplicato: $name"
+              exit 1
+            fi
+            printf '%s  %s\n' "$(sha256sum "$file" | cut -d' ' -f1)" \
+              "$name" >> SHA256SUMS.txt
+          done < <(find installer -type f ! -path '*/tools/*' -print0 | sort -z)
+          sort -k2 -o SHA256SUMS.txt SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
       - name: Pubblica la release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -171,10 +214,7 @@ jobs:
           VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
           echo "Versione: $VERSION"
           mapfile -t FILES < <(find installer -type f ! -path '*/tools/*' | sort)
-          if [ ${#FILES[@]} -eq 0 ]; then
-            echo "::error::Nessun installer trovato negli artifact scaricati"
-            exit 1
-          fi
+          FILES+=("SHA256SUMS.txt")
           printf '%s\n' "${FILES[@]}"
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             gh release upload "v$VERSION" "${FILES[@]}" --clobber
