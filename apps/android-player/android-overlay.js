@@ -18,9 +18,12 @@
  *     braciere://join/CODICE, singleTask, niente cleartext/backup),
  *     con tema/label/configChanges presi dal template generato.
  *  2. build.gradle.kts: rimozione keepDebugSymbols (simboli debug
- *     fuori dall'APK) e compressione legacy delle .so; verifica che
- *     la firma da keystore.properties (env/secret CI) esista ancora
- *     nel template e che il namespace sia il nostro identifier.
+ *     fuori dall'APK), compressione legacy delle .so e firma da
+ *     keystore.properties. Il template Tauri attuale NON include
+ *     signingConfigs (la doc ufficiale chiede di aggiungerlo a
+ *     mano): l'overlay lo inietta se manca, in forma condizionale
+ *     così le build non firmate (push/PR, nessun file) compilano
+ *     lo stesso. Namespace verificato = nostro identifier.
  * minSdk 24 e versionCode stanno in tauri.conf.json
  * (bundle.android), arm64 è il target di build: entrambi verificati
  * sull'APK prodotto dal workflow, non qui.
@@ -70,17 +73,68 @@ function applyManifest(canonical, generated) {
   return out;
 }
 
+const SIGNING_BLOCK = [
+  "    signingConfigs {",
+  '        create("release") {',
+  "            val keystorePropertiesFile = " +
+    'rootProject.file("keystore.properties")',
+  "            if (keystorePropertiesFile.exists()) {",
+  "                val keystoreProperties = Properties()",
+  "                keystoreProperties.load(" +
+    "FileInputStream(keystorePropertiesFile))",
+  '                keyAlias = keystoreProperties["keyAlias"] as String',
+  '                keyPassword = (keystoreProperties["keyPassword"]' +
+    ' ?: keystoreProperties["password"]) as String',
+  '                storeFile = file(keystoreProperties["storeFile"]' +
+    " as String)",
+  '                storePassword = (keystoreProperties["storePassword"]' +
+    ' ?: keystoreProperties["password"]) as String',
+  "            }",
+  "        }",
+  "    }",
+  "",
+].join("\n");
+
 function transformGradle(text) {
-  if (!text.includes("keystore.properties") ||
-      !text.includes("signingConfigs")) {
-    fail("build.gradle.kts senza firma da keystore.properties: " +
-      "template cambiato, aggiornare l'overlay");
-  }
   const ns = text.match(/namespace\s*=\s*"([^"]+)"/);
   if (ns && ns[1] !== IDENTIFIER) {
     fail("namespace gradle " + ns[1] + " != identifier " + IDENTIFIER);
   }
   let out = text;
+  let signingInjected = false;
+  if (!out.includes("keystore.properties") ||
+      !out.includes("signingConfigs")) {
+    // Template Tauri attuale: nessuna firma preconfigurata.
+    // Inietta signingConfigs prima di buildTypes e assegnalo al
+    // build type release solo se keystore.properties esiste al
+    // momento della build (secret CI o effimero); senza file la
+    // build resta non firmata e compila (push/PR).
+    const bt = "    buildTypes {";
+    const btCount = out.split(bt).length - 1;
+    if (btCount !== 1) {
+      fail('ancora gradle "' + bt + '" trovata ' + btCount +
+        " volte (attesa 1): template cambiato");
+    }
+    if (!out.includes("import java.io.FileInputStream")) {
+      out = "import java.io.FileInputStream\n\n" + out;
+    }
+    out = out.replace(bt, SIGNING_BLOCK + bt);
+    signingInjected = true;
+  }
+  if (!out.includes("signingConfig =")) {
+    const anchor = 'getByName("release") {';
+    const count = out.split(anchor).length - 1;
+    if (count !== 1) {
+      fail('ancora gradle "' + anchor + '" trovata ' + count +
+        " volte (attesa 1): template cambiato");
+    }
+    out = out.replace(anchor, anchor +
+      "\n            if (rootProject.file(\"keystore.properties\")" +
+      ".exists()) {\n" +
+      "                signingConfig = " +
+      'signingConfigs.getByName("release")\n' +
+      "            }");
+  }
   // Simboli di debug fuori dalle .so (il template li tiene).
   const before = out;
   out = out.replace(/^[^\n]*keepDebugSymbols[^\n]*(\n|$)/gm, "");
@@ -102,7 +156,7 @@ function transformGradle(text) {
       "            }");
     packaged = true;
   }
-  return { text: out, stripped, packaged };
+  return { text: out, stripped, packaged, signingInjected };
 }
 
 function main(canonicalPath) {
@@ -127,7 +181,8 @@ function main(canonicalPath) {
   fs.writeFileSync(gradlePath, gradle.text);
   console.log("android-overlay: gradle ok (keepDebugSymbols rimossi: " +
     gradle.stripped + ", packaging legacy aggiunto: " +
-    gradle.packaged + ")");
+    gradle.packaged + ", firma keystore iniettata: " +
+    gradle.signingInjected + ")");
 }
 
 if (require.main === module) main(process.argv[2]);

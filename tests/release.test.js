@@ -201,22 +201,51 @@ test("overlay Android: manifest canonico e gradle con asserzioni", () => {
   assert.throws(() => overlay.applyManifest(canonical, "<manifest/>"),
     /MainActivity/);
 
+  // Fixture del template Tauri attuale: NESSUNA firma
+  // preconfigurata (la doc ufficiale chiede di aggiungerla a
+  // mano); l'overlay deve iniettarla in forma condizionale.
   const gradle = [
-    'namespace = "io.github.roblixpew.braciere.sessioni"',
-    "val keystorePropertiesFile = rootProject.file(\"keystore.properties\")",
-    "signingConfigs { create(\"release\") {} }",
-    "buildTypes {",
-    "    getByName(\"release\") {",
-    "        isMinifyEnabled = true",
+    "plugins {",
+    "    id(\"com.android.application\")",
+    "}",
+    "",
+    "android {",
+    "    namespace = \"io.github.roblixpew.braciere.sessioni\"",
+    "    compileSdk = 34",
+    "",
+    "    buildTypes {",
+    "        getByName(\"release\") {",
+    "            isMinifyEnabled = true",
+    "            packaging { jniLibs { " +
+      "keepDebugSymbols.add(\"**/*.so\") } }",
+    "        }",
     "    }",
     "}",
-    "packaging { jniLibs { keepDebugSymbols.add(\"**/*.so\") } }",
   ].join("\n");
   const res = overlay.transformGradle(gradle);
+  assert.equal(res.signingInjected, true);
+  assert.ok(res.text.startsWith("import java.io.FileInputStream"));
+  assert.ok(res.text.includes("signingConfigs {"));
+  assert.ok(res.text.includes(
+    'rootProject.file("keystore.properties")'));
+  assert.ok(res.text.includes(
+    'keystoreProperties["keyPassword"]'));
+  assert.ok(res.text.includes(
+    'keystoreProperties["storePassword"]'));
+  assert.ok(res.text.includes(
+    'signingConfig = signingConfigs.getByName("release")'));
+  assert.ok(res.text.indexOf("signingConfigs {") <
+    res.text.indexOf("buildTypes {"),
+    "signingConfigs prima di buildTypes");
   assert.ok(!res.text.includes("keepDebugSymbols"));
   assert.ok(res.text.includes("useLegacyPackaging = true"));
+  // Idempotente: secondo passaggio non duplica nulla.
+  const again = overlay.transformGradle(res.text);
+  assert.equal(again.signingInjected, false);
+  assert.equal(again.text, res.text);
+  // Template senza ancore riconoscibili: fallisce dicendo dove.
   assert.throws(() => overlay.transformGradle("niente firma"),
-    /keystore\.properties/);
+    /buildTypes/);
 });
 
 test("version.js: bump allinea i punti meccanici (fixture temporanea)", () => {

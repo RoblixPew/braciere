@@ -1,9 +1,9 @@
 ---
 area: apk-android
 titolo: APK Android giocatori
-versione: 4.2.1
+versione: 4.3.0
 commit: 1798d6503cd1e51c8ebb08b75286ee1067bfd1a6
-data: 2027-01-01
+data: 2027-01-02
 stato: parziale
 scope:
   - apps/android-player/**
@@ -14,7 +14,7 @@ verifiche:
   - node --test tests/release.test.js
   - node apps/android-player/build-frontend.js
   - cargo check (crate giocatori, host)
-scope_hash: sha256:74106cddb94a848b52a5e0f319d72c7e55fd0893bc074fec7660995a413e7307
+scope_hash: sha256:3abc96e376d550329d1f68923898e72c7f2eb9be85954983bc2200f7be3dfbdf
 ---
 
 # APK Android giocatori
@@ -34,8 +34,15 @@ significa: corretto nel codice, verifica CI/telefono ancora pendente.
   sed/regex in CI: ora manifest canonico committato + overlay con
   asserzioni (`android-overlay.js`); il resto di `gen/android` lo
   genera ancora la CI (`cargo tauri android init --ci`) perché in
-  locale manca la toolchain Android. Prima run CI da verificare:
-  se il template differisce, l'overlay fallisce dicendo dove.
+  locale manca la toolchain Android. Prima run CI
+  (ephemeral_signing, 2027-01-02) fallita come previsto
+  dall'asserzione: il template Tauri attuale NON include
+  `signingConfigs`/`keystore.properties` (la doc ufficiale chiede
+  di aggiungerlo a mano in build.gradle.kts). Fix: l'overlay ora
+  inietta la firma da keystore.properties in forma condizionale
+  (senza file, build non firmata compila lo stesso), con fixture
+  template attuale + idempotenza in tests/release.test.js.
+  Rerun CI da verificare.
 - **APK-04** [chiuso-codice] Firma effimera verde senza secret anche
   in release: ora su tag i 4 secret `ANDROID_KEYSTORE_*` sono
   obbligatori (fail immediato), effimero solo dispatch esplicito
