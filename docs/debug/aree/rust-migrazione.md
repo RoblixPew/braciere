@@ -8,13 +8,17 @@ stato: parziale
 scope:
   - crates/braciere-core/Cargo.toml
   - crates/braciere-core/src/**
-  - src/js/rust-core-glue.js
-  - tests/rust-core.test.js
+  - crates/braciere-bridge/Cargo.toml
+  - crates/braciere-bridge/src/**
+  - src/js/rust-bridge-glue.js
+  - tests/bridge.test.js
+  - docs/pivot/blocco-ponte-core.md
   - docs/migrazione-rust.md
   - docs/piano-5.0-rust.md
 verifiche:
   - cargo test --manifest-path crates/braciere-core/Cargo.toml
-  - node --test tests/rust-core.test.js
+  - cargo test --manifest-path crates/braciere-bridge/Cargo.toml
+  - node --test tests/bridge.test.js
   - misura quote linguaggi a ogni release (docs/migrazione-rust.md)
 scope_hash: sha256:dcf494471b360215ca15d12f4a6e0a3bac14976592d43b59089f0c96a14fec65
 ---
@@ -51,3 +55,14 @@ taglio. La 4.3.0 prepara il terreno.
   (docs/migrazione-rust.md, docs/piano-5.0-rust.md); da tenere
   allineati a ogni spostamento di logica, altrimenti diventano
   promesse invece di stato.
+
+- **RUST-06** [chiuso-codice] Pivot 5.0 blocco 0+1 (2027-01-02): core 5.0
+  vendorizzato verbatim in crates/braciere-core (sostituisce il piccolo
+  4.3), nuovo crates/braciere-bridge cdylib+rlib con superficie JSON
+  bc_call sopra ABI bc_* invariata, getrandom/wasm_js dichiarata (zero
+  import nel WASM), glue con flag+fallback per operazione, primo
+  consumatore reale JS (CD concentrazione in applyHp, golden 0..300).
+  WASM 106.954 B / 42.615 gzip. Report: docs/pivot/blocco-ponte-core.md.
+  Resta aperto: doppia copia sorgenti core finché la repo 5.0 non è
+  unica; ponte nativo non ancora collegato a src-tauri; prove in
+  browser/webview/telefono veri non fatte (Node, stesso contratto).

@@ -135,16 +135,14 @@
     if (wantSpectator) sessionStorage.setItem("b30-ruolo", "spettatore");
   } catch (e) {}
   if (wantSpectator && !G.__BRACIERE_PLAYER_MODE__) {
-    /* Conserva codice e relay dell'invito nel ricaricamento:
-       #join=CODICE&relay=…&ruolo=spettatore non deve perderli. */
+    /* Conserva codice e ruolo nel ricaricamento. Eventuali
+       &relay=… di inviti 4.x vengono ignorati, mai propagati. */
     var keep = "#giocatori";
     try {
       var core = G.BraciereSessionCore;
       var inv = core && core.parseInvite
         ? core.parseInvite(G.location.href || "") : null;
       if (inv && inv.code) keep = "#join=" + core.formatCode(inv.code);
-      if (inv && inv.relay)
-        keep += "&relay=" + encodeURIComponent(inv.relay);
       keep += "&ruolo=spettatore";
     } catch (e) {}
     G.location.replace(G.location.pathname + G.location.search + keep);
@@ -942,7 +940,9 @@
       }
     }
     var px = c.token.x, py = c.token.y;
-    c.token.x = x; c.token.y = y;
+    if (typeof G.__braciereSetTokenPos === "function")
+      G.__braciereSetTokenPos(c, x, y, false);
+    else { c.token.x = x; c.token.y = y; }
     if (fn("positionTokens")) G.positionTokens();
     if (!foggedDM(x, y) && c.visible !== false)
       dmBroadcast({ t: "rt-token", kind: "char", id: String(c.id),

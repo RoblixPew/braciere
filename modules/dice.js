@@ -25,10 +25,10 @@ function configure(deps) {
   if (deps.DiceEngine) DiceEngine = deps.DiceEngine;
 }
 
-/* [verbatim] rollDie — index.html:13000 */
+/* [verbatim] rollDie — index.html:13737 */
 function rollDie(sides){ return 1 + Math.floor(Math.random()*sides); }
 
-/* [verbatim] parseFormula — index.html:13001 */
+/* [verbatim] parseFormula — index.html:13738 */
 function parseFormula(str){
   var s = String(str||"").toLowerCase().replace(/\s+/g,"").replace(/d%/g,"d100");
   if(!s) return null;
@@ -63,14 +63,14 @@ function parseFormula(str){
   return out;
 }
 
-/* [verbatim] isSingleD20 — index.html:13034 */
+/* [verbatim] isSingleD20 — index.html:13771 */
 function isSingleD20(terms){
   var dice = terms.filter(function(t){ return t.sides; });
   return dice.length === 1 && dice[0].n === 1 && dice[0].sides === 20 &&
          dice[0].sign === 1 && !dice[0].keepMode;
 }
 
-/* [verbatim] planRoll — index.html:13115 */
+/* [verbatim] planRoll — index.html:13852 */
 function planRoll(formula, label){
   var terms = parseFormula(formula);
   if(!terms) return null;
@@ -89,7 +89,7 @@ function planRoll(formula, label){
            formula:String(formula).replace(/\s+/g,""), label:label || formula };
 }
 
-/* [verbatim] physicalSpecsFor — index.html:13135 */
+/* [verbatim] physicalSpecsFor — index.html:13872 */
 function physicalSpecsFor(logical){
   var specs = [];
   logical.forEach(function(d, li){
@@ -129,7 +129,7 @@ function physicalSpecsFor(logical){
   return specs;
 }
 
-/* [verbatim] combineReadings — index.html:13176 */
+/* [verbatim] combineReadings — index.html:13913 */
 function combineReadings(plan, specs, readings){
   var values = plan.logical.map(function(){ return null; });
   var reject = [];
@@ -162,7 +162,7 @@ function combineReadings(plan, specs, readings){
   return { values:values, reject:reject };
 }
 
-/* [verbatim] entryFromValues — index.html:13207 */
+/* [verbatim] entryFromValues — index.html:13944 */
 function entryFromValues(plan, values){
   var total = 0, parts = [], nat = null, visual = [];
   var logicalState = plan.logical.map(function(){ return ""; });
@@ -219,7 +219,7 @@ function entryFromValues(plan, values){
   return { entry:entry, logicalState:logicalState };
 }
 
-/* [verbatim] specStatesFor — index.html:13262 */
+/* [verbatim] specStatesFor — index.html:13999 */
 function specStatesFor(plan, specs, values, logicalState){
   return specs.map(function(sp){
     var d = plan.logical[sp.logical];
@@ -232,7 +232,7 @@ function specStatesFor(plan, specs, values, logicalState){
   });
 }
 
-/* [verbatim] cleanRollName — index.html:13278 */
+/* [verbatim] cleanRollName — index.html:14015 */
 function cleanRollName(v){
   return String(v == null ? "" : v)
     .replace(/<[^>]*>/g, " ")
@@ -240,7 +240,7 @@ function cleanRollName(v){
     .replace(/\s+/g, " ").trim().slice(0, 80);
 }
 
-/* [verbatim] rollTitle — index.html:13284 */
+/* [verbatim] rollTitle — index.html:14021 */
 function rollTitle(entry){
   return (entry && entry.name) ? entry.name : (entry ? entry.label : "");
 }

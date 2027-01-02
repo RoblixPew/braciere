@@ -39,21 +39,14 @@
       <p id="joinStatus" class="join-status" role="status" aria-live="polite"></p>
 
       <details class="join-more" id="joinMore">
-        <summary>Problemi di collegamento? Diagnostica e relay</summary>
+        <summary>Problemi di collegamento? Diagnostica</summary>
         <div class="diag-box">
-          <p class="hint">Il collegamento è diretto tra te e il DM (WebRTC). Da rete dati
-            (CGNAT) la diretta spesso non passa e i relay gratuiti sono inaffidabili:
-            serve il relay dedicato del DM, che il QR/link invito porta già con sé.</p>
-          <label for="turnEndpoint">Relay per rete mobile (consigliato per giocare da telefono)</label>
-          <div class="inline-row">
-            <input id="turnEndpoint" type="url" placeholder="https://…/credenziali-turn" spellcheck="false">
-            <button type="button" class="btn small" id="turnSaveBtn">Salva</button>
-          </div>
-          <p class="hint" id="turnSavedHint"></p>
-          <div class="inline-row">
-            <button type="button" class="btn small" id="turnTestBtn">Prova relay ora</button>
-          </div>
-          <p class="hint" id="turnTestResult" role="status"></p>
+          <p class="hint">Il collegamento è diretto tra te e il DM (WebRTC),
+            nessuna impostazione da fare. Da rete dati, se il NAT blocca la
+            diretta (NAT simmetrico/CGNAT), le alternative sono: stessa rete
+            Wi-Fi del DM, hotspot del telefono a cui si collega anche il DM,
+            oppure riprova. Copia la diagnostica e mandala al DM: dice
+            percorso, tempi e causa, senza codici né indirizzi.</p>
           <pre id="diagLog" class="diag-log" aria-label="Diagnostica collegamento"></pre>
           <div class="inline-row">
             <button type="button" class="btn small" id="diagCopyBtn">Copia diagnostica</button>
@@ -82,6 +75,7 @@
         <span class="conn-pill" id="connPill"><i class="dot"></i><span id="connText">Collegamento…</span></span>
       </div>
       <div class="s-actions">
+        <button type="button" class="btn small" id="panelToggleBtn" aria-expanded="true" aria-controls="sidePanel" title="Mostra o nascondi scheda, dadi e chat">Pannello</button>
         <button type="button" class="btn small" id="leaveBtn" title="Esci dalla sessione">Esci</button>
       </div>
     </header>
@@ -97,7 +91,11 @@
             <button type="button" class="mbtn" id="zoomOutBtn" aria-label="Riduci zoom">−</button>
             <span class="zoom-label" id="zoomLabel" aria-hidden="true">100%</span>
             <button type="button" class="mbtn" id="zoomInBtn" aria-label="Aumenta zoom">+</button>
-            <button type="button" class="mbtn text" id="fitBtn">Adatta</button>
+            <button type="button" class="mbtn text" id="fitBtn" title="Inquadra l'area rivelata e il gruppo">◎ Adatta</button>
+            <button type="button" class="mbtn text" id="centerOwnBtn" title="Ricentra sulla tua pedina" hidden>Su di me</button>
+          </div>
+          <div class="blind-veil" id="blindVeil" hidden role="status">
+            <span>👁 Sei accecato: non vedi la mappa. Resta la tua pedina: sai dove sei, il resto lo senti dal gruppo.</span>
           </div>
           <div class="mark-tools" role="group" aria-label="Segnali sulla mappa">
             <button type="button" class="mbtn" data-mark-tool="ping" aria-pressed="false" title="Ping sulla mappa">◎</button>
@@ -111,8 +109,8 @@
             <div class="dm-dice-head"><span id="dmDiceTitle">Dadi del DM</span><span id="dmDiceResult"></span></div>
             <div class="dm-dice-stage" id="dmDiceStage"></div>
           </div>
+          <div class="map-caption" id="mapCaption"></div>
         </div>
-        <div class="map-caption" id="mapCaption"></div>
       </div>
 
       <aside class="s-side" id="sidePanel">
@@ -121,6 +119,7 @@
           <button type="button" role="tab" class="s-tab" data-tab="dice" aria-selected="false">Dadi</button>
           <button type="button" role="tab" class="s-tab" data-tab="chat" aria-selected="false">Chat <span class="badge" id="chatBadge" hidden>0</span></button>
           <button type="button" role="tab" class="s-tab" data-tab="table" aria-selected="false">Tavolo</button>
+          <button type="button" class="s-tab s-tab-close" id="panelCloseBtn" aria-label="Chiudi il pannello e mostra tutta la mappa" title="Chiudi pannello">✕</button>
         </nav>
 
         <div class="s-panel" id="panel-sheet" data-panel="sheet">

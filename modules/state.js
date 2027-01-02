@@ -20,7 +20,7 @@ function configure(deps) {
   if (deps && deps.showGlobalToast) showGlobalToast = deps.showGlobalToast;
 }
 
-/* [verbatim] V22_LIGHT_PRESETS — index.html:38825 */
+/* [verbatim] V22_LIGHT_PRESETS — index.html:40263 */
 var V22_LIGHT_PRESETS = {
   none:       { label:"Nessuna luce", radius:0, minutes:null },
   torcia:     { label:"Torcia",       radius:4, minutes:60 },
@@ -29,19 +29,19 @@ var V22_LIGHT_PRESETS = {
   buio:       { label:"Buio magico",  radius:3, minutes:10 }
 };
 
-/* [verbatim] V22_LIGHT_KINDS — index.html:38832 */
+/* [verbatim] V22_LIGHT_KINDS — index.html:40270 */
 var V22_LIGHT_KINDS = Object.keys(V22_LIGHT_PRESETS);
 
-/* [verbatim] V22_ELEV_MIN — index.html:38834 */
+/* [verbatim] V22_ELEV_MIN — index.html:40272 */
 var V22_ELEV_MIN = -30, V22_ELEV_MAX = 60;
 
-/* [verbatim] v22Clamp — index.html:31847 */
+/* [verbatim] v22Clamp — index.html:33179 */
 function v22Clamp(v, a, b) {
   if (typeof clamp === "function") return clamp(v, a, b);
   return Math.max(a, Math.min(b, v));
 }
 
-/* [verbatim] v22SanitizeLight — index.html:38843 */
+/* [verbatim] v22SanitizeLight — index.html:40281 */
 function v22SanitizeLight(raw){
   raw = (raw && typeof raw === "object") ? raw : {};
   var kind = V22_LIGHT_KINDS.indexOf(raw.kind) >= 0 ? raw.kind : "none";
@@ -62,19 +62,19 @@ function v22SanitizeLight(raw){
   };
 }
 
-/* [verbatim] v22SanitizeElev — index.html:38862 */
+/* [verbatim] v22SanitizeElev — index.html:40300 */
 function v22SanitizeElev(raw){
   if(!isFinite(raw)) return 0;
   return Math.round(v22Clamp(+raw, V22_ELEV_MIN, V22_ELEV_MAX) * 2) / 2;
 }
 
-/* [verbatim] profBonus — index.html:11997 */
+/* [verbatim] profBonus — index.html:12720 */
 function profBonus(level){ return 2 + Math.floor((clamp(level,1,20)-1)/4); }
 
-/* [verbatim] statMod — index.html:11998 */
+/* [verbatim] statMod — index.html:12721 */
 function statMod(score){ return Math.floor((score-10)/2); }
 
-/* [verbatim] defaultCharacters — index.html:12000 */
+/* [verbatim] defaultCharacters — index.html:12723 */
 function defaultCharacters(){
   return [
     { id:uid(), name:"Kael Brumafosca", cls:"Ranger mezzelfo", level:3, color:PALETTE[2],
@@ -104,7 +104,7 @@ function defaultCharacters(){
   ];
 }
 
-/* [verbatim] defaultState — index.html:12028 */
+/* [verbatim] defaultState — index.html:12751 */
 function defaultState(){
   return {
     v:1,
@@ -149,14 +149,14 @@ function defaultState(){
   };
 }
 
-/* [verbatim] numField — index.html:12076 */
+/* [verbatim] numField — index.html:12799 */
 function numField(v, d){
   if(typeof v === "number" && isFinite(v)) return v;
   if(typeof v === "string" && v.trim() !== "" && isFinite(+v)) return +v;
   return d;
 }
 
-/* [verbatim] sliceText — index.html:12082 */
+/* [verbatim] sliceText — index.html:12805 */
 function sliceText(v, n){
   var t = String(v == null ? "" : v);
   if(t.length <= n) return t;
@@ -166,7 +166,7 @@ function sliceText(v, n){
   return t;
 }
 
-/* [verbatim] capReached — index.html:12126 */
+/* [verbatim] capReached — index.html:12849 */
 function capReached(list, cap, what){
   if(list.length < cap) return false;
   if(typeof showGlobalToast === "function")
@@ -175,7 +175,7 @@ function capReached(list, cap, what){
   return true;
 }
 
-/* [verbatim] sanitizeTokenLoc43 — index.html:12100 */
+/* [verbatim] sanitizeTokenLoc43 — index.html:12823 */
 function sanitizeTokenLoc43(raw, fallback){
   if(typeof Scene43 !== "undefined" && Scene43.sanitizeTokenLoc)
     return Scene43.sanitizeTokenLoc(raw, fallback);
@@ -193,7 +193,7 @@ function sanitizeTokenLoc43(raw, fallback){
   };
 }
 
-/* [verbatim] ensureEntryScene43 — index.html:12119 */
+/* [verbatim] ensureEntryScene43 — index.html:12842 */
 function ensureEntryScene43(entry){
   if(!entry || typeof entry !== "object") return null;
   if(typeof Scene43 === "undefined" || !Scene43.migrateEntryScene) return null;
@@ -202,7 +202,7 @@ function ensureEntryScene43(entry){
   return entry.scene;
 }
 
-/* [verbatim] sanitizeLook3d — index.html:12136 */
+/* [verbatim] sanitizeLook3d — index.html:12859 */
 function sanitizeLook3d(raw){
   if(!raw || typeof raw !== "object") return undefined;
   var id = function(v){
@@ -237,7 +237,7 @@ function sanitizeLook3d(raw){
   return Object.keys(out).length ? out : undefined;
 }
 
-/* [verbatim] sanitizeCharacter — index.html:12169 */
+/* [verbatim] sanitizeCharacter — index.html:12892 */
 function sanitizeCharacter(c, i){
   var d = defaultCharacters()[0];
   c = (c && typeof c === "object") ? c : {};
@@ -326,7 +326,7 @@ function sanitizeCharacter(c, i){
   return out;
 }
 
-/* [verbatim] sanitizeDrawing — index.html:12262 */
+/* [verbatim] sanitizeDrawing — index.html:12985 */
 function sanitizeDrawing(raw){
   var out = { objects: [] };
   if(!raw || !Array.isArray(raw.objects)) return out;
@@ -407,7 +407,7 @@ function sanitizeDrawing(raw){
       if(isFinite(o.lvl)) obj.lvl = clamp(Math.round(+o.lvl * 2) / 2, -1, 8);
       if(typeof o.col === "string" && /^#[0-9a-f]{6}$/i.test(o.col))
         obj.col = o.col.toLowerCase();
-      if(["pietra","legno","marmo","terracotta","ferro","oro"].indexOf(o.mat) >= 0)
+      if(["pietra","legno","marmo","terracotta","ferro","oro","acciaio-neon","vetro-arcano"].indexOf(o.mat) >= 0)
         obj.mat = o.mat;
     }
     out.objects.push(obj);
@@ -415,7 +415,7 @@ function sanitizeDrawing(raw){
   return out;
 }
 
-/* [verbatim] sanitizeMap — index.html:12349 */
+/* [verbatim] sanitizeMap — index.html:13072 */
 function sanitizeMap(raw, fallback){
   if(!raw || typeof raw !== "object") return fallback;
   var type = raw.type === "image" && typeof raw.image === "string" &&
@@ -442,7 +442,7 @@ function sanitizeMap(raw, fallback){
   return m;
 }
 
-/* [verbatim] sanitizeInitiative — index.html:12374 */
+/* [verbatim] sanitizeInitiative — index.html:13097 */
 function sanitizeInitiative(raw, characters, creatures){
   var out = { entries: [], activeId: null, round: 1 };
   if(!raw || typeof raw !== "object") return out;
@@ -496,7 +496,7 @@ function sanitizeInitiative(raw, characters, creatures){
   return out;
 }
 
-/* [verbatim] presetMonsters — index.html:12427 */
+/* [verbatim] presetMonsters — index.html:13150 */
 function presetMonsters(){
   function mon(name, type, cr, ac, hp, speed, color, stats, saves, attacks, traits, prof){
     var saveProf = {};
@@ -558,7 +558,7 @@ function presetMonsters(){
   ];
 }
 
-/* [verbatim] v22ProvenanceFields — index.html:12487 */
+/* [verbatim] v22ProvenanceFields — index.html:13210 */
 function v22ProvenanceFields(raw){
   if(!raw || raw.homebrew !== true) return {};
   return { homebrew:true,
@@ -566,7 +566,7 @@ function v22ProvenanceFields(raw){
     license:String(raw.license || "Licenza non dichiarata").slice(0,120) };
 }
 
-/* [verbatim] sanitizeMonster — index.html:12493 */
+/* [verbatim] sanitizeMonster — index.html:13216 */
 function sanitizeMonster(m, i){
   m = (m && typeof m === "object") ? m : {};
   var out = {
@@ -604,7 +604,7 @@ function sanitizeMonster(m, i){
   return out;
 }
 
-/* [verbatim] sanitizeCreature — index.html:12529 */
+/* [verbatim] sanitizeCreature — index.html:13252 */
 function sanitizeCreature(c, i){
   c = (c && typeof c === "object") ? c : {};
   var out = {
@@ -645,7 +645,7 @@ function sanitizeCreature(c, i){
   return out;
 }
 
-/* [verbatim] sanitizeNpc — index.html:12568 */
+/* [verbatim] sanitizeNpc — index.html:13291 */
 function sanitizeNpc(n, i){
   n = (n && typeof n === "object") ? n : {};
   var numOpt = function(v, lo, hi){
@@ -679,7 +679,7 @@ function sanitizeNpc(n, i){
   };
 }
 
-/* [verbatim] sanitizeFog — index.html:12600 */
+/* [verbatim] sanitizeFog — index.html:13323 */
 function sanitizeFog(raw){
   var out = { mode:"none", ops:[] };
   if(!raw || raw.mode !== "fog" || !Array.isArray(raw.ops)) return out;
@@ -711,7 +711,7 @@ function sanitizeFog(raw){
   return out;
 }
 
-/* [verbatim] sanitizeTemplates — index.html:12630 */
+/* [verbatim] sanitizeTemplates — index.html:13353 */
 function sanitizeTemplates(raw){
   if(!Array.isArray(raw)) return [];
   return raw.slice(0,60).filter(function(t){
@@ -726,7 +726,7 @@ function sanitizeTemplates(raw){
   });
 }
 
-/* [verbatim] sanitizePins — index.html:12643 */
+/* [verbatim] sanitizePins — index.html:13366 */
 function sanitizePins(raw){
   if(!Array.isArray(raw)) return [];
   return raw.slice(0,200).filter(function(p){ return p && String(p.text||"").trim(); })
@@ -738,7 +738,7 @@ function sanitizePins(raw){
     });
 }
 
-/* [verbatim] sanitizeMapEntry — index.html:12653 */
+/* [verbatim] sanitizeMapEntry — index.html:13376 */
 function sanitizeMapEntry(raw, i){
   raw = (raw && typeof raw === "object") ? raw : {};
   var map = sanitizeMap(raw.map, { type:"sketch", seed:20261225,
@@ -784,7 +784,7 @@ function sanitizeMapEntry(raw, i){
   return entry;
 }
 
-/* [verbatim] sanitizeDiceCustom — index.html:12698 */
+/* [verbatim] sanitizeDiceCustom — index.html:13421 */
 function sanitizeDiceCustom(raw){
   if(!Array.isArray(raw)) return [];
   var hex = function(v, d){ return /^#[0-9a-f]{6}$/i.test(v || "") ? v : d; };
@@ -803,7 +803,7 @@ function sanitizeDiceCustom(raw){
   });
 }
 
-/* [verbatim] sanitizeDiary — index.html:12719 */
+/* [verbatim] sanitizeDiary — index.html:13442 */
 function sanitizeDiary(raw){
   if(!Array.isArray(raw)) return [];
   return raw.filter(function(e){
@@ -825,7 +825,7 @@ function sanitizeDiary(raw){
   });
 }
 
-/* [verbatim] sanitizeState — index.html:12739 */
+/* [verbatim] sanitizeState — index.html:13462 */
 function sanitizeState(raw){
   var s = defaultState();
   if(!raw || typeof raw !== "object") return s;
@@ -1024,11 +1024,33 @@ function sanitizeState(raw){
                nat: isFinite(h.nat)?+h.nat:null, dice:dice };
     });
   }
+  /* Pivot 5.0 blocco data: campi sconosciuti del file .braciere
+     custoditi verbatim (stato+envelope) finche' il salvataggio 4.x
+     non li rimette al loro posto. Solo oggetti piani: il resto cade.
+     Mai nello snapshot giocatori (whitelist esplicita). */
+  var extra50 = raw.campiSconosciuti50;
+  if(extra50 && typeof extra50 === "object" && !Array.isArray(extra50)){
+    var piano50 = function(o){
+      return (o && typeof o === "object" && !Array.isArray(o)) ? o : {};
+    };
+    var statoExtra50 = piano50(extra50.stato);
+    var envExtra50 = piano50(extra50.envelope);
+    if(Object.keys(statoExtra50).length || Object.keys(envExtra50).length)
+      s.campiSconosciuti50 = { stato: statoExtra50, envelope: envExtra50 };
+  }
   return s;
 }
 
-/* [verbatim] parseCampaignText — index.html:20806 */
+/* [verbatim] parseCampaignText — index.html:21699 */
 function parseCampaignText(text){
+  if(typeof window !== "undefined" && window.BraciereBridge &&
+     typeof window.BraciereBridge.campagnaLeggi === "function"){
+    var letto = null;
+    try{ letto = window.BraciereBridge.campagnaLeggi(text); }
+    catch(e){ letto = null; }
+    if(letto && letto.errore) throw new Error(letto.messaggio);
+    if(letto && letto.kind) return letto;
+  }
   var data;
   try{ data = JSON.parse(text); }
   catch(e){ throw new Error("Il file non è un JSON leggibile: non sembra una campagna di Braciere."); }

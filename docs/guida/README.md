@@ -5,7 +5,7 @@ versione **3.3.0** (README, `src-tauri/src/update.rs`, `src-tauri/src/lib.rs`,
 `docs/`, frontend `dist/braciere.html` ≡ `docs/index.html`). Nessun file di
 `braciere-publish` è stato modificato.
 
-**Aggiornamento 4.3.0 (2027-01-01)**: comandi 3D unificati DM/giocatori, scena a piani con città entranti e preset/generatori, dadi agitabili sempre, sessione e aggiornamenti automatici sistemati, APK giocatori da zero, nucleo Rust/WASM. Precedente 4.2.1 (2026-12-31): moduli `core/map/sheets/session/prep` separati, dadi pronti al clic, pedine cercabili, signori oscuri e magie homebrew extra, autoverifica sessione e APK rigenerati da zero.
+**Aggiornamento 5.0.0 (2027-01-02)**: UI come prima e dadi intoccati, Rust sotto (nucleo/dati/sessione/renderer wgpu), mappa/pedine nuove, vegetazione e terreno dettagliati, più mostri/oggetti/NPC/manuale, tema medievale-cyberpunk, APK firmato stabile. Precedente 4.3.0 (2027-01-01): comandi 3D unificati DM/giocatori, scena a piani con città entranti e preset/generatori, dadi agitabili sempre, sessione e aggiornamenti automatici sistemati, APK giocatori da zero, nucleo Rust/WASM. Precedente 4.2.1 (2026-12-31): moduli `core/map/sheets/session/prep` separati, dadi pronti al clic, pedine cercabili, signori oscuri e magie homebrew extra, autoverifica sessione e APK rigenerati da zero.
 
 **Aggiornamento 4.2.0 (2026-12-30)**: sorgenti modulari in `src/` con
 `tools/build.js`, pagina giocatori separata in `docs/sessione/` (APK

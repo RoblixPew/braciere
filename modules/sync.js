@@ -52,36 +52,36 @@ function configure(deps) {
   if (deps.hooks) _hooks = deps.hooks;
 }
 
-/* [verbatim] SESSION_PROTO — index.html:23893 */
+/* [verbatim] SESSION_PROTO — index.html:24910 */
 var SESSION_PROTO = BraciereSessionCore.PROTO;
 
-/* [verbatim] SESSION_CODE_ALPHABET — index.html:23894 */
+/* [verbatim] SESSION_CODE_ALPHABET — index.html:24911 */
 var SESSION_CODE_ALPHABET = BraciereSessionCore.CODE_ALPHABET;
 
-/* [verbatim] SESSION_MAX_PLAYERS — index.html:23895 */
+/* [verbatim] SESSION_MAX_PLAYERS — index.html:24912 */
 var SESSION_MAX_PLAYERS = 12;
 
-/* [verbatim] sessionFormatCode — index.html:23908 */
+/* [verbatim] sessionFormatCode — index.html:24925 */
 function sessionFormatCode(code){
   return BraciereSessionCore.formatCode(code);
 }
 
-/* [verbatim] sessionNormalizeCode — index.html:23911 */
+/* [verbatim] sessionNormalizeCode — index.html:24928 */
 function sessionNormalizeCode(text){
   return BraciereSessionCore.normalizeCode(text);
 }
 
-/* [verbatim] sessionCodeValid — index.html:23914 */
+/* [verbatim] sessionCodeValid — index.html:24931 */
 function sessionCodeValid(code){
   return BraciereSessionCore.codeValid(code);
 }
 
-/* [verbatim] sessionPeerId — index.html:23925 */
+/* [verbatim] sessionPeerId — index.html:24942 */
 function sessionPeerId(code){
   return BraciereSessionCore.peerId(code);
 }
 
-/* [verbatim] sessionNetSnapshot — index.html:26360 */
+/* [verbatim] sessionNetSnapshot — index.html:27565 */
 function sessionNetSnapshot(player, snap){
   var net = snap;
   var image = snap.map && snap.map.image ? snap.map.image : "";
@@ -109,7 +109,7 @@ function sessionNetSnapshot(player, snap){
   return net;
 }
 
-/* [verbatim] sessionPersonalize — index.html:26389 */
+/* [verbatim] sessionPersonalize — index.html:27594 */
 function sessionPersonalize(player, snap){
   var out = snap;
   var c = player.charId ? (state.characters || []).filter(function(x){
@@ -140,10 +140,29 @@ function sessionPersonalize(player, snap){
   } : null;
   out = deepClone(snap);
   out.you = you;
+  /* Condizioni con effetto vero sulla vista (accecato, pietrificato,
+     svenuto: specchio core Rust vede=false): lo snapshot di QUESTO
+     giocatore si oscura alla fonte — niente disegno, sagome, altre
+     pedine o immagine mappa sul filo; resta la sua pedina (sa dove
+     è), la scheda e l'iniziativa (sente il tavolo). Gli altri
+     giocatori non sono toccati. */
+  var coreVista = typeof BraciereSessionCore !== "undefined"
+    ? BraciereSessionCore : null;
+  if(c && coreVista && coreVista.vistaOscurataGiocatori &&
+     coreVista.vistaOscurataGiocatori(out)){
+    out.fog = { mode:"fog", ops:[] };
+    out.drawing = { objects:[] };
+    out.templates = [];
+    out.tokens = (out.tokens || []).filter(function(t){
+      return t.id === c.id;
+    });
+    if(out.map) out.map.image = "";
+    delete out.scene;
+  }
   return out;
 }
 
-/* [verbatim] sessionSendSnapshotTo — index.html:26439 */
+/* [verbatim] sessionSendSnapshotTo — index.html:27663 */
 function sessionSendSnapshotTo(player){
   var snap = dmSession.lastSnap;
   if(!snap){
@@ -156,7 +175,7 @@ function sessionSendSnapshotTo(player){
     seq: dmSession.seq, snap: sessionNetSnapshot(player, sessionPersonalize(player, snap)) });
 }
 
-/* [verbatim] sessionHandleRoll — index.html:26451 */
+/* [verbatim] sessionHandleRoll — index.html:27675 */
 function sessionHandleRoll(player, msg){
   var now = Date.now();
   var reject = function(text){
@@ -226,7 +245,7 @@ function sessionHandleRoll(player, msg){
   publishPlayerSnapshot(true);
 }
 
-/* [verbatim] sessionHandleMove — index.html:26522 */
+/* [verbatim] sessionHandleMove — index.html:27746 */
 function sessionHandleMove(player, data){
   var now = Date.now();
   /* il rilascio finale non si perde mai per il rate limit */
@@ -264,7 +283,9 @@ function sessionHandleMove(player, data){
     var dist = Math.hypot(x - player.moveAnchor.x, y - player.moveAnchor.y);
     if(dist > maxDist + .01){
       if(data.final){
-        c.token.x = player.moveAnchor.x; c.token.y = player.moveAnchor.y;
+        if(typeof setTokenPos43 === "function")
+          setTokenPos43(c, player.moveAnchor.x, player.moveAnchor.y, false);
+        else { c.token.x = player.moveAnchor.x; c.token.y = player.moveAnchor.y; }
         player.moveAnchor = null;
         reject("Troppo lontano: al massimo " + dmSession.moveLimit +
           " quadretti per mossa. Pedina riportata al punto di partenza.");
@@ -279,7 +300,8 @@ function sessionHandleMove(player, data){
       y = player.moveAnchor.y + (y - player.moveAnchor.y) * k;
     }
   }
-  c.token.x = x; c.token.y = y;
+  if(typeof setTokenPos43 === "function") setTokenPos43(c, x, y, false);
+  else { c.token.x = x; c.token.y = y; }
   /* il DM vede la pedina muoversi anche prima del rilascio */
   if(typeof positionTokens === "function") positionTokens();
   if(data.final){
@@ -292,7 +314,7 @@ function sessionHandleMove(player, data){
   publishPlayerSnapshot(!!data.final);
 }
 
-/* [verbatim] sessionHandlePlayerData — index.html:26586 */
+/* [verbatim] sessionHandlePlayerData — index.html:27813 */
 function sessionHandlePlayerData(player, data){
   var now = Date.now();
   /* limiti dimensione/frequenza: un giocatore ostile o guasto non deve
@@ -309,7 +331,16 @@ function sessionHandlePlayerData(player, data){
   }
   player.msgTimes.push(now);
   player.lastSeen = now;
-  if(data.v !== SESSION_PROTO || typeof data.t !== "string") return;
+  if(data.v !== SESSION_PROTO || typeof data.t !== "string"){
+    /* Blocco net (flag netV5, spento di default): un messaggio v5
+     * ({tipo:…}) va al motore Rust sincrono; tutto il resto resta
+     * percorso legacy 4.3 invariato. UI identica. */
+    if(typeof window !== "undefined" && window.BraciereBridge &&
+       BraciereBridge.net)
+      BraciereBridge.net.gestisciDm(
+        dmSession, player, data, sessionSend, state);
+    return;
+  }
   if(!player.hello){
     if(data.t !== "hello") return;
     var code = sessionNormalizeCode(data.code);
@@ -380,37 +411,37 @@ function sessionHandlePlayerData(player, data){
   /* qualsiasi altro messaggio viene ignorato: sola lettura */
 }
 
-/* [verbatim] V22_ICE_MODE_NAMES — index.html:24324 */
-var V22_ICE_MODE_NAMES = (typeof BraciereSessionCore!=="undefined" && BraciereSessionCore.ICE_MODE_NAMES) || ["normale", "relay forzato", "ultimo tentativo"];
+/* [verbatim] V22_ICE_MODE_NAMES — index.html:25266 */
+var V22_ICE_MODE_NAMES = (typeof BraciereSessionCore!=="undefined" && BraciereSessionCore.ICE_MODE_NAMES) || ["diretta", "diretta (nuova raccolta)", "diretta (STUN singolo)"];
 
-/* [verbatim] V22_MODE_SEQUENCE — index.html:24329 */
+/* [verbatim] V22_MODE_SEQUENCE — index.html:25270 */
 var V22_MODE_SEQUENCE = [0, 1, 2, 1, 0, 1, 2, 1, 0];
 
-/* [verbatim] V22_MAX_ATTEMPTS — index.html:24330 */
+/* [verbatim] V22_MAX_ATTEMPTS — index.html:25271 */
 var V22_MAX_ATTEMPTS = { DM: 6, giocatore: 9 };
 
-/* [verbatim] V22_PING_RATE_MS — index.html:24331 */
+/* [verbatim] V22_PING_RATE_MS — index.html:25272 */
 var V22_PING_RATE_MS = 2000;
 
-/* [verbatim] V22_PING_TTL_MS — index.html:24333 */
+/* [verbatim] V22_PING_TTL_MS — index.html:25274 */
 var V22_PING_TTL_MS = 3000;
 
-/* [verbatim] V22_PING_MAX_ACTIVE — index.html:24334 */
+/* [verbatim] V22_PING_MAX_ACTIVE — index.html:25275 */
 var V22_PING_MAX_ACTIVE = 12;
 
-/* [verbatim] V22_PING_MAX_MAP — index.html:24335 */
+/* [verbatim] V22_PING_MAX_MAP — index.html:25276 */
 var V22_PING_MAX_MAP = 30000;
 
-/* [verbatim] V22_FATAL_ERRORS — index.html:24689 */
+/* [verbatim] V22_FATAL_ERRORS — index.html:25623 */
 var V22_FATAL_ERRORS = { codice: 1, pieno: 1, kicked: 1,
                          "browser-incompatible": 1, "codice-non-valido": 1 };
 
-/* [verbatim] v22Now — index.html:24360 */
+/* [verbatim] v22Now — index.html:25301 */
 function v22Now(opts) {
   return (opts && typeof opts.now === "number") ? opts.now : Date.now();
 }
 
-/* [verbatim] v22BackoffMs — index.html:24678 */
+/* [verbatim] v22BackoffMs — index.html:25612 */
 function v22BackoffMs(retryNumber, rand) {
   var n = Math.max(1, Math.floor(retryNumber) || 1);
   var base = Math.min(30000, 1500 * Math.pow(2, n - 1));
@@ -419,13 +450,13 @@ function v22BackoffMs(retryNumber, rand) {
   return Math.round(base + r * Math.min(1000, base * 0.25));
 }
 
-/* [verbatim] v22ModeForAttempt — index.html:24685 */
+/* [verbatim] v22ModeForAttempt — index.html:25619 */
 function v22ModeForAttempt(attempt) {
   var i = Math.max(1, Math.floor(attempt) || 1) - 1;
   return V22_MODE_SEQUENCE[Math.min(i, V22_MODE_SEQUENCE.length - 1)];
 }
 
-/* [verbatim] v22RetryPlan — index.html:24701 */
+/* [verbatim] v22RetryPlan — index.html:25635 */
 function v22RetryPlan(opts) {
   opts = opts || {};
   var side = (opts.side === "DM") ? "DM" : "giocatore";
@@ -460,9 +491,10 @@ function v22RetryPlan(opts) {
       message: (side === "DM"
         ? "Sessione non avviata dopo " + max + " tentativi: serve internet " +
           "e il servizio di incontro deve rispondere. "
-        : "Collegamento non riuscito dopo " + max + " tentativi " +
-          "(normale, relay forzato e ultimo tentativo). ") +
-        "Controlla connessione e codice, poi riprova. Se persiste, " +
+        : "Collegamento diretto non riuscito dopo " + max +
+          " tentativi. ") +
+        "Alternative senza configurazioni: stessa rete Wi-Fi del " +
+        "DM, hotspot del telefono, poi riprova. Se persiste, " +
         "apri «Diagnostica collegamento», premi «Copia diagnostica» " +
         "e manda il testo a chi ti aiuta." };
   var nextAttempt = failed + 1;
@@ -480,20 +512,20 @@ function v22RetryPlan(opts) {
         : " (tentativo " + nextAttempt + " di " + max + ").") };
 }
 
-/* [verbatim] v22PingCleanName — index.html:24763 */
+/* [verbatim] v22PingCleanName — index.html:25698 */
 function v22PingCleanName(name) {
   return String(name == null ? "" : name)
     .replace(/[\u0000-\u001f\u007f<>]/g, " ")
     .replace(/\s+/g, " ").trim().slice(0, 40) || "Giocatore";
 }
 
-/* [verbatim] v22PingCleanColor — index.html:24768 */
+/* [verbatim] v22PingCleanColor — index.html:25703 */
 function v22PingCleanColor(color, fallback) {
   return /^#[0-9a-f]{6}$/i.test(String(color || ""))
     ? String(color).toLowerCase() : (fallback || "#b44d18");
 }
 
-/* [verbatim] v22PingValidate — index.html:24778 */
+/* [verbatim] v22PingValidate — index.html:25713 */
 function v22PingValidate(msg, ctx) {
   ctx = ctx || {};
   var now = v22Now(ctx);
@@ -525,7 +557,7 @@ function v22PingValidate(msg, ctx) {
              : "Segnale mostrato a tutti sulla mappa." };
 }
 
-/* [verbatim] v22PingValidateIncoming — index.html:24810 */
+/* [verbatim] v22PingValidateIncoming — index.html:25745 */
 function v22PingValidateIncoming(msg, ctx) {
   ctx = ctx || {};
   if (!msg || typeof msg !== "object" || msg.t !== "map-ping")
@@ -548,10 +580,10 @@ function v22PingValidateIncoming(msg, ctx) {
             at: v22Now(ctx) } };
 }
 
-/* [verbatim] v22PingStoreNew — index.html:24833 */
+/* [verbatim] v22PingStoreNew — index.html:25768 */
 function v22PingStoreNew() { return { items: [] }; }
 
-/* [verbatim] v22PingStoreAdd — index.html:24834 */
+/* [verbatim] v22PingStoreAdd — index.html:25769 */
 function v22PingStoreAdd(store, ping, now) {
   if (!store || !ping) return null;
   now = (typeof now === "number" ? now : Date.now());
@@ -572,7 +604,7 @@ function v22PingStoreAdd(store, ping, now) {
   return item;
 }
 
-/* [verbatim] v22PingStorePrune — index.html:24853 */
+/* [verbatim] v22PingStorePrune — index.html:25788 */
 function v22PingStorePrune(store, now) {
   if (!store) return [];
   now = (typeof now === "number" ? now : Date.now());
@@ -580,12 +612,12 @@ function v22PingStorePrune(store, now) {
   return store.items.slice();
 }
 
-/* [verbatim] v22PingThrottleNew — index.html:24861 */
+/* [verbatim] v22PingThrottleNew — index.html:25796 */
 function v22PingThrottleNew(rateMs) {
   return { rateMs: rateMs || V22_PING_RATE_MS, lastAt: 0 };
 }
 
-/* [verbatim] v22PingThrottleTry — index.html:24864 */
+/* [verbatim] v22PingThrottleTry — index.html:25799 */
 function v22PingThrottleTry(throttle, now) {
   now = (typeof now === "number" ? now : Date.now());
   if (throttle.lastAt && now - throttle.lastAt < throttle.rateMs)

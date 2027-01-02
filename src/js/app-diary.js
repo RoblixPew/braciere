@@ -7,7 +7,7 @@
    costruito per elenco esplicito di campi. */
 (function(){
   if(window.__BRACIERE_PLAYER_MODE__) return;
-  var APP_VERSION = "4.3.0";
+  var APP_VERSION = "5.0.0";
 
   /* ---------- utilità ---------- */
   function pad2(n){ return (n < 10 ? "0" : "") + n; }
@@ -813,6 +813,21 @@
         conf.magicMax > 1 && chance(45) ? 2 : 1).forEach(function(o){
         lines.push("• Oggetto magico minore: " + o + ".");
       });
+    }
+    /* un oggetto vero dal catalogo 5.0 (179), rarita' per fascia:
+       si mette in Negozio/bottino col suo nome (prezzo dal catalogo) */
+    var catalogo = (window.__braciereContenuti50 || {}).oggetti || [];
+    var raritaFascia = { "1-4": ["comune"],
+      "5-10": ["comune", "non comune"], "11-16": ["non comune", "raro"],
+      "17-20": ["raro", "molto raro", "leggendario"] }[fascia] || ["comune"];
+    var pool = catalogo.filter(function(o){
+      return raritaFascia.indexOf(o.rarita) >= 0; });
+    if(pool.length){
+      var trovato = pick(pool);
+      lines.push("• Dal catalogo: " + trovato.name + " (" +
+        trovato.categoria + ", " + trovato.rarita + ", circa " +
+        fmtNum(trovato.price) + " mo" +
+        (trovato.tema === "cyberpunk" ? ", cyberpunk" : "") + ").");
     }
     return { title: lines[0], text: lines.join("\n") };
   }

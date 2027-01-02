@@ -23,6 +23,7 @@
   var SECTION_ALIASES = { iniziativa: "sessione" };
   var DEFAULTS = {
     accent: "", bg: "", contrast: false, motion: false,
+    texture: "nessuna", textureIntensity: 50,
     tokenScale: 100, tokenName: 11, side: "destra", sideW: 452,
     hiddenSections: [], sectionOrder: SECTIONS.map(function(s){ return s[0]; })
   };
@@ -84,6 +85,12 @@
     var root = document.documentElement;
     root.setAttribute("data-contrast", p.contrast ? "alto" : "normale");
     root.setAttribute("data-motion", p.motion ? "ridotto" : "normale");
+    root.setAttribute("data-texture",
+      ["pergamena","pietra-neon"].indexOf(p.texture) >= 0
+        ? p.texture : "nessuna");
+    root.style.setProperty("--texture-intensita", String(
+      Math.max(0, Math.min(100,
+        isFinite(+p.textureIntensity) ? +p.textureIntensity : 50)) / 100));
     root.setAttribute("data-side", p.side || "destra");
     root.style.setProperty("--side-panel-w",
       Math.max(320, Math.min(640, p.sideW || 452)) + "px");
@@ -133,6 +140,10 @@
       v22BgSyncUi(p.bg || "", !!p.contrast);
     check("#setContrast", p.contrast);
     check("#setMotion", p.motion);
+    set("#setTexture", ["pergamena","pietra-neon"].indexOf(p.texture) >= 0
+      ? p.texture : "nessuna");
+    set("#setTextureIntensity", p.textureIntensity);
+    lbl("#setTextureIntensityVal", p.textureIntensity + "%");
     set("#setTokenScale", p.tokenScale);
     set("#setTokenName", p.tokenName);
     set("#setSide", p.side);
@@ -671,6 +682,13 @@ try{ window.__braciereBgApplica = v22BgApplica; }catch(e){}
     $("#setMotion").addEventListener("change", function(){
       update(function(p){ p.motion = $("#setMotion").checked; });
     });
+    $("#setTexture").addEventListener("change", function(){
+      update(function(p){ p.texture = $("#setTexture").value; });
+    });
+    $("#setTextureIntensity").addEventListener("input", function(){
+      update(function(p){
+        p.textureIntensity = +$("#setTextureIntensity").value; });
+    });
     $("#setTokenScale").addEventListener("input", function(){
       update(function(p){ p.tokenScale = +$("#setTokenScale").value; });
     });
@@ -956,10 +974,41 @@ try{ window.__braciereBgApplica = v22BgApplica; }catch(e){}
         'bottino pozioni, armi, oggetti magici…</p>';
   }
   window.__braciereRenderLoot = renderLoot;
+  /* Catalogo oggetti 5.0 (179) dietro lo stesso campo nome:
+     suggerimenti nativi (datalist) con categoria/prezzo/tema; nome
+     esatto dal catalogo riempie prezzo e nota, inserimento manuale
+     invariato. Nessun controllo nuovo, nessuna classe nuova. */
+  function lootCatalog(){
+    var c = window.__braciereContenuti50;
+    return (c && Array.isArray(c.oggetti)) ? c.oggetti : [];
+  }
+  function lootCatalogFind(name){
+    var q = String(name || "").trim().toLowerCase();
+    return lootCatalog().filter(function(o){
+      return o.name.toLowerCase() === q; })[0] || null;
+  }
+  window.__braciereOggettiCatalogo = lootCatalog;
   function bindLoot(){
     var add = $("#lootAddBtn");
     if(!add || add.dataset.bound) return;
     add.dataset.bound = "1";
+    var nameInp = $("#lootName");
+    if(nameInp && lootCatalog().length && !$("#lootCatalogList")){
+      var dl = document.createElement("datalist");
+      dl.id = "lootCatalogList";
+      dl.innerHTML = lootCatalog().map(function(o){
+        return '<option value="' + esc(o.name) + '" label="' +
+          esc(o.categoria + " · " + o.price + " mo · " + o.rarita +
+              (o.tema === "cyberpunk" ? " · cyberpunk" : "")) +
+          '"></option>';
+      }).join("");
+      nameInp.parentNode.appendChild(dl);
+      nameInp.setAttribute("list", "lootCatalogList");
+      nameInp.addEventListener("input", function(){
+        var hit = lootCatalogFind(nameInp.value);
+        if(hit) $("#lootPrice").value = hit.price;
+      });
+    }
     add.addEventListener("click", function(){
       var name = $("#lootName").value.trim();
       if(!name){ $("#lootName").focus(); return; }
@@ -974,7 +1023,7 @@ try{ window.__braciereBgApplica = v22BgApplica; }catch(e){}
           Math.round(+$("#lootPrice").value || 0))),
         qty: Math.max(1, Math.min(999,
           Math.floor(+$("#lootQty").value || 1))),
-        note: ""
+        note: (lootCatalogFind(name) || {}).note || ""
       });
       $("#lootName").value = "";
       save(); renderLoot();

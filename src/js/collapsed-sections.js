@@ -45,13 +45,22 @@ var V22_MONSTER_CAP = 120;  /* idem bestiario */
 var V22_SPELL_MODES = [
   { id:"livello", label:"Livello" },
   { id:"scuola",  label:"Scuola" },
-  { id:"classe",  label:"Classe" }
+  { id:"classe",  label:"Classe" },
+  { id:"tema",    label:"Tema" }
 ];
 var V22_MONSTER_MODES = [
   { id:"tipo",    label:"Tipo" },
   { id:"gs",      label:"Grado sfida" },
-  { id:"tipo-gs", label:"Tipo + GS" }
+  { id:"tipo-gs", label:"Tipo + GS" },
+  { id:"tema",    label:"Tema" }
 ];
+/* Tema contenuti 5.0 (fantasy/cyberpunk): opzione aggiuntiva nello
+   stesso controllo di raggruppamento; default invariato, tutto
+   visibile. Etichette per i gruppi Tema. */
+var V22_TEMA_LABELS = { fantasy:"Fantasy", cyberpunk:"Cyberpunk" };
+function v22TemaLabel(tema){
+  return V22_TEMA_LABELS[tema] || String(tema || "Fantasy");
+}
 var V22_LEVEL_ORDER = ["Trucchetto","1","2","3","4","5","6","7","8","9"];
 var V22_CLASS_ORDER = ["Bardo","Chierico","Druido","Mago","Paladino",
                        "Ranger","Stregone","Warlock"];
@@ -102,7 +111,8 @@ function v22FilterSpells(spells, c){
     var hay = v22GroupNorm(x[0] + " " + x[2] + " " + x[3] + " " + x[4] +
       " " + x[5] + " " + x[6] + " " + x[9] + " " + (x[11] || "") +
       ((x[10] || "").indexOf("C") >= 0 ? " concentrazione" : "") +
-      ((x[10] || "").indexOf("R") >= 0 ? " rituale" : ""));
+      ((x[10] || "").indexOf("R") >= 0 ? " rituale" : "") +
+      " " + (x[14] || "") + " " + (x[15] || ""));
     return tokens.every(function(t){ return hay.indexOf(t) >= 0; }) &&
       (!c.level || x[1] === c.level) &&
       (!c.school || x[2] === c.school) &&
@@ -123,7 +133,9 @@ function v22FilterMonsters(monsters, c){
     if(c.type && v22GroupNorm(m.type).indexOf(v22GroupNorm(c.type)) !== 0)
       return;
     var hay = v22GroupNorm(m.name + " " + m.type + " " + (m.traits || "") +
-      " " + (m.attacks || []).map(function(a){ return a.name; }).join(" "));
+      " " + (m.categoria || "") + " " + (m.ambiente || "") + " " +
+      (m.tema || "") + " " + (m.provenienza || "") + " " +
+      (m.attacks || []).map(function(a){ return a.name; }).join(" "));
     if(tokens.every(function(t){ return hay.indexOf(t) >= 0; }))
       out.push({ m:m, idx:idx });
   });
@@ -162,6 +174,9 @@ function v22GroupSpells(found, mode, all){
       return v22SpellClasses(x).map(function(cl){
         return [ "classe:" + cl, cl ];
       });
+    if(mode === "tema")
+      return [[ "tema:" + (x[14] || "fantasy"),
+                v22TemaLabel(x[14] || "fantasy") ]];
     return [[ "livello:" + x[1],
               x[1] === "Trucchetto" ? "Trucchetti" : "Livello " + x[1] ]];
   }
@@ -182,9 +197,15 @@ function v22GroupSpells(found, mode, all){
   groups.sort(function(a, b){
     if(mode === "livello")
       return v22LevelNum(a.key.slice(8)) - v22LevelNum(b.key.slice(8));
-    if(mode === "classe")
-      return V22_CLASS_ORDER.indexOf(a.label) -
-             V22_CLASS_ORDER.indexOf(b.label);
+    if(mode === "classe"){
+      var ra = V22_CLASS_ORDER.indexOf(a.label),
+          rb = V22_CLASS_ORDER.indexOf(b.label);
+      return (ra < 0 ? 99 : ra) - (rb < 0 ? 99 : rb) ||
+             a.label.localeCompare(b.label, "it");
+    }
+    if(mode === "tema")
+      return (a.key === "tema:fantasy" ? 0 : 1) -
+             (b.key === "tema:fantasy" ? 0 : 1);
     return a.label.localeCompare(b.label, "it");
   });
   return groups;
@@ -205,6 +226,9 @@ function v22GroupMonsters(found, mode, all){
     if(mode === "gs") return [ "gs:" + m.cr, "GS " + m.cr ];
     if(mode === "tipo-gs")
       return [ "tipo-gs:" + tipo + "|" + m.cr, tipo + " · GS " + m.cr ];
+    if(mode === "tema")
+      return [ "tema:" + (m.tema || "fantasy"),
+               v22TemaLabel(m.tema || "fantasy") ];
     return [ "tipo:" + tipo, tipo ];
   }
   (all || []).forEach(function(m){
@@ -224,6 +248,9 @@ function v22GroupMonsters(found, mode, all){
     });
   groups.sort(function(a, b){
     if(mode === "gs") return v22CrNum(a.key.slice(3)) - v22CrNum(b.key.slice(3));
+    if(mode === "tema")
+      return (a.key === "tema:fantasy" ? 0 : 1) -
+             (b.key === "tema:fantasy" ? 0 : 1);
     if(mode === "tipo-gs"){
       var pa = a.key.slice(8).split("|"), pb = b.key.slice(8).split("|");
       return pa[0].localeCompare(pb[0], "it") ||
@@ -320,6 +347,7 @@ function v22SpellCardHTML(x, favs){
   return '<article class="spell-card"><h4>' + esc(x[0]) +
     ' <small>' + (x[1] === "Trucchetto" ? "Trucchetto" : "Livello " + x[1]) +
     " · " + esc(x[2]) + "</small>" +
+    (x[12] ? ' <span class="v22-badge v22-badge-homebrew">Homebrew</span>' : "") +
     '<button type="button" class="fav" data-spell-fav="' + esc(x[0]) +
     '" aria-pressed="' + (fav ? "true" : "false") +
     '" title="Preferito" aria-label="Segna ' + esc(x[0]) +
@@ -348,7 +376,10 @@ function v22SpellCardHTML(x, favs){
 function v22MonsterRowHTML(it){
   var esc = v22GroupEsc, m = it.m;
   return '<article class="spell-card bestiary-card"><h4>' + esc(m.name) +
-    ' <small>GS ' + esc(m.cr) + "</small></h4>" +
+    ' <small>GS ' + esc(m.cr) + "</small>" +
+    (m.homebrew
+      ? ' <span class="v22-badge v22-badge-homebrew">Homebrew</span>' : "") +
+    "</h4>" +
     '<div class="spell-meta">' + esc(m.type) + " · CA " + esc(m.ac) +
     " · PV " + esc(m.hpMax) + " · velocità " + esc(m.speed) + " m" +
     (m.attacks && m.attacks.length
@@ -500,8 +531,12 @@ function v22RenderGroupedMonsters(){
   v22GroupState.current.monsters =
     { groups:groups, plan:plan, filtering:filtering, favs:[] };
   var count = v22El("#bestiaryCount");
-  if(count) count.textContent = monsters.length + " mostri SRD · " +
-    found.length + " mostrati";
+  if(count){
+    var srdN = monsters.filter(function(m){ return !m.homebrew; }).length;
+    count.textContent = srdN + " mostri SRD + " +
+      (monsters.length - srdN) + " originali Braciere · " +
+      found.length + " mostrati";
+  }
   if(!found.length){
     v22WriteList(list, '<div data-v22-groups="monsters">' +
       '<p class="dice-hint">Nessun mostro trovato con questi filtri.</p></div>');
@@ -631,7 +666,7 @@ function v22InitGroups(){
   bestList.insertAdjacentHTML("beforebegin",
     v22ToolbarHTML("monsters", V22_MONSTER_MODES,
       v22GroupState.prefs.monsters.mode,
-      "Niente campo ambiente nei dati SRD: usa Tipo + GS."));
+      "Tema separa fantasy e cyberpunk; tutto visibile di default."));
   v22WireToolbar("spells", v22El('[data-v22-bar="spells"]'));
   v22WireToolbar("monsters", v22El('[data-v22-bar="monsters"]'));
   v22WireList("spells", spellList);
@@ -672,7 +707,7 @@ var api = {
   V22_SPELL_MODES:V22_SPELL_MODES, V22_MONSTER_MODES:V22_MONSTER_MODES,
   v22GroupNorm:v22GroupNorm, v22CrNum:v22CrNum,
   v22MonsterTypeBase:v22MonsterTypeBase,
-  v22SpellClasses:v22SpellClasses,
+  v22SpellClasses:v22SpellClasses, v22TemaLabel:v22TemaLabel,
   v22FilterSpells:v22FilterSpells, v22FilterMonsters:v22FilterMonsters,
   v22IsFiltering:v22IsFiltering,
   v22GroupSpells:v22GroupSpells, v22GroupMonsters:v22GroupMonsters,

@@ -1,29 +1,37 @@
 
 (function(){
 "use strict";
+/* Mappatura capitoli estesa per la guida 5.0 (230 voci): stessi 6
+ * capitoli e stesso aspetto; i capitoli nuovi dei contenuti 5.0
+ * entrano come categorie/sottosezioni dei capitoli esistenti
+ * (IV Mondo assorbe Governi/Divinita'/Allineamenti/Lingue, II Regole
+ * Esplorazione/Preparazione, I Soldi Oggetti, V Al tavolo
+ * Insediamenti, VI Tabelle Generatori). legacy = categorie 4.3, che
+ * tengono le sottosezioni storiche per posizione; le categorie nuove
+ * usano il proprio nome come sottosezione. */
 var CHAPTERS=[
- {id:"soldi",roman:"I",title:"Soldi",cats:["Soldi e prezzi"],subs:[[2,"Monete e ricompense"],[7,"Prezzi e servizi"],[10,"Trasporti e vita quotidiana"],[99,"Tesori, contratti e paghe"]]},
- {id:"regole",roman:"II",title:"Regole",cats:["Regole rapide","Combattimento","Pericoli","Regole"],subs:[[6,"Prove, movimento e sensi"],[12,"Sopravvivenza, riposo e concentrazione"],[18,"Combattimento"],[26,"Incontri, esperienza e oggetti"],[28,"Furtività e inseguimenti"],[99,"Approfondimenti"]]},
- {id:"condizioni",roman:"III",title:"Condizioni",cats:["Condizioni"],subs:[[4,"Sensi, mente e corpo"],[8,"Controllo e movimento"],[12,"Condizioni gravi"],[99,"Estremi e sfinimento"]]},
- {id:"mondo",roman:"IV",title:"Mondo",cats:["Mondo"],subs:[[4,"Potere, nomi e titoli"],[8,"Luoghi e geografia"],[12,"Calendario, viaggio e misure"],[99,"Società, fede e storia"]]},
- {id:"tavolo",roman:"V",title:"Al tavolo",cats:["Al tavolo"],subs:[[3,"Iniziare bene"],[7,"Interpretare e gestire"],[99,"Condurre e chiudere"]]},
- {id:"tabelle",roman:"VI",title:"Tabelle",cats:["Tabelle rapide"],subs:[[2,"Luoghi e oggetti"],[7,"Incontri casuali"],[99,"Persone, scene e meteo"]]}
+ {id:"soldi",roman:"I",title:"Soldi",cats:["Soldi e prezzi","Oggetti"],legacy:["Soldi e prezzi"],subs:[[2,"Monete e ricompense"],[7,"Prezzi e servizi"],[10,"Trasporti e vita quotidiana"],[99,"Tesori, contratti e paghe"]]},
+ {id:"regole",roman:"II",title:"Regole",cats:["Regole rapide","Combattimento","Pericoli","Regole","Esplorazione","Preparazione"],legacy:["Regole rapide","Combattimento","Pericoli"],subs:[[6,"Prove, movimento e sensi"],[12,"Sopravvivenza, riposo e concentrazione"],[18,"Combattimento"],[26,"Incontri, esperienza e oggetti"],[28,"Furtività e inseguimenti"],[99,"Approfondimenti"]]},
+ {id:"condizioni",roman:"III",title:"Condizioni",cats:["Condizioni"],legacy:["Condizioni"],subs:[[4,"Sensi, mente e corpo"],[8,"Controllo e movimento"],[12,"Condizioni gravi"],[99,"Estremi e sfinimento"]]},
+ {id:"mondo",roman:"IV",title:"Mondo",cats:["Mondo","Mondo · Governi","Mondo · Divinità","Mondo · Allineamenti","Mondo · Lingue"],legacy:["Mondo"],subs:[[4,"Potere, nomi e titoli"],[8,"Luoghi e geografia"],[12,"Calendario, viaggio e misure"],[99,"Società, fede e storia"]]},
+ {id:"tavolo",roman:"V",title:"Al tavolo",cats:["Al tavolo","Insediamenti"],legacy:["Al tavolo"],subs:[[3,"Iniziare bene"],[7,"Interpretare e gestire"],[99,"Condurre e chiudere"]]},
+ {id:"tabelle",roman:"VI",title:"Tabelle",cats:["Tabelle rapide","Generatori"],legacy:["Tabelle rapide"],subs:[[2,"Luoghi e oggetti"],[7,"Incontri casuali"],[99,"Persone, scene e meteo"]]}
 ];
 var KEY="braciere-guida-libro-v1";
 var state={bookmarks:[],last:""};
-try{var raw=JSON.parse(localStorage.getItem(KEY)||"{}");if(Array.isArray(raw.bookmarks))state.bookmarks=raw.bookmarks.filter(function(x){return typeof x==="string";}).slice(0,105);if(typeof raw.last==="string")state.last=raw.last;}catch(e){}
+try{var raw=JSON.parse(localStorage.getItem(KEY)||"{}");if(Array.isArray(raw.bookmarks))state.bookmarks=raw.bookmarks.filter(function(x){return typeof x==="string";}).slice(0,300);if(typeof raw.last==="string")state.last=raw.last;}catch(e){}
 var currentId=state.last||"",sequence=[],chapterFilter="",indexOpen=false,lastQuery=null;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function data(){return Array.isArray(window.__braciereGuida)?window.__braciereGuida:[];}
 function chapterOf(v){for(var i=0;i<CHAPTERS.length;i++)if(CHAPTERS[i].cats.indexOf(v.categoria)>=0)return CHAPTERS[i];return CHAPTERS[1];}
-function bookEntries(){var out=[];CHAPTERS.forEach(function(ch){var n=0;data().forEach(function(v){if(ch.cats.indexOf(v.categoria)>=0){n++;var sub=ch.subs[ch.subs.length-1][1];for(var i=0;i<ch.subs.length;i++)if(n<=ch.subs[i][0]){sub=ch.subs[i][1];break;}out.push({v:v,ch:ch,n:n,sub:sub,page:out.length+1});}});});return out;}
+function bookEntries(){var out=[];CHAPTERS.forEach(function(ch){var n=0;var rows=data().map(function(v,i){return{v:v,i:i};}).filter(function(r){return ch.cats.indexOf(r.v.categoria)>=0;});rows.sort(function(a,b){return ch.cats.indexOf(a.v.categoria)-ch.cats.indexOf(b.v.categoria)||a.i-b.i;});rows.forEach(function(r){var v=r.v;n++;var sub;if(ch.legacy&&ch.legacy.indexOf(v.categoria)<0)sub=v.categoria;else{sub=ch.subs[ch.subs.length-1][1];for(var i=0;i<ch.subs.length;i++)if(n<=ch.subs[i][0]){sub=ch.subs[i][1];break;}}out.push({v:v,ch:ch,n:n,sub:sub,page:out.length+1});});});return out;}
 function byId(entries,id){for(var i=0;i<entries.length;i++)if(entries[i].v.id===id)return entries[i];return null;}
 function searchEntries(entries,q){
  var api=window.__braciere30FApi;
  if(api&&api.fuzzySearch){
   var items=entries.map(function(e){return{title:e.v.titolo,hint:e.ch.title+" · "+e.sub,keywords:(e.v.categoria+" "+(e.v.tag||[]).join(" ")+" "+(e.v.corpo||"")+" "+(e.v.tabella||[]).map(function(r){return r.voce+" "+r.valore;}).join(" ")),entry:e};});
-  var found=api.fuzzySearch(items,q,105);
+  var found=api.fuzzySearch(items,q,300);
   if(found.length)return found.map(function(x){return x.item.entry;});
  }
  var nq=q.toLowerCase();return entries.filter(function(e){return (e.v.titolo+" "+e.v.categoria+" "+(e.v.tag||[]).join(" ")+" "+(e.v.corpo||"")).toLowerCase().indexOf(nq)>=0;});

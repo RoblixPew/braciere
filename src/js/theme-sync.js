@@ -53,7 +53,7 @@
   }
   function applyTema(raw){
     var t = parse(raw), root = document.documentElement;
-    var tema = ["braciere","scuro","chiaro"].indexOf(t.tema) >= 0
+    var tema = ["braciere","scuro","chiaro","medievale-cyberpunk"].indexOf(t.tema) >= 0
       ? t.tema : "braciere";
     var testo = ["piccolo","normale","grande"].indexOf(t.testo) >= 0
       ? t.testo : "normale";
@@ -120,6 +120,16 @@
         root.style.removeProperty("--ember-ink");
       }
     }
+    var texture = ["pergamena","pietra-neon"].indexOf(p.texture) >= 0
+      ? p.texture : "nessuna";
+    root.setAttribute("data-texture", texture);
+    var tint = isFinite(+p.textureIntensity)
+      ? Math.max(0, Math.min(100, +p.textureIntensity)) : 50;
+    root.style.setProperty("--texture-intensita", String(tint / 100));
+    setVal("#setTexture", texture);
+    setVal("#setTextureIntensity", tint);
+    var tlbl = document.querySelector("#setTextureIntensityVal");
+    if(tlbl) tlbl.textContent = tint + "%";
     setVal("#setAccent", accent || "#b44d18");
     setCheck("#setContrast", p.contrast);
     setCheck("#setMotion", p.motion);

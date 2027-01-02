@@ -14,7 +14,7 @@
 <script>
 /*@include js/sw-register.js */
 </script>
-<title>Braciere 4.3.0 — tavolo D&amp;D</title>
+<title>Braciere 5.0.0 — tavolo D&amp;D</title>
 <script>
 /*@include js/boot-mode.js */
 </script>
@@ -77,7 +77,7 @@
     <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg></span>
     <span>
       <span class="t1">Braciere</span>
-      <span class="t2">Tavolo della sessione · versione 4.3.0</span>
+      <span class="t2">Tavolo della sessione · versione 5.0.0</span>
     </span>
   </div>
   <!-- Glossario label unico (4.3): Mappa · Schede · Mostri · Dadi ·
@@ -138,6 +138,7 @@
         <button type="button" class="btn" id="fitBtn" title="Inquadra tutta la mappa nella finestra"><svg class="ic"><use href="#i-fit"/></svg><span>Inquadra</span></button>
       </span>
       <button type="button" class="btn detach-btn" data-detach="mappa" aria-label="Stacca la mappa del DM in una finestra separata" title="Apri la mappa del DM in una finestra separata (altro monitor). Contiene i segreti: per Discord usa la Finestra giocatori"><svg class="ic"><use href="#i-detach"/></svg>Finestra mappa</button>
+      <button type="button" class="btn map-bar-toggle" data-map-bar-toggle="strumenti" aria-expanded="true" aria-label="Richiudi la barra strumenti della mappa" title="Richiudi la barra per dare più spazio alla mappa">▾</button>
       <input type="file" id="mapFile" accept="image/*" hidden aria-label="Scegli un'immagine per la mappa">
     </div>
     <div id="mapSizeRow" class="map-size-row" hidden>
@@ -347,6 +348,7 @@
       <div id="tokenChips"></div>
       <button type="button" class="btn small" id="showHiddenBtn" hidden title="Rende visibili ai giocatori tutte le pedine mostro nascoste">Mostra mostri nascosti</button>
       <button type="button" class="btn small" id="centerAllBtn"><svg class="ic"><use href="#i-cross"/></svg>Tutte al centro</button>
+      <button type="button" class="btn small map-bar-toggle" data-map-bar-toggle="pedine" aria-expanded="true" aria-label="Richiudi la barra Pedine" title="Richiudi la barra per dare più spazio alla mappa">▾</button>
     </div>
     <div class="token-quick" id="tokenQuick" aria-label="Pedina selezionata">
       <span class="who" id="tokenQuickName">—</span>
@@ -363,6 +365,7 @@
       <button type="button" class="btn small" id="tokenQuickConc" aria-pressed="false" title="Segna che sta mantenendo la concentrazione su un incantesimo">Concentrazione</button>
       <button type="button" class="btn small" id="tokenQuickConcRoll" hidden>Tira TS concentrazione</button>
       <button type="button" class="btn small danger" id="tokenQuickRemove" hidden>Togli pedina</button>
+      <button type="button" class="btn small map-bar-toggle" data-map-bar-toggle="pedina" aria-expanded="true" aria-label="Richiudi la barra Pedina selezionata" title="Richiudi la barra per dare più spazio alla mappa">▾</button>
     </div>
   </section>
 
@@ -571,7 +574,7 @@
             <button type="button" class="btn small" id="bestiaryBossBtn" aria-pressed="false" title="Mostra solo i nemici più potenti (GS 15 o più)">Solo boss (GS 15+)</button>
           </div>
           <div id="bestiaryList" class="bestiary-list"></div>
-          <p class="dice-hint">«Usa» copia il mostro nelle tue schede qui sotto (modificabile); «In mappa» lo piazza subito con iniziativa. Statistiche SRD 5.1, descrizioni brevi nostre. I «Signori oscuri» in fondo sono contenuti extra originali di Braciere, marcati Homebrew.</p>
+          <p class="dice-hint">«Usa» copia il mostro nelle tue schede qui sotto (modificabile); «In mappa» lo piazza subito con iniziativa. 325 mostri SRD 5.1 con descrizioni brevi nostre, più 54 originali Braciere (16 cyberpunk) marcati Homebrew: cerca «cyberpunk» o raggruppa per Tema.</p>
         </div>
 
         <article id="monsterEditor">
@@ -945,7 +948,7 @@
             <option value="R">Rituali</option><option value="fav">★ Preferiti</option>
           </select>
         </div>
-        <p class="dice-hint" style="margin-top:0">Compendio completo SRD 5.1: 335 incantesimi dal trucchetto al 9º livello, riassunti in parole nostre, con ricerca e filtri per livello, scuola e classe, più 6 magie homebrew originali di Braciere marcate Homebrew. «Tira» lancia i dadi dell'effetto; «Alla scheda» lo annota sul personaggio selezionato.</p>
+        <p class="dice-hint" style="margin-top:0">Compendio: 335 incantesimi SRD 5.1 dal trucchetto al 9º livello, riassunti in parole nostre, più 24 originali Braciere (6 di tecnomanzia cyberpunk) e le 6 magie homebrew storiche, marcate Homebrew: 365 in tutto, con ricerca e filtri per livello, scuola e classe. «Tira» lancia i dadi dell'effetto; «Alla scheda» lo annota sul personaggio selezionato.</p>
         </div>
         <div class="section-card" aria-label="Risultati incantesimi">
         <div id="spellList"></div>
@@ -1016,8 +1019,8 @@
                 <p class="recent-empty" id="sessionNone">Nessuno ancora: manda il codice al gruppo.</p>
               </div>
             </div>
-            <div id="v22CharPickMode"></div>
-            <div id="v22CharPickRequests" hidden></div>
+            <!-- Modalità scelta personaggio e richieste ingresso:
+                 vivono nella scheda Partita (Sessione), non qui. -->
             <div class="session-assign" style="margin-top:12px">
               <label><input type="checkbox" id="sessionMoveLock"> Blocca movimento pedine</label>
               <label>Limite per mossa
@@ -1028,20 +1031,17 @@
                   <option value="18">18 quadretti</option>
                 </select></label>
             </div>
-            <p class="dice-hint">Scegli come i giocatori ottengono il personaggio: lo assegni tu, lo scelgono con la tua conferma, o lo scelgono liberamente all'ingresso. In ogni caso puoi sempre correggere, bloccare o espellere.</p>
+            <p class="dice-hint">Come i giocatori ottengono il personaggio e le richieste da confermare sono nella scheda <b>Partita</b> della sezione Sessione e iniziativa.</p>
             <div class="arch-actions" style="margin-top:14px">
               <button type="button" class="btn" id="sessionRegenBtn">Rigenera codice</button>
               <button type="button" class="btn danger" id="sessionStopBtn">Chiudi sessione</button>
             </div>
           </div>
           <p class="session-status" id="sessionStatus" role="status"></p>
-          <p class="dice-hint" style="margin-top:8px"><b>Stessa rete Wi-Fi:</b> il collegamento è diretto e basta. <b>Reti diverse</b> (dati mobili, CGNAT, VPN): serve un relay TURN dedicato gratuito (Cloudflare, vedi guida in Archivio); impostalo una volta qui sotto e ripeti lo stesso indirizzo sui telefoni dei giocatori.</p>
-          <div class="diag-actions" style="margin:4px 0 10px">
-            <button type="button" class="btn small" id="sessionRelayJump">Configura relay TURN per reti diverse</button>
-          </div>
+          <p class="dice-hint" style="margin-top:8px"><b>Collegamento diretto, nessuna impostazione:</b> i giocatori si collegano diretti a questo dispositivo, anche da reti diverse quando il NAT lo consente. Se da rete dati qualcuno non entra (NAT simmetrico/CGNAT), le alternative sono: stessa rete Wi-Fi del DM, hotspot del telefono a cui si collega anche il DM, oppure riprova. Nessun account o relay da configurare.</p>
           <details class="session-diag" id="sessionDiag">
             <summary>Diagnostica collegamento (se un giocatore non entra)</summary>
-            <p class="dice-hint">Mostra le fasi del collegamento e lo stato della rete (NAT/relay) senza indirizzi IP. Se qualcuno non riesce a entrare, copia il log e mandalo a chi ti aiuta: dice esattamente dove si blocca.</p>
+            <p class="dice-hint">Mostra le fasi del collegamento diretto, il percorso scelto e la causa se non passa, senza indirizzi IP né codici. Se qualcuno non riesce a entrare, copia il log e mandalo a chi ti aiuta: dice esattamente dove si blocca.</p>
             <div id="sessionDiagSteps"></div>
               <pre class="diag-log" id="sessionDiagLog">Nessun tentativo ancora in questa finestra.</pre>
             <div class="diag-actions">
@@ -1049,12 +1049,6 @@
               <button type="button" class="btn small" id="sessionSelfTestBtn">Verifica collegamento</button>
             </div>
             <p class="dice-hint" id="sessionSelfTestResult" role="status"></p>
-            <p class="dice-hint" style="margin-top:12px"><b>Relay TURN dedicato (opzionale, avanzato).</b> Di serie Braciere usa STUN pubblici e il relay gratuito di PeerJS: con alcune reti mobili (CGNAT) può non bastare. Se hai un tuo servizio che fornisce credenziali TURN temporanee (es. un Worker gratuito che chiama Cloudflare TURN), incolla qui il suo indirizzo HTTPS: Braciere lo interroga a ogni collegamento e usa quel relay. Va impostato sia sul DM sia sui telefoni dei giocatori. Nessuna chiave va scritta nell'app.</p>
-            <div class="diag-actions">
-              <input type="url" id="turnEndpointInput" placeholder="https://…/credenziali-turn" autocomplete="off" spellcheck="false" aria-label="Indirizzo servizio credenziali TURN (opzionale)">
-              <button type="button" class="btn small" id="turnEndpointSave">Salva relay</button>
-            </div>
-            <p class="dice-hint" id="turnEndpointNote"></p>
           </details>
           <h3 style="margin-top:18px">Vista giocatori sullo stesso schermo</h3>
           <p>«Vista giocatori» è un'anteprima a schermo intero; «Finestra giocatori» apre una seconda finestra sincronizzata per il secondo schermo o la TV. Mostrano solo ciò che i giocatori devono vedere: niente note del DM, niente schede mostro, niente pedine nascoste.</p>
@@ -1221,10 +1215,10 @@
         <input type="search" class="settings-search" id="settingsSearch" placeholder="Cerca impostazione: tema, pedine, autosave, scorciatoie…" aria-label="Cerca nelle impostazioni">
         <p class="dice-hint" id="settingsEmpty" hidden>Nessuna impostazione trovata con questa ricerca.</p>
 
-        <div class="section-card" data-setting="aspetto tema testo densita accento colore contrasto">
+        <div class="section-card" data-setting="aspetto tema cyberpunk testo densita accento colore contrasto texture trama materiali">
           <h3 class="section-title" style="margin-top:0">Aspetto</h3>
           <div class="setting-row"><label for="setTema">Tema</label>
-            <select id="setTema"><option value="braciere">Braciere (segue il sistema)</option><option value="scuro">Scuro profondo</option><option value="chiaro">Chiaro leggibile</option></select></div>
+            <select id="setTema"><option value="braciere">Braciere (segue il sistema)</option><option value="scuro">Scuro profondo</option><option value="chiaro">Chiaro leggibile</option><option value="medievale-cyberpunk">Medievale-cyberpunk</option></select></div>
           <div class="setting-row"><label for="setTesto">Dimensione testo</label>
             <select id="setTesto"><option value="piccolo">Piccolo</option><option value="normale">Normale</option><option value="grande">Grande</option></select></div>
           <div class="setting-row"><label for="setDensita">Densità</label>
@@ -1236,6 +1230,12 @@
             <input type="checkbox" id="setContrast"></div>
           <div class="setting-row"><label for="setMotion">Animazioni ridotte</label>
             <input type="checkbox" id="setMotion"></div>
+          <div class="setting-row"><label for="setTexture">Trama superfici</label>
+            <select id="setTexture"><option value="nessuna">Nessuna (predefinita)</option><option value="pergamena">Pergamena</option><option value="pietra-neon">Pietra e neon</option></select></div>
+          <div class="setting-row"><label for="setTextureIntensity">Intensità trama</label>
+            <input type="range" id="setTextureIntensity" min="0" max="100" step="5" value="50">
+            <b id="setTextureIntensityVal">50%</b></div>
+          <p class="dice-hint">Trama procedurale leggera (nessuna immagine da scaricare). I materiali di costruzione 3D — inclusi Acciaio neon e Vetro arcano — si scelgono nella palette costruzione della mappa, come gli altri.</p>
           <p class="dice-hint">Anteprima immediata, ricordato su questo dispositivo e sincronizzato tra le finestre di Braciere.</p>
         </div>
 
@@ -1279,17 +1279,17 @@
           <p class="dice-hint">Campagna, backup e file .braciere si gestiscono in Archivio: da qui ci arrivi con un tocco, senza logiche duplicate.</p>
         </div>
 
-        <div class="section-card" data-setting="sessione giocatori collegamento codice relay turn diagnostica">
+        <div class="section-card" data-setting="sessione giocatori collegamento diretto codice diagnostica">
           <h3 class="section-title" style="margin-top:0">Sessione giocatori</h3>
           <div class="attack-actions">
             <button type="button" class="btn small" id="setOpenSession">Apri sessione giocatori</button>
           </div>
-          <p class="dice-hint">Codice, giocatori collegati, diagnostica collegamento e relay TURN opzionale sono nella card Sessione (Archivio), raggiungibile anche dalla barra della Mappa.</p>
+          <p class="dice-hint">Codice, giocatori collegati e diagnostica del collegamento diretto sono nella card Sessione (Archivio), raggiungibile anche dalla barra della Mappa. Nessuna impostazione di rete da configurare.</p>
         </div>
 
         <div class="section-card" data-setting="aggiornamenti versione update">
           <h3 class="section-title" style="margin-top:0">Aggiornamenti</h3>
-          <p class="dice-hint" style="margin-top:0">Versione installata: <b>4.3.0</b></p>
+          <p class="dice-hint" style="margin-top:0">Versione installata: <b>5.0.0</b></p>
           <div class="attack-actions">
             <button type="button" class="btn small" id="setCheckUpdate">Controlla aggiornamenti</button>
           </div>
@@ -1302,7 +1302,7 @@
 
         <div class="section-card" data-setting="licenze attribuzioni srd mit peerjs three versione">
           <h3 class="section-title" style="margin-top:0">Licenze e versione</h3>
-          <p class="dice-hint" style="margin-top:0">Braciere <b>4.3.0</b>, software libero con licenza <b>MIT</b> (© RoblixPew). Materiale SRD con attribuzione <b>CC-BY 4.0</b>; librerie PeerJS e Three.js (MIT). Testi completi in Archivio.</p>
+          <p class="dice-hint" style="margin-top:0">Braciere <b>5.0.0</b>, software libero con licenza <b>MIT</b> (© RoblixPew). Materiale SRD con attribuzione <b>CC-BY 4.0</b>; librerie PeerJS e Three.js (MIT). Testi completi in Archivio.</p>
           <div class="attack-actions">
             <button type="button" class="btn small" id="setOpenLicenses">Apri licenze in Archivio</button>
           </div>
@@ -1368,18 +1368,12 @@
     <p class="join-status" id="joinStatus" role="status"></p>
     <details class="session-diag" id="joinDiag">
       <summary>Diagnostica collegamento</summary>
-      <p class="dice-hint">Se non riesci a entrare, qui vedi in che fase si blocca (servizio di incontro, ricerca del DM, rete NAT/relay, benvenuto). Copia il log e mandalo al DM: non contiene indirizzi IP.</p>
+      <p class="dice-hint">Se non riesci a entrare, qui vedi in che fase si blocca (servizio di incontro, ricerca del DM, collegamento diretto, benvenuto). Copia il log e mandalo al DM: non contiene indirizzi IP né codici.</p>
       <div id="joinDiagSteps"></div>
               <pre class="diag-log" id="joinDiagLog">Nessun tentativo ancora.</pre>
       <div class="diag-actions">
         <button type="button" class="btn small" id="joinDiagCopy">Copia log diagnostica</button>
       </div>
-      <p class="dice-hint" style="margin-top:12px">Relay TURN dedicato (solo se il DM te lo ha dato): incolla l'indirizzo HTTPS del servizio credenziali.</p>
-      <div class="diag-actions">
-        <input type="url" id="joinTurnEndpointInput" placeholder="https://…/credenziali-turn" autocomplete="off" spellcheck="false" aria-label="Indirizzo servizio credenziali TURN (opzionale)">
-        <button type="button" class="btn small" id="joinTurnEndpointSave">Salva relay</button>
-      </div>
-      <p class="dice-hint" id="joinTurnEndpointNote"></p>
     </details>
   </div>
 </div>
@@ -1423,8 +1417,9 @@
 /*@include js/dice-engine.js */
 </script>
 <script>
-/*@include js/rust-core-wasm.js */
-/*@include js/rust-core-glue.js */
+/*@include js/rust-bridge-wasm.js */
+/*@include js/rust-bridge-glue.js */
+/*@include js/contenuti-50.js */
 /*@include js/scene43.js */
 /*@include js/core/01-base.js */
 /*@include js/core/02-persistenza.js */
@@ -1539,6 +1534,9 @@
 /*@include js/map3d.js */
 </script>
 <script>
+/*@include js/renderer50.js */
+</script>
+<script>
 /*@include js/slice-f-misc.js */
 </script>
 <script>
@@ -1629,6 +1627,9 @@
 </style>
 <style id="braciere-43-ui">
 /*@include styles/ui43.css */
+</style>
+<style id="braciere-tema-medievale-cyberpunk">
+/*@include styles/tema-medievale-cyberpunk.css */
 </style>
 </body>
 </html>

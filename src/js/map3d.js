@@ -242,7 +242,13 @@
     marmo:      { label: "Marmo",      rough: 0.32, metal: 0,    flat: false },
     terracotta: { label: "Terracotta", rough: 0.9,  metal: 0,    flat: true },
     ferro:      { label: "Ferro",      rough: 0.42, metal: 0.8,  flat: false },
-    oro:        { label: "Oro",        rough: 0.3,  metal: 0.9,  flat: false }
+    oro:        { label: "Oro",        rough: 0.3,  metal: 0.9,  flat: false },
+    /* Medievale-cyberpunk: stessi controlli, finiture in più.
+       Emissive procedurale, nessuna texture da file. */
+    "acciaio-neon": { label: "Acciaio neon", rough: 0.28, metal: 0.85,
+                      flat: false, emissive: "#00c2d8" },
+    "vetro-arcano": { label: "Vetro arcano", rough: 0.12, metal: 0.1,
+                      flat: false, emissive: "#ff40b4" }
   };
   var QUALITIES = ["auto", "bassa", "media", "alta"];
 
@@ -1296,6 +1302,7 @@
     var f = MATERIALS[matName] || MATERIALS.legno;
     return mat(color, { rough: f.rough, metal: f.metal,
                         flat: f.flat, opacity: opacity,
+                        emissive: f.emissive || "",
                         double: !!doubleSide });
   }
   /* Prisma a tetto (cresta lungo z), base 1x1, altezza 1. */
@@ -5876,7 +5883,11 @@
       })[0];
       if (ent) {
         ent.token = ent.token || {};
-        ent.token.x = pos.x; ent.token.y = pos.y;
+        /* loc aggiornato col gesto DM: senza, al save la pedina
+           su un altro piano/mappa tornava indietro (bug 4.3.0) */
+        if (typeof G.__braciereSetTokenPos === "function")
+          G.__braciereSetTokenPos(ent, pos.x, pos.y, true);
+        else { ent.token.x = pos.x; ent.token.y = pos.y; }
       }
       if (typeof G.__braciereTokenMoved === "function") {
         try {
@@ -5948,6 +5959,25 @@
       (node.token.scalePct || 100) * factor, final); return true; }
     return false;
   }
+  /* Guardia sync come il drag 2D: senza, un eco da finestra
+     staccata/giocatore poteva sostituire lo stato a metà drag 3D
+     e la pedina tornava indietro (bug dal vivo 4.3.0). */
+  function setDragGuard3d(s) {
+    if (s.audience !== "dm") return;
+    var node = s.drag && s.tokenNodes[s.drag.key];
+    var t = node && node.token;
+    G.__braciereMapDragActive = !!s.drag;
+    G.__braciereMapDragKind = s.drag ? "token" : null;
+    G.__braciereTokenDrag = t
+      ? { kind: t.kind, id: t.id, x: t.x, y: t.y } : null;
+  }
+  function clearDragGuard3d(preserve) {
+    G.__braciereMapDragActive = false;
+    G.__braciereMapDragKind = null;
+    G.__braciereTokenDrag = null;
+    if (typeof G.__braciereFlushPendingRemote === "function")
+      G.__braciereFlushPendingRemote(preserve || null);
+  }
   function endDrag(s, cancelled) {
     if (!s.drag) return;
     var drag = s.drag;
@@ -5961,6 +5991,9 @@
       else if (cancelled) writeTokenPos(s, t, drag.origX, drag.origY, true);
       else writeTokenPos(s, t, t.x, t.y, true);
     }
+    if (s.audience === "dm")
+      clearDragGuard3d(t && drag.moved && !drag.rotate
+        ? { kind: t.kind, id: t.id, x: t.x, y: t.y } : null);
     s.sigTokens = ""; /* riallinea firma dopo lo spostamento */
     s.dirty = true;
   }
@@ -6130,6 +6163,7 @@
                    origX: token.x, origY: token.y,
                    dx: fp2 ? node.group.position.x - fp2.x : 0,
                    dz: fp2 ? node.group.position.z - fp2.z : 0 };
+        setDragGuard3d(s);
         canvas.style.cursor = "grabbing";
       } else if (intent === "token-select") {
         /* selezionata ma non muovibile (giocatore senza permesso):
@@ -6237,6 +6271,7 @@
           var t = s.tokenNodes[s.drag.key].token;
           writeTokenPos(s, t, w3.x, w3.y, false);
           s.drag.moved = true;
+          setDragGuard3d(s);
           var node = s.tokenNodes[s.drag.key];
           if (node) node.group.position.y = 0.12; /* pedina sollevata */
           if (s.dragRing && node) {

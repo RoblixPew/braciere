@@ -1,5 +1,5 @@
 /* Braciere Sessioni — service worker (cache app-shell offline). */
-var VERSION = "4.3.0";
+var VERSION = "5.0.0";
 var CACHE = "braciere-sessioni-" + VERSION;
 var SHELL = ["./", "./index.html", "./styles.css", "./peerjs.min.js",
   "./js/session-core.js", "./js/protocol.js", "./js/net.js", "./js/map.js", "./js/app.js",

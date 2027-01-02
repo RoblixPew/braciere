@@ -56,7 +56,17 @@ var V22_GUIDA_CAT_ICONS = {
   "Tabelle rapide": "🎲",
   "Combattimento":  "⚔️",
   "Pericoli":       "⚠️",
-  "Regole":         "📚"
+  "Regole":         "📚",
+  /* categorie guida 5.0 */
+  "Oggetti":        "🎒",
+  "Esplorazione":   "🗺️",
+  "Preparazione":   "📋",
+  "Mondo · Governi":      "👑",
+  "Mondo · Divinità":     "⛪",
+  "Mondo · Allineamenti": "🧭",
+  "Mondo · Lingue":       "🗣️",
+  "Insediamenti":   "🏘️",
+  "Generatori":     "🎲"
 };
 var V22_GUIDA_FALLBACK_ICON = "📖";
 function v22GuidaCatIcon(categoria){

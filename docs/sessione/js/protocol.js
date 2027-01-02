@@ -25,7 +25,6 @@
   var CHAT_MAX = 500;
   var MARK_MAX = 24;
   var MARK_POINTS = 64;
-  var SESSION_TURN_CACHE = { at: 0, servers: [] };
 
   function isNum(v) { return typeof v === "number" && isFinite(v); }
   function clamp(v, a, b) { v = +v; if (!isFinite(v)) v = a; return v < a ? a : v > b ? b : v; }
@@ -49,7 +48,7 @@
       .replace(/>/g, "&gt;").replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
   }
-  /* Codici, peer-id e ICE/TURN vivono in src/shared/session-core.js:
+  /* Codici, peer-id e ICE diretto vivono in src/shared/session-core.js:
      stessa fonte del frontend principale, niente drift. */
   function normalizeCode(text) { return Core.normalizeCode(text); }
   function formatCode(code) { return Core.formatCode(code); }
@@ -58,39 +57,22 @@
   function peerId(code) { return Core.peerId(code); }
   function baseIceServers() { return Core.baseIceServers(); }
   function sanitizeIceServers(list) { return Core.sanitizeIceServers(list); }
-  function turnEndpoints() {
-    try { return Core.turnEndpoints(global.localStorage); } catch (e) { return []; }
+  /* Collegamento diretto zero-config: peerOptions solo STUN,
+     nessun endpoint relay letto/salvato/provato. Inviti 4.x con
+     &relay=…: codice valido, parametro ignorato. */
+  function peerOptions(mode) {
+    try { return Core.peerOptions(mode); }
+    catch (e) {
+      /* Mai la predefinita PeerJS (TURN morti): diretta STUN. */
+      return Promise.resolve({ debug: 0, config: {
+        iceServers: Core.baseIceServers(),
+        iceCandidatePoolSize: 4, sdpSemantics: "unified-plan" } });
+    }
   }
-  function peerOpts(onDiag) {
-    return { storage: global.localStorage, fetchFn: global.fetch,
-      cache: SESSION_TURN_CACHE, onDiag: onDiag };
-  }
-  function fetchTurnServers(onDiag) {
-    try { return Core.fetchTurnServers(peerOpts(onDiag)); }
-    catch (e) { return Promise.resolve([]); }
-  }
-  function peerOptions(mode, onDiag) {
-    try { return Core.peerOptions(mode, peerOpts(onDiag)); }
-    catch (e) { return Promise.resolve({ debug: 0 }); }
-  }
+  function hasDedicatedRelay() { return false; }
   function parseInvite(text) { return Core.parseInvite(text); }
-  function applyInviteRelay(relay) {
-    try {
-      var applied = Core.applyInviteRelay(global.localStorage, relay);
-      if (applied) SESSION_TURN_CACHE = { at: 0, servers: [] };
-      return applied;
-    } catch (e) { return ""; }
-  }
-  function saveTurnEndpoints(list) {
-    try {
-      var saved = Core.saveTurnEndpoints(global.localStorage, list);
-      SESSION_TURN_CACHE = { at: 0, servers: [] };
-      return saved;
-    } catch (e) { return []; }
-  }
-  function hasDedicatedRelay() {
-    try { return Core.hasDedicatedRelayConfig(global.localStorage); }
-    catch (e) { return false; }
+  function pulisciConfigRelayLegacy() {
+    try { Core.pulisciConfigRelayLegacy(global.localStorage); } catch (e) {}
   }
 
   /* ---------- sanitizzazione snapshot (difesa in profondità) ---------- */
@@ -264,6 +246,13 @@
         w: Math.max(100, clamp(map.w || 1600, 100, 20000)),
         h: Math.max(100, clamp(map.h || 1100, 100, 20000))
       },
+      /* piano corrente (solo id/nome/livello, già nel nome mappa):
+         serve a reinquadrare a cambio piano, nessun dato degli
+         altri piani viaggia qui */
+      floor: (snap.floor && typeof snap.floor === "object") ? {
+        id: str(snap.floor.id, 64), name: str(snap.floor.name, 80),
+        level: isNum(+snap.floor.level) ? clamp(snap.floor.level, -20, 20) : null
+      } : null,
       drawing: { objects: (snap.drawing && Array.isArray(snap.drawing.objects)
         ? snap.drawing.objects : []).slice(0, 800).map(cleanDrawingObject).filter(Boolean) },
       fog: cleanFog(snap.fog),
@@ -372,12 +361,13 @@
     normalizeCode: normalizeCode, formatCode: formatCode, codeValid: codeValid,
     parseCodeFromText: parseCodeFromText, peerId: peerId,
     baseIceServers: baseIceServers, peerOptions: peerOptions,
-    fetchTurnServers: fetchTurnServers,
-    turnEndpoints: turnEndpoints, sanitizeIceServers: sanitizeIceServers,
-    parseInvite: parseInvite, applyInviteRelay: applyInviteRelay,
-    saveTurnEndpoints: saveTurnEndpoints,
+    sanitizeIceServers: sanitizeIceServers,
+    parseInvite: parseInvite,
+    pulisciConfigRelayLegacy: pulisciConfigRelayLegacy,
     hasDedicatedRelay: hasDedicatedRelay,
-    RELAY_LABEL: Core.RELAY_LABEL, ICE_MODE_NAMES: Core.ICE_MODE_NAMES,
+    RELAY_LABEL: Core.RELAY_LABEL,
+    direttoFallitoTesto: Core.direttoFallitoTesto,
+    ICE_MODE_NAMES: Core.ICE_MODE_NAMES,
     isHttpsUrl: Core.isHttpsUrl, diagReport: Core.diagReport,
     sanitizeDiagText: Core.sanitizeDiagText,
     candidateSummary: Core.candidateSummary,
@@ -385,7 +375,12 @@
     composeIceServers: Core.composeIceServers,
     sanitizeSnapshot: sanitizeSnapshot, cleanChat: cleanChat, cleanText: cleanText,
     cleanName: cleanName, uid: uid, escHtml: escHtml, clamp: clamp, isNum: isNum,
-    validateMark: validateMark, formatClock: formatClock, cleanFog: cleanFog
+    validateMark: validateMark, formatClock: formatClock, cleanFog: cleanFog,
+    /* inquadratura/leggibilità: stessa logica pura del core condiviso */
+    vistaOscurataGiocatori: Core.vistaOscurataGiocatori,
+    chiaveVistaGiocatori: Core.chiaveVistaGiocatori,
+    areaRivelataGiocatori: Core.areaRivelataGiocatori,
+    inquadraturaGiocatori: Core.inquadraturaGiocatori
   };
   if (typeof module !== "undefined" && module.exports) module.exports = BS.protocol;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -37,7 +37,7 @@ function configure(deps) {
   if ("selectedTokenRef" in deps) selectedTokenRef = deps.selectedTokenRef;
 }
 
-/* [verbatim] sortedInitiative — index.html:17634 */
+/* [verbatim] sortedInitiative — index.html:18380 */
 function sortedInitiative(){
   var entries = (state.initiative && Array.isArray(state.initiative.entries))
     ? state.initiative.entries : [];
@@ -47,7 +47,7 @@ function sortedInitiative(){
   });
 }
 
-/* [verbatim] removeInitiativeEntries — index.html:17645 */
+/* [verbatim] removeInitiativeEntries — index.html:18391 */
 function removeInitiativeEntries(pred){
   var order = sortedInitiative();
   var activeIdx = order.map(function(e){ return e.id; })
@@ -75,7 +75,7 @@ function removeInitiativeEntries(pred){
   }
 }
 
-/* [verbatim] upsertInitiative — index.html:17671 */
+/* [verbatim] upsertInitiative — index.html:18417 */
 function upsertInitiative(c, total){
   var e = state.initiative.entries.filter(function(x){ return x.charId === c.id; })[0];
   if(e){ e.init = total; e.name = c.name; }
@@ -90,7 +90,7 @@ function upsertInitiative(c, total){
   return e;
 }
 
-/* [verbatim] nextTurn — index.html:17830 */
+/* [verbatim] nextTurn — index.html:18576 */
 function nextTurn(){
   var order = sortedInitiative();
   if(!order.length){
@@ -158,15 +158,20 @@ function nextTurn(){
   }
 }
 
-/* [verbatim] applyHp — index.html:20324 */
+/* [verbatim] applyHp — index.html:21155 */
 function applyHp(kind, obj, delta){
   if(!isFinite(delta)) return;
   var hpBefore = numField(obj.hp, 0);
   obj.hp = clamp(hpBefore + delta, 0, obj.hpMax);
   var dealt = hpBefore - obj.hp;
   if(dealt > 0 && obj.conc){
-    /* cockpit: TS concentrazione CD max(10, metà danno) */
-    var dc = Math.max(10, Math.floor(dealt / 2));
+    /* cockpit: TS concentrazione CD max(10, metà danno). Primo
+     * consumatore del ponte Rust (pivot 5.0): stessa formula nel core,
+     * fallback JS identico se il ponte non c'è (flag/WASM assente). */
+    var dc = (window.BraciereBridge &&
+        typeof window.BraciereBridge.concentrationDc === "function")
+      ? window.BraciereBridge.concentrationDc(dealt)
+      : Math.max(10, Math.floor(dealt / 2));
     window.__bracierePendingConc = { kind:kind, id:obj.id, dc:dc };
     showGlobalToast(obj.name + " subisce " + dealt + " danni mentre si " +
       "concentra su «" + obj.conc + "»: TS su COS CD " + dc +
@@ -191,7 +196,7 @@ function applyHp(kind, obj, delta){
   renderTokenQuick();
 }
 
-/* [verbatim] lastDamageRoll — index.html:20355 */
+/* [verbatim] lastDamageRoll — index.html:21191 */
 function lastDamageRoll(){
   var found = (state.history || []).filter(function(h){
     return h && h.kind !== "iniziativa" &&
@@ -200,19 +205,19 @@ function lastDamageRoll(){
   return found || null;
 }
 
-/* [verbatim] lastRollTotal — index.html:20362 */
+/* [verbatim] lastRollTotal — index.html:21198 */
 function lastRollTotal(){
   var h = lastDamageRoll();
   return h ? h.total : null;
 }
 
-/* [verbatim] skillTotal — index.html:16367 */
+/* [verbatim] skillTotal — index.html:17113 */
 function skillTotal(c, name){
   var sk = SKILLS.filter(function(s){ return s[0] === name; })[0];
   return statMod(c.stats[sk[1]]) + (c.skillProf[name] ? profBonus(c.level) : 0);
 }
 
-/* [verbatim] saveTotal — index.html:16371 */
+/* [verbatim] saveTotal — index.html:17117 */
 function saveTotal(c, k){
   return statMod(c.stats[k]) + (c.saveProf[k] ? profBonus(c.level) : 0);
 }

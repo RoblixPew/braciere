@@ -32,8 +32,8 @@ function sessionNote(){
   var btn=$("#sessionStartBtn"); if(!btn||$("#b32SessionNote")) return;
   var note=document.createElement("p");
   note.id="b32SessionNote"; note.className="dice-hint";
-  note.textContent="Avvio, codice invito e chiusura sessione sono "+
-    "nella sezione Sessione → Partita. Qui restano relay e diagnostica.";
+  note.textContent="Avvio, codice invito, chiusura e richieste ingresso sono "+
+    "nella sezione Sessione → Partita. Qui resta la diagnostica del collegamento diretto.";
   btn.parentNode.insertBefore(note,btn);
 }
 function tick(){syncTitle();syncPill();syncSelects();sessionNote();}

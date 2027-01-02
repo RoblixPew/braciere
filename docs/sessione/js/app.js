@@ -83,22 +83,9 @@
     var invite = inviteFromUrl();
     var code = invite.code;
     if (els.joinCode && code) els.joinCode.value = P.formatCode(code);
-    /* Relay portato dal QR/link invito: salvato da solo. */
-    var relayFromInvite = invite.relay
-      ? P.applyInviteRelay(invite.relay) : "";
-    try {
-      var ep = (P.turnEndpoints()[0] || "");
-      if (els.turnEndpoint) els.turnEndpoint.value = ep;
-      if (relayFromInvite) {
-        diag("Relay per rete mobile ricevuto dal link invito e salvato.");
-        if (els.turnSavedHint) els.turnSavedHint.textContent =
-          "Relay ricevuto dal link invito e salvato su questo " +
-          "dispositivo: verrà usato per entrare.";
-      } else if (ep && els.turnSavedHint) {
-        els.turnSavedHint.textContent =
-          "Relay dedicato impostato su questo dispositivo.";
-      }
-    } catch (e) {}
+    /* Inviti 4.x con &relay=…: codice valido, parametro ignorato.
+       Pulizia configurazione relay legacy, mai chiesta. */
+    if (P.pulisciConfigRelayLegacy) P.pulisciConfigRelayLegacy();
   }
   function doJoin(ev) {
     if (ev) ev.preventDefault();
@@ -349,9 +336,13 @@
       els.sClock.textContent = clockText;
     }
     if (els.mapCaption) {
-      els.mapCaption.textContent = (snap.map.name || "Mappa") + " · Round " + (snap.round || 1) +
-        " · " + (snap.grid && snap.grid.on ? "griglia " + snap.grid.size + " px" : "senza griglia");
+      els.mapCaption.textContent = (snap.map.name || "Mappa") + " · Round " + (snap.round || 1);
     }
+    var veil = document.getElementById("blindVeil");
+    if (veil) veil.hidden = !(P.vistaOscurataGiocatori &&
+      P.vistaOscurataGiocatori(snap));
+    var centerBtn = document.getElementById("centerOwnBtn");
+    if (centerBtn) centerBtn.hidden = !(snap.you && snap.you.charId);
   }
   function renderAll() {
     renderMeta();
@@ -645,9 +636,46 @@
   }
 
   /* ================= AVVIO E COLLEGAMENTI ================= */
+  /* Pannello scheda/dadi/chat richiudibile: la mappa è la
+     protagonista e non resta coperta in permanenza. Scelta
+     ricordata sul dispositivo; su telefono parte chiuso (solo
+     barra schede in basso, la mappa prende tutto lo schermo). */
+  function panelOpen() {
+    return !(els.sessionView &&
+      els.sessionView.classList.contains("panel-closed"));
+  }
+  function setPanelOpen(open, remember) {
+    if (!els.sessionView) return;
+    els.sessionView.classList.toggle("panel-closed", !open);
+    var tgl = document.getElementById("panelToggleBtn");
+    if (tgl) tgl.setAttribute("aria-expanded", open ? "true" : "false");
+    if (remember) {
+      try {
+        localStorage.setItem("braciere-sessione-pannello-v1",
+          open ? "aperto" : "chiuso");
+      } catch (e) {}
+    }
+    /* l'area mappa cambia: reinquadra se la vista non è stata
+       spostata a mano (resize gestisce il contratto) */
+    if (mapView) setTimeout(function () { mapView.resize(); }, 30);
+  }
+  function initPanel() {
+    var saved = "";
+    try { saved = localStorage.getItem("braciere-sessione-pannello-v1") || ""; }
+    catch (e) {}
+    var narrow = window.matchMedia &&
+      window.matchMedia("(max-width: 860px)").matches;
+    setPanelOpen(saved ? saved === "aperto" : !narrow, false);
+  }
   function switchTab(name) {
+    /* toccare la scheda già attiva chiude il pannello (mappa piena) */
+    if (name === state.activeTab && panelOpen()) {
+      setPanelOpen(false, true);
+      return;
+    }
     state.activeTab = name;
-    $$(".s-tab").forEach(function (b) {
+    setPanelOpen(true, true);
+    $$(".s-tab[data-tab]").forEach(function (b) {
       b.setAttribute("aria-selected", b.getAttribute("data-tab") === name ? "true" : "false");
     });
     $$(".s-panel").forEach(function (p) {
@@ -679,8 +707,8 @@
         advice: d && d.selectedPair &&
           (d.selectedPair.local === "relay" ||
            d.selectedPair.remote === "relay")
-          ? "La strada passa dal relay TURN: normale con reti mobili/CGNAT."
-          : "La strada è diretta tra i dispositivi." };
+          ? "Il percorso usa un relay portato dal dispositivo 4.x."
+          : "Il percorso è diretto tra i dispositivi." };
     var err = d && d.lastError;
     if (err && err.type === "peer-unavailable")
       return { title: "Sessione non trovata sul servizio di incontro.",
@@ -695,18 +723,12 @@
         advice: "Controlla la connessione internet di questo " +
           "dispositivo (dati mobili/Wi-Fi, VPN o firewall)." };
     if (err && err.phase === "ice") {
-      var relay = d && d.candidates && d.candidates.relay;
-      return { title: relay
-          ? "Strada di rete non trovata (ICE fallito) pur avendo " +
-            "candidati relay."
-          : "Le due reti non si raggiungono e non è arrivato nessun " +
-            "candidato relay (NAT/CGNAT).",
-        advice: P.hasDedicatedRelay()
-          ? "Relay dedicato configurato qui: premi «Prova relay ora» " +
-            "con Wi-Fi spento; se fallisce, manda questa diagnostica al DM."
-          : "Serve il relay dedicato: apri il QR/link invito del DM " +
-            "(lo porta con sé) o incolla l'indirizzo nel box «Relay " +
-            "per rete mobile». I relay gratuiti sono inaffidabili." };
+      return { title: "Collegamento diretto non riuscito: le due " +
+          "reti non si raggiungono (NAT simmetrico/CGNAT).",
+        advice: "Nessuna impostazione da fare. Alternative: stessa " +
+          "rete Wi-Fi del DM, hotspot del telefono a cui si collega " +
+          "anche il DM, oppure riprova. Manda questa diagnostica " +
+          "al DM: percorso, tempi e causa sono qui sotto." };
     }
     if (err && err.phase === "hello")
       return { title: "Canale aperto ma il benvenuto non è arrivato.",
@@ -729,7 +751,7 @@
       attempt: d ? d.attempt : 0,
       mode: d ? d.mode : 0,
       verdict: diagVerdict(),
-      dedicatedRelay: P.hasDedicatedRelay(),
+      startedAt: d ? d.startedAt : null,
       steps: d ? d.steps : [],
       candidates: d ? d.candidates : null,
       candidateErrors: d ? d.candidateErrors : [],
@@ -739,77 +761,12 @@
       secrets: [state.code, state.name]
     });
   }
-  /* Prova relay: credenziali dall'endpoint + raccolta candidati
-     relay-only su QUESTA rete (decisiva: Wi-Fi spento, dati mobili). */
-  function testRelay() {
-    var out = els.turnTestResult;
-    var v = els.turnEndpoint ? (els.turnEndpoint.value || "").trim() : "";
-    if (v && !P.isHttpsUrl(v)) {
-      if (out) out.textContent =
-        "Indirizzo non valido: serve https://… Non salvato.";
-      return;
-    }
-    if (v) P.saveTurnEndpoints([v]);
-    if (els.turnTestBtn) els.turnTestBtn.disabled = true;
-    if (out) out.textContent = "Prova relay in corso…";
-    var lines = [];
-    var report = function (ok, label, detail) {
-      var line = (ok ? "OK" : "KO") + " · " + label +
-        (detail ? ": " + detail : "");
-      lines.push(line);
-      diag("Prova relay: " + line);
-      if (net.setSelfTest) net.setSelfTest(lines);
-    };
-    var done = function (verdict) {
-      if (els.turnTestBtn) els.turnTestBtn.disabled = false;
-      if (out) out.textContent = verdict;
-      diag("Prova relay: " + verdict);
-    };
-    var dedicated = P.hasDedicatedRelay();
-    report(dedicated, "Relay dedicato configurato",
-      dedicated ? "endpoint presente su questo dispositivo"
-        : "assente: apri il QR/link del DM o incolla l'indirizzo qui sopra");
-    P.fetchTurnServers(diag).then(function (servers) {
-      var iceServers = dedicated && servers.length
-        ? servers : P.composeIceServers(servers);
-      return P.gatherIceCandidates({
-        iceServers: iceServers, relayOnly: true,
-        timeoutMs: 12000, stopOnRelay: true
-      }).then(function (r) {
-        report(r.counts.relay > 0, "Candidati relay su questa rete",
-          P.candidateSummary(r.counts) +
-          (r.errors.length
-            ? "; errori ICE " + r.errors.map(function (e) {
-                return e.code + (e.host ? " da " + e.host : "");
-              }).join(", ")
-            : ""));
-        if (r.counts.relay > 0)
-          done("✅ Relay FUNZIONA su questa rete (relay ×" +
-            r.counts.relay + ").");
-        else if (!dedicated)
-          done("❌ Nessun relay: senza relay dedicato, da rete dati " +
-            "puoi non entrare. Apri il QR/link invito del DM.");
-        else if (!servers.length)
-          done("❌ Endpoint relay non raggiunto o senza credenziali " +
-            "valide: controlla indirizzo e Worker del DM.");
-        else
-          done("❌ Credenziali ricevute ma nessun candidato relay " +
-            "su questa rete: prova con Wi-Fi spento o altra rete, " +
-            "poi manda la diagnostica al DM.");
-      });
-    }).catch(function (e) {
-      report(false, "Prova relay", e.message || "errore");
-      done("❌ Prova relay fallita: " + (e.message || "errore"));
-    });
-  }
   function wire() {
     els = {
       joinView: $("#joinView"), sessionView: $("#sessionView"),
       joinForm: $("#joinForm"), joinCode: $("#joinCode"), joinName: $("#joinName"),
       joinBtn: $("#joinBtn"), joinStatus: $("#joinStatus"),
-      turnEndpoint: $("#turnEndpoint"), turnSaveBtn: $("#turnSaveBtn"),
-      turnSavedHint: $("#turnSavedHint"), diagLog: $("#diagLog"),
-      turnTestBtn: $("#turnTestBtn"), turnTestResult: $("#turnTestResult"),
+      diagLog: $("#diagLog"),
       diagCopyBtn: $("#diagCopyBtn"), diagClearBtn: $("#diagClearBtn"),
       sCampaign: $("#sCampaign"), sMapName: $("#sMapName"), sRound: $("#sRound"),
       sClock: $("#sClock"), connPill: $("#connPill"), connText: $("#connText"),
@@ -873,21 +830,6 @@
       }
     });
     if (els.leaveBtn) els.leaveBtn.addEventListener("click", leaveSession);
-    if (els.turnSaveBtn) els.turnSaveBtn.addEventListener("click", function () {
-      var v = (els.turnEndpoint.value || "").trim();
-      if (v && !P.isHttpsUrl(v)) {
-        if (els.turnSavedHint) els.turnSavedHint.textContent =
-          "Serve un indirizzo HTTPS completo (https://…). Non salvato.";
-        return;
-      }
-      var saved = P.saveTurnEndpoints(v ? [v] : []);
-      if (els.turnSavedHint) els.turnSavedHint.textContent =
-        saved.length
-          ? "Relay salvato: verrà usato al prossimo collegamento. " +
-            "Premi «Prova relay ora» per verificarlo su questa rete."
-          : "Relay rimosso: da rete dati la sessione può non aprirsi.";
-    });
-    if (els.turnTestBtn) els.turnTestBtn.addEventListener("click", testRelay);
     if (els.diagCopyBtn) els.diagCopyBtn.addEventListener("click", function () {
       var textDiag = diagReportText();
       var done = function () {
@@ -917,9 +859,18 @@
       state.diagLines = []; renderDiag();
     });
 
-    $$(".s-tab").forEach(function (b) {
+    $$(".s-tab[data-tab]").forEach(function (b) {
       b.addEventListener("click", function () { switchTab(b.getAttribute("data-tab")); });
     });
+    var panelToggle = document.getElementById("panelToggleBtn");
+    if (panelToggle) panelToggle.addEventListener("click", function () {
+      setPanelOpen(!panelOpen(), true);
+    });
+    var panelClose = document.getElementById("panelCloseBtn");
+    if (panelClose) panelClose.addEventListener("click", function () {
+      setPanelOpen(false, true);
+    });
+    initPanel();
     $$("#diceButtons .dbtn").forEach(function (b) {
       b.addEventListener("click", function () {
         sendRoll(b.getAttribute("data-roll"),
@@ -963,6 +914,10 @@
     if (zoomIn) zoomIn.addEventListener("click", function () { mapView.zoomBy(1.22); });
     if (zoomOut) zoomOut.addEventListener("click", function () { mapView.zoomBy(0.82); });
     if (fitBtn) fitBtn.addEventListener("click", function () { mapView.fit(); });
+    var centerOwnBtn = $("#centerOwnBtn");
+    if (centerOwnBtn) centerOwnBtn.addEventListener("click", function () {
+      mapView.centerOwn();
+    });
     $$("[data-mark-tool]").forEach(function (b) {
       b.addEventListener("click", function () {
         var tool = b.getAttribute("data-mark-tool");

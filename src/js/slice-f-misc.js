@@ -2196,7 +2196,9 @@
     (G.__braciereBestiary || []).forEach(function (m) {
       items.push({ title: m.name, hint: "Mostro · GS " + m.cr,
                    kind: "mostro", query: m.name,
-                   keywords: m.type + " " + (m.traits || "").slice(0, 160) });
+                   keywords: m.type + " " + (m.tema || "") + " " +
+                     (m.categoria || "") + " " +
+                     (m.traits || "").slice(0, 160) });
     });
     (G.__braciereSpells || []).forEach(function (sp) {
       items.push({ title: sp[0],
@@ -2204,7 +2206,24 @@
                      ? "trucchetto" : "livello " + sp[1]),
                    kind: "magia", query: sp[0],
                    keywords: (sp[2] || "") + " " + (sp[3] || "") + " " +
+                     (sp[14] || "") + " " +
                      String(sp[8] || "").slice(0, 160) });
+    });
+    /* catalogo oggetti + archetipi NPC 5.0, stesse righe risultato */
+    var contenuti = G.__braciereContenuti50 || {};
+    (contenuti.oggetti || []).forEach(function (o) {
+      items.push({ title: o.name,
+                   hint: "Oggetto · " + o.categoria + " · " + o.price + " mo",
+                   kind: "oggetto", query: o.name,
+                   keywords: o.categoria + " " + o.sottocategoria + " " +
+                     o.rarita + " " + o.tema + " " + o.proprieta });
+    });
+    (contenuti.npcArchetipi || []).forEach(function (n) {
+      items.push({ title: n.name,
+                   hint: "NPC archetipo · " + n.role,
+                   kind: "npc", query: n.name,
+                   keywords: n.role + " " + n.tema + " " +
+                     n.abilitaChiave + " " + n.descrizione });
     });
     return items.concat(guidaItems());
   }
@@ -2223,10 +2242,15 @@
     }
     var map = { mostro: ["mostri", "#bestiarySearch"],
                 magia: ["incantesimi", "#spellSearch"],
-                guida: ["guida", "#guidaSearch"] };
+                guida: ["guida", "#guidaSearch"],
+                oggetto: ["sessione", "#lootName"],
+                npc: ["mostri", "#npcSearch"] };
     var dest = map[item.kind];
     if (!dest) return;
     if (typeof G.setView === "function") G.setView(dest[0]);
+    if (item.kind === "npc" &&
+        typeof G.__braciereShowNpcPane === "function")
+      G.__braciereShowNpcPane();
     setTimeout(function () {
       var input = $(dest[1]);
       if (input) {
@@ -2338,13 +2362,15 @@
     hookSearchInput($("#spellSearch"), function () {
       return (G.__braciereSpells || []).map(function (sp) {
         return { title: sp[0], hint: "Magia", kind: "magia",
-                 query: sp[0], keywords: (sp[2] || "") + " " + (sp[3] || "") };
+                 query: sp[0], keywords: (sp[2] || "") + " " + (sp[3] || "") +
+                   " " + (sp[14] || "") };
       });
     }, "Magie");
     hookSearchInput($("#bestiarySearch"), function () {
       return (G.__braciereBestiary || []).map(function (m) {
         return { title: m.name, hint: "Mostro", kind: "mostro",
-                 query: m.name, keywords: m.type || "" };
+                 query: m.name, keywords: (m.type || "") + " " +
+                   (m.tema || "") + " " + (m.categoria || "") };
       });
     }, "Mostri");
     /* palette globale Ctrl/Cmd+K: suggerimenti sotto l'input */

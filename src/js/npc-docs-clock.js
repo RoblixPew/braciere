@@ -31,6 +31,15 @@
   }
   window.__braciereShowNpcPane = function(){ showPane("npc"); };
   window.__braciereShowMonsterPane = showPane;
+  /* Archetipi NPC 5.0 (56, 8 cyberpunk) in forma NPC utente:
+     punti di partenza nella stessa lista; un tocco crea una copia
+     modificabile tra gli NPC del DM (segreti/leva restano da
+     compilare, mai nello snapshot giocatori come gli altri NPC). */
+  function npcArchetipi(){
+    var c = window.__braciereContenuti50;
+    return (c && Array.isArray(c.npcArchetipi)) ? c.npcArchetipi : [];
+  }
+  window.__braciereNpcArchetipi = npcArchetipi;
   function renderNpcList(){
     var list = $("#npcList");
     if(!list) return;
@@ -40,7 +49,25 @@
       return (n.name + " " + n.role + " " + n.attitude + " " + n.want)
         .toLowerCase().indexOf(q) >= 0;
     });
-    list.innerHTML = rows.length ? rows.map(function(n){
+    var arch = npcArchetipi().filter(function(n){
+      if(!q) return true;
+      return (n.name + " " + n.role + " " + n.descrizione + " " +
+              n.abilitaChiave + " " + n.tema + " " + n.provenienza)
+        .toLowerCase().indexOf(q) >= 0;
+    });
+    var archHTML = arch.length
+      ? '<p class="dice-hint" style="margin:8px 0 4px">Archetipi pronti (' +
+        arch.length + '): tocca per crearne una copia modificabile.</p>' +
+        arch.map(function(n){
+          return '<button type="button" class="npc-row" ' +
+            'data-npc-archetype="' + esc(n.archetipoId) + '">' +
+            '<span class="who"><span class="nm">' + esc(n.name) + '</span>' +
+            '<span class="sub">' + esc(n.role) + " · " + esc(n.tema) +
+            " · " + esc(n.abilitaChiave) + "</span></span>" +
+            '<span class="att-badge neutrale">Archetipo</span></button>';
+        }).join("")
+      : "";
+    list.innerHTML = (rows.length ? rows.map(function(n){
       var onMap = (state.creatures || []).some(function(c){ return c.npcId === n.id; });
       return '<button type="button" class="npc-row" data-npc-select="' + esc(n.id) +
         '" aria-pressed="' + (n.id === state.selectedNpcId ? "true" : "false") + '">' +
@@ -51,8 +78,8 @@
         esc(ATT[n.attitude] || n.attitude) + "</span></button>";
     }).join("") : '<p class="dice-hint" style="margin:0">' +
       (npcs().length ? "Nessun NPC trovato con questa ricerca."
-        : "Nessun NPC ancora: creane uno o salvalo dal generatore PNG (Diario → Generatori).") +
-      "</p>";
+        : "Nessun NPC ancora: creane uno, parti da un archetipo qui sotto o salvalo dal generatore PNG (Diario → Generatori).") +
+      "</p>") + archHTML;
   }
   var FIELDS = [
     ["#npcEdName","name"],["#npcRole","role"],["#npcAttitude","attitude"],
@@ -134,6 +161,20 @@
     if(search) search.addEventListener("input", renderNpcList);
     var list = $("#npcList");
     if(list) list.addEventListener("click", function(e){
+      var archBtn = e.target.closest &&
+        e.target.closest("[data-npc-archetype]");
+      if(archBtn){
+        var arch = npcArchetipi().filter(function(n){
+          return n.archetipoId ===
+            archBtn.getAttribute("data-npc-archetype"); })[0];
+        if(!arch) return;
+        var data = JSON.parse(JSON.stringify(arch));
+        delete data.id; /* copia nuova: id utente, non archetipo */
+        var created = addNpc(data);
+        if(created) showGlobalToast(created.name +
+          " creato dagli archetipi: completalo nella scheda qui sotto.");
+        return;
+      }
       var btn = e.target.closest && e.target.closest("[data-npc-select]");
       if(!btn) return;
       state.selectedNpcId = btn.getAttribute("data-npc-select");

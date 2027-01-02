@@ -95,7 +95,8 @@
     "porta", "portale", "finestra", "struttura", "oggetto", "etichetta"];
   var PORTAL_KINDS = ["porta", "scala", "cancello", "segreta"];
   var ROOF_STYLES = ["due-falde", "quattro-falde", "piatto", "cupola", "nessuno"];
-  var MATERIALS = ["pietra", "legno", "marmo", "terracotta", "ferro", "oro"];
+  var MATERIALS = ["pietra", "legno", "marmo", "terracotta", "ferro", "oro",
+    "acciaio-neon", "vetro-arcano"];
   var OBJECT_KINDS = ["torcia", "tavolo", "cassa", "scala", "trappola",
     "altare", "baule", "barile", "sedia", "albero", "roccia", "colonna",
     "tetto", "muro", "finestra", "cancello", "ponte", "tenda", "camino",
@@ -355,6 +356,35 @@
     token.loc = sanitizeTokenLoc(loc, token.loc || {});
     token.x = token.loc.x; token.y = token.loc.y;
     token.rot = token.loc.rot; token.scalePct = token.loc.scalePct;
+    return token;
+  }
+  /* Scrive una posizione canvas aggiornando ANCHE token.loc.
+     Bug dal vivo 4.3.0: il DM trascinava la pedina di un giocatore
+     (in 3D si vedono tutte, anche chi è su un altro piano/mappa)
+     scrivendo solo token.x/y; al save, syncTokenLocs ripristinava
+     x/y da loc vecchio e la pedina tornava indietro.
+     ctx: {mapId, floorId, offsetX, offsetY, adopt}
+       adopt=true  (drag DM sulla mappa/piano attivi): la pedina
+                   appartiene ora a quel piano, loc.x = x-offset.
+       adopt=false (mossa del giocatore sul SUO piano): loc resta
+                   sul suo piano, coordinate locali x-offset. */
+  function setTokenPos(token, x, y, ctx) {
+    ctx = ctx || {};
+    token.x = x; token.y = y;
+    var loc = sanitizeTokenLoc(token.loc, { x: x, y: y,
+      rot: token.rot, scalePct: token.scalePct });
+    if (ctx.adopt || !loc.mapId ||
+        (loc.mapId === ctx.mapId && loc.floorId === ctx.floorId)) {
+      if (ctx.mapId) loc.mapId = ctx.mapId;
+      if (ctx.floorId) loc.floorId = ctx.floorId;
+      loc.x = x - (ctx.offsetX || 0);
+      loc.y = y - (ctx.offsetY || 0);
+    } else if (ctx.preserveFloor) {
+      loc.x = x - (ctx.offsetX || 0);
+      loc.y = y - (ctx.offsetY || 0);
+    }
+    loc.rot = token.rot; loc.scalePct = token.scalePct;
+    token.loc = sanitizeTokenLoc(loc, loc);
     return token;
   }
 
@@ -1895,21 +1925,68 @@
     gioielliere: [["Anello d'argento", 25], ["Collana di perle", 100],
       ["Gemma grezza", 50], ["Spilla smaltata", 18], ["Orecchini d'oro", 40]]
   };
+  /* Catalogo oggetti 5.0 (179) in forma lootList, se caricato
+     (src/js/contenuti-50.js). Senza catalogo (test puri, moduli
+     isolati) restano i preset SHOP_CATALOG 4.3: stessa forma items. */
+  function oggettiCatalogo() {
+    var c = global && global.__braciereContenuti50;
+    return (c && Array.isArray(c.oggetti)) ? c.oggetti : [];
+  }
+  var SHOP_POOLS = {
+    fabbro: function (o) {
+      return o.categoria === "Armi" || o.categoria === "Armature"; },
+    alchimista: function (o) {
+      return /pozione|antitossina|acido|fuoco|olio|fiala|elisir/i
+        .test(o.name + " " + o.proprieta); },
+    emporio: function (o) { return o.categoria === "Equipaggiamento"; },
+    armi: function (o) { return o.categoria === "Armi"; },
+    armature: function (o) { return o.categoria === "Armature"; },
+    libri: function (o) {
+      return /libro|pergamena|mappa|inchiostro|tomo|atlante|diario/i
+        .test(o.name + " " + o.descrizione); },
+    erborista: function (o) {
+      return /erbe|pozione|antitossina|unguento|radice|tisana/i
+        .test(o.name + " " + o.descrizione); },
+    gioielliere: function (o) {
+      return o.categoria === "Oggetti magici" &&
+        (o.rarita === "comune" || o.rarita === "non comune"); },
+    tecnologia: function (o) { return o.categoria === "Tecnologia"; }
+  };
+  /* Pool di bottega dal catalogo: filtro per tipo e, se richiesto,
+     per tema (fantasy/cyberpunk); default tutto il catalogo del tipo. */
+  function shopPool(type, tema) {
+    var pred = SHOP_POOLS[type] || SHOP_POOLS.emporio;
+    return oggettiCatalogo().filter(function (o) {
+      return pred(o) && (!tema || o.tema === tema);
+    });
+  }
   function generateShop(opts) {
     opts = opts || {};
-    var type = SHOP_CATALOG[opts.type] ? opts.type : "emporio";
+    var type = (SHOP_CATALOG[opts.type] || opts.type === "tecnologia")
+      ? opts.type : "emporio";
+    var tema = (opts.tema === "fantasy" || opts.tema === "cyberpunk")
+      ? opts.tema : "";
     var seed = str(opts.seed == null ? type : opts.seed, 80);
-    var rng = rngFrom("negozio|" + type + "|" + seed);
+    var rng = rngFrom("negozio|" + type + "|" + tema + "|" + seed);
     var markup = 0.85 + rng() * 0.5;
-    var items = shuffle(rng, SHOP_CATALOG[type])
+    var pool = shopPool(type, tema);
+    var rows = pool.length >= 4
+      ? pool.map(function (o) {
+          return [o.name, o.price, o.note,
+                  o.categoria === "Oggetti magici" ||
+                  o.categoria === "Tecnologia" || o.rarita !== "comune"];
+        })
+      : (SHOP_CATALOG[type] || SHOP_CATALOG.emporio)
+          .map(function (row) { return [row[0], row[1], type, false]; });
+    var items = shuffle(rng, rows)
       .slice(0, clamp(int(opts.count, 6), 1, 20))
       .map(function (row) {
         return { name: row[0],
           price: Math.max(1, Math.round(row[1] * markup)),
-          qty: ri(rng, 1, 6), note: type };
+          qty: row[3] ? 1 : ri(rng, 1, 6), note: row[2] };
       });
-    return { type: type, seed: seed, markup: Math.round(markup * 100) / 100,
-             items: items };
+    return { type: type, tema: tema || "tutti", seed: seed,
+             markup: Math.round(markup * 100) / 100, items: items };
   }
 
   var ENCOUNTER_MONSTERS = [
@@ -1946,11 +2023,30 @@
       budgetXp: budget, totalXp: total,
       monsters: Object.keys(groups).map(function (k) { return groups[k]; }) };
   }
+  /* Pool bottino dal catalogo per fascia: rarita' crescente col tier,
+     tema opzionale. Vuoto senza catalogo: resta il bottino 4.3. */
+  function lootPool(tier, tema) {
+    var rarita = [[], ["comune"], ["comune", "non comune"],
+                  ["non comune", "raro"],
+                  ["raro", "molto raro", "leggendario"]]
+      [clamp(int(tier, 1), 1, 4)];
+    var pool = oggettiCatalogo().filter(function (o) {
+      return rarita.indexOf(o.rarita) >= 0 && (!tema || o.tema === tema);
+    });
+    /* tema senza oggetti in fascia (es. cyberpunk raro+): allarga la
+       rarita' restando nel tema, invece di bottino senza catalogo */
+    if (!pool.length && tema)
+      pool = oggettiCatalogo().filter(function (o) {
+        return o.tema === tema; });
+    return pool;
+  }
   function generateLoot(opts) {
     opts = opts || {};
     var tier = clamp(int(opts.tier, 1), 1, 4);
+    var tema = (opts.tema === "fantasy" || opts.tema === "cyberpunk")
+      ? opts.tema : "";
     var seed = str(opts.seed == null ? "bottino" : opts.seed, 80);
-    var rng = rngFrom("bottino|" + tier + "|" + seed);
+    var rng = rngFrom("bottino|" + tier + "|" + tema + "|" + seed);
     var coinBase = [0, 40, 300, 1500, 6000][tier];
     var gems = ["quarzo fumé", "ametista", "perla", "rubino grezzo",
       "smeraldo", "zaffiro", "opale nero"];
@@ -1968,7 +2064,16 @@
     if (rng() < 0.35 + tier * 0.12)
       items.push({ name: "Pozione di guarigione", price: 50, qty: ri(rng, 1, 3),
         note: "bottino" });
-    return { seed: seed, tier: tier,
+    /* 1-2 oggetti veri dal catalogo 5.0, fascia di rarita' del tier */
+    var pool = lootPool(tier, tema);
+    if (pool.length) {
+      var picked = shuffle(rng, pool).slice(0, tier >= 3 ? 2 : 1);
+      picked.forEach(function (o) {
+        items.push({ name: o.name, price: o.price, qty: 1,
+          note: "bottino · " + o.note });
+      });
+    }
+    return { seed: seed, tier: tier, tema: tema || "tutti",
       gold: Math.round(coinBase * (0.5 + rng())),
       items: items };
   }
@@ -2108,7 +2213,7 @@
     sanitizeStructure: sanitizeStructure, sanitizeFloor: sanitizeFloor,
     sanitizeFog: sanitizeFog, sanitizePortal: sanitizePortal,
     sanitizeTokenLoc: sanitizeTokenLoc, migrateTokenLoc: migrateTokenLoc,
-    applyTokenLoc: applyTokenLoc,
+    applyTokenLoc: applyTokenLoc, setTokenPos: setTokenPos,
     migrateEntryScene: migrateEntryScene,
     elementFromDrawing: elementFromDrawing,
     drawingObjectFromElement: drawingObjectFromElement,
@@ -2132,7 +2237,8 @@
     generateInhabitants: generateInhabitants,
     generateNpcsForStructure: generateNpcsForStructure,
     randomCharacter: randomCharacter, randomParty: randomParty,
-    generateShop: generateShop, generateEncounter: generateEncounter,
+    generateShop: generateShop, shopPool: shopPool, lootPool: lootPool,
+    generateEncounter: generateEncounter,
     generateLoot: generateLoot, rerollSeed: rerollSeed,
     applyStamp: applyStamp, inspectElement: inspectElement,
     inspectStructure: inspectStructure, updateElement: updateElement,

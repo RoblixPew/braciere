@@ -17,14 +17,14 @@ var Scene43 = require("../src/js/scene43.js");
 var state = null;
 function configure(deps) { if (deps && deps.state) state = deps.state; }
 
-/* [verbatim] findEntity — index.html:20305 */
+/* [verbatim] findEntity — index.html:21136 */
 function findEntity(kind, id){
   var list = kind === "creature" ? state.creatures : state.characters;
   if(!Array.isArray(list)) return null;
   return list.filter(function(x){ return x && x.id === id; })[0] || null;
 }
 
-/* [verbatim] allEntities — index.html:20310 */
+/* [verbatim] allEntities — index.html:21141 */
 function allEntities(){
   var chars = Array.isArray(state.characters) ? state.characters : [];
   var creatures = Array.isArray(state.creatures) ? state.creatures : [];
@@ -32,7 +32,7 @@ function allEntities(){
     .concat(creatures.map(function(c){ return { kind:"creature", obj:c }; }));
 }
 
-/* [verbatim] pointInShape — index.html:21240 */
+/* [verbatim] pointInShape — index.html:22149 */
 function pointInShape(p, shape){
   if(shape.type === "cells"){
     var cell = shape.cell || 25;
@@ -47,7 +47,7 @@ function pointInShape(p, shape){
   return Math.hypot(p.x - shape.x, p.y - shape.y) <= shape.r;
 }
 
-/* [verbatim] pointFogged — index.html:21253 */
+/* [verbatim] pointFogged — index.html:22162 */
 function pointFogged(p, fog){
   fog = fog || state.fog;
   if(!fog || fog.mode !== "fog") return false;
@@ -58,13 +58,13 @@ function pointFogged(p, fog){
   return fogged;
 }
 
-/* [verbatim] pendingPlayerSnapshotOpts43 — index.html:22539 */
+/* [verbatim] pendingPlayerSnapshotOpts43 — index.html:23464 */
 var pendingPlayerSnapshotOpts43 = null;
 
-/* [verbatim] sceneSnapCache43 — index.html:22540 */
+/* [verbatim] sceneSnapCache43 — index.html:23465 */
 var sceneSnapCache43 = { scene:null, mapId:"", floorId:"", key:"", snap:null };
 
-/* [verbatim] tokenLoc43 — index.html:22541 */
+/* [verbatim] tokenLoc43 — index.html:23466 */
 function tokenLoc43(obj, fallbackMapId){
   var tok = (obj && obj.token) || {};
   var loc = tok.loc && typeof tok.loc === "object" ? tok.loc : null;
@@ -76,7 +76,7 @@ function tokenLoc43(obj, fallbackMapId){
   };
 }
 
-/* [verbatim] scene43OfEntry — index.html:22551 */
+/* [verbatim] scene43OfEntry — index.html:23476 */
 function scene43OfEntry(entry){
   if(!entry || typeof Scene43 === "undefined") return null;
   if(entry.scene) return entry.scene;
@@ -88,7 +88,7 @@ function scene43OfEntry(entry){
   return null;
 }
 
-/* [verbatim] cachedSceneSnap43 — index.html:22561 */
+/* [verbatim] cachedSceneSnap43 — index.html:23486 */
 function cachedSceneSnap43(scene, mapId, floorId){
   var floor = Scene43.floorById(scene, floorId);
   var key = [scene.elements ? scene.elements.length : 0,
@@ -114,7 +114,7 @@ function cachedSceneSnap43(scene, mapId, floorId){
   return snap;
 }
 
-/* [verbatim] resolvePlayerView43 — index.html:22585 */
+/* [verbatim] resolvePlayerView43 — index.html:23510 */
 function resolvePlayerView43(opts){
   var dmMapId = state.currentMapId || null;
   var dmFloorId = typeof activeFloorId !== "undefined" && activeFloorId
@@ -177,7 +177,7 @@ function resolvePlayerView43(opts){
   return view;
 }
 
-/* [verbatim] publicDrawingObject43 — index.html:22648 */
+/* [verbatim] publicDrawingObject43 — index.html:23573 */
 function publicDrawingObject43(o){
   if(!o || o.hidden === true || o.secret === true) return null;
   if(o.type === "oggetto" && o.kind === "trappola") return null;
@@ -192,7 +192,7 @@ function publicDrawingObject43(o){
   return out;
 }
 
-/* [verbatim] drawingVisibleInFog43 — index.html:22661 */
+/* [verbatim] drawingVisibleInFog43 — index.html:23586 */
 function drawingVisibleInFog43(o, fog){
   if(!fog || fog.mode !== "fog") return true;
   if(o.type === "stanza")
@@ -215,7 +215,7 @@ function drawingVisibleInFog43(o, fog){
   return !pointFogged({ x:o.x, y:o.y }, fog);
 }
 
-/* [verbatim] offsetFog43 — index.html:20405 */
+/* [verbatim] offsetFog43 — index.html:21241 */
 function offsetFog43(fog, dx, dy){
   var out = deepClone(fog || { mode:"none", ops:[] });
   if((!dx && !dy) || out.mode !== "fog") return out;
@@ -228,7 +228,7 @@ function offsetFog43(fog, dx, dy){
   return out;
 }
 
-/* [verbatim] drawingForView43 — index.html:22691 */
+/* [verbatim] drawingForView43 — index.html:23616 */
 function drawingForView43(view){
   if(view.legacy || view.isDmFocus){
     /* piano del DM: disegno vivo dell'editor, filtrato come sempre */
@@ -254,7 +254,7 @@ function drawingForView43(view){
   }).filter(Boolean);
 }
 
-/* [verbatim] buildPlayerSnapshot — index.html:22715 */
+/* [verbatim] buildPlayerSnapshot — index.html:23640 */
 function buildPlayerSnapshot(opts){
   installSessionPersonalizeFloor43();
   var view = resolvePlayerView43(opts || pendingPlayerSnapshotOpts43);
@@ -471,7 +471,7 @@ function buildPlayerSnapshot(opts){
   };
 }
 
-/* [verbatim] buildPlayerSnapshotForPlayer43 — index.html:22935 */
+/* [verbatim] buildPlayerSnapshotForPlayer43 — index.html:23860 */
 function buildPlayerSnapshotForPlayer43(player){
   var charId = typeof player === "string" ? player
     : (player && player.charId) || "";
@@ -481,7 +481,7 @@ function buildPlayerSnapshotForPlayer43(player){
   finally{ pendingPlayerSnapshotOpts43 = prev; }
 }
 
-/* [verbatim] installSessionPersonalizeFloor43 — index.html:22948 */
+/* [verbatim] installSessionPersonalizeFloor43 — index.html:23873 */
 function installSessionPersonalizeFloor43(){
   if(typeof sessionPersonalize !== "function" ||
      sessionPersonalize.__floor43Wrapped) return;
@@ -496,7 +496,7 @@ function installSessionPersonalizeFloor43(){
   sessionPersonalize = wrapped;
 }
 
-/* [verbatim] playerViewsFingerprint43 — index.html:22965 */
+/* [verbatim] playerViewsFingerprint43 — index.html:23890 */
 function playerViewsFingerprint43(){
   try{
     var parts = [state.currentMapId || "",
@@ -520,7 +520,7 @@ function playerViewsFingerprint43(){
   }catch(e){ return ""; }
 }
 
-/* [verbatim] snapshotFingerprint — index.html:22993 */
+/* [verbatim] snapshotFingerprint — index.html:23918 */
 function snapshotFingerprint(snap){
   try{
     var light = {
@@ -554,10 +554,10 @@ function snapshotFingerprint(snap){
   }catch(e){ return null; }
 }
 
-/* [verbatim] CODE_RE — index.html:62286 */
+/* [verbatim] CODE_RE — index.html:64077 */
 var CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$/;
 
-/* [verbatim] parseInvite — index.html:62287 */
+/* [verbatim] parseInvite — index.html:64078 */
 function parseInvite(text){
   var raw = String(text == null ? "" : text).trim();
   if(!raw) return "";
@@ -577,13 +577,13 @@ function parseInvite(text){
   return "";
 }
 
-/* [verbatim] formatCode — index.html:62305 */
+/* [verbatim] formatCode — index.html:64096 */
 function formatCode(code){
   code = String(code || "");
   return code.length > 5 ? code.slice(0,5) + "-" + code.slice(5) : code;
 }
 
-/* [verbatim] permissionsOf — index.html:62309 */
+/* [verbatim] permissionsOf — index.html:64100 */
 function permissionsOf(snap){
   var p = (snap && ((snap.you && snap.you.permissions) ||
                     snap.permissions)) || {};
@@ -591,7 +591,7 @@ function permissionsOf(snap){
            target: p.target === true };
 }
 
-/* [verbatim] formulaFromPrep — index.html:62315 */
+/* [verbatim] formulaFromPrep — index.html:64106 */
 function formulaFromPrep(prep, mod){
   var parts = [], total = 0;
   [100,20,12,10,8,6,4].forEach(function(s){
@@ -605,7 +605,7 @@ function formulaFromPrep(prep, mod){
   return f;
 }
 
-/* [verbatim] phaseOf — index.html:62327 */
+/* [verbatim] phaseOf — index.html:64118 */
 function phaseOf(statusText, welcomed, connecting){
   if(welcomed) return 4;
   var m = /Fase\s*(\d)\s*\/\s*4/i.exec(String(statusText || ""));
@@ -613,19 +613,19 @@ function phaseOf(statusText, welcomed, connecting){
   return connecting ? 1 : 0;
 }
 
-/* [verbatim] num — index.html:62333 */
+/* [verbatim] num — index.html:64124 */
 function num(v, d){ v = +v; return isFinite(v) ? v : (d || 0); }
 
-/* [verbatim] str — index.html:62334 */
+/* [verbatim] str — index.html:64125 */
 function str(v, n){ return String(v == null ? "" : v).slice(0, n || 200); }
 
-/* [verbatim] dataImg — index.html:62335 */
+/* [verbatim] dataImg — index.html:64126 */
 function dataImg(v){
   return (typeof v === "string" &&
     /^data:image\/(png|jpe?g|gif|webp);base64,/i.test(v)) ? v : "";
 }
 
-/* [verbatim] cleanPoints — index.html:62339 */
+/* [verbatim] cleanPoints — index.html:64130 */
 function cleanPoints(points){
   if(!Array.isArray(points)) return [];
   return points.slice(0, 400).map(function(p){
@@ -633,7 +633,7 @@ function cleanPoints(points){
   });
 }
 
-/* [verbatim] cleanDrawingObject — index.html:62345 */
+/* [verbatim] cleanDrawingObject — index.html:64136 */
 function cleanDrawingObject(o){
   if(!o || typeof o !== "object") return null;
   if(o.secret) return null;
@@ -649,7 +649,7 @@ function cleanDrawingObject(o){
     width:num(o.width), seed:num(o.seed) };
 }
 
-/* [verbatim] cleanFog — index.html:62359 */
+/* [verbatim] cleanFog — index.html:64150 */
 function cleanFog(fog){
   if(!fog || fog.mode !== "fog" || !Array.isArray(fog.ops))
     return { mode:"none", ops:[] };
@@ -665,7 +665,7 @@ function cleanFog(fog){
   }) };
 }
 
-/* [verbatim] cleanLook3d — index.html:62373 */
+/* [verbatim] cleanLook3d — index.html:64164 */
 function cleanLook3d(raw){
   if(!raw || typeof raw !== "object") return undefined;
   var id=function(v){ return typeof v==="string" && /^[a-z0-9-]{1,40}$/.test(v) ? v : ""; };
@@ -694,7 +694,7 @@ function cleanLook3d(raw){
   return Object.keys(out).length ? out : undefined;
 }
 
-/* [verbatim] sanitizeSnapshot — index.html:62400 */
+/* [verbatim] sanitizeSnapshot — index.html:64191 */
 function sanitizeSnapshot(snap){
   if(!snap || typeof snap !== "object" || !snap.map ||
      typeof snap.map !== "object") return null;

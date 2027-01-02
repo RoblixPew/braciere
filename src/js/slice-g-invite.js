@@ -25,11 +25,10 @@
      2) QR sessione GRANDE: nessuna libreria QR è incorporata nel
         sorgente (verificato: niente qrcode/QRCode in index.html e
         in assets/), quindi qui c'è un encoder QR proprio, offline,
-        byte-mode EC-M versioni 1-9 (il link invito col relay
-        pubblico supera la versione 6). Link
-        https://roblixpew.github.io/braciere/sessione/
-        #join=CODICE&relay=<url-encoded> (relay solo se pubblico:
-        mai chiavi/token nel QR), copia link/codice, condivisione, stampa,
+        byte-mode EC-M versioni 1-9. Link
+        https://roblixpew.github.io/braciere/sessione/#join=CODICE
+        (solo codice, nessun relay/chiave nel QR), copia link/codice,
+        condivisione, stampa,
         scarica SVG, rigenera (delegata al pulsante esistente:
         il QR si aggiorna da solo), avviso di sicurezza.
         Finestra staccabile dedicata #panel=invito: QR enorme,
@@ -82,27 +81,13 @@
     code = normalizeCode(code);
     return /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$/.test(code);
   }
-  function inviteRelayEndpoint() {
-    try {
-      var core = G.BraciereSessionCore;
-      if (core && core.turnEndpoint && typeof localStorage !== "undefined")
-        return core.turnEndpoint(localStorage) || "";
-    } catch (e) {}
-    return "";
-  }
-  function inviteLink(code, relay) {
+  function inviteLink(code) {
     var c = formatCode(code);
     if (!c) return "";
-    if (relay === undefined) relay = inviteRelayEndpoint();
     var core = G.BraciereSessionCore;
     if (core && core.buildInviteLink)
-      return core.buildInviteLink(INVITE_BASE, c, relay);
-    var link = INVITE_BASE + c;
-    if (relay && /^https:\/\/[^\s"'<>]+$/i.test(relay) &&
-        !/[?&#](api[-_]?key|token|secret|password|credential|auth)=/i
-          .test(relay))
-      link += "&relay=" + encodeURIComponent(relay);
-    return link;
+      return core.buildInviteLink(INVITE_BASE, c);
+    return INVITE_BASE + c;
   }
   function utf8Bytes(str) {
     var out = [], s = String(str == null ? "" : str);
@@ -859,60 +844,35 @@
   }
 
   /* =================================================================
-     Stato sessione (lettura): dmSession qui, oppure stato locale
-     pubblicato dalla finestra proprietaria (braciere-sessione-stato-v1)
+     Stato sessione unico: delegato al tracker host (09-dm.js,
+     macchina Rust via ponte + fallback JS identico). Qui nessuna
+     derivazione locale concorrente e nessun «forse chiusa»: codice
+     solo con host vivo, Avvia sempre raggiungibile in Partita.
      ================================================================= */
-  /* 4.2: finestra staccata Sessione/Invito.
-     Il battito localStorage può essere strozzato dal browser quando la
-     finestra del DM è in background (timer rallentati a ~1 minuto): per
-     non dire più «Sessione forse chiusa» si aggiunge un ping/pong via
-     BroadcastChannel (i messaggi arrivano subito anche in background) e
-     la soglia di sicurezza locale sale a 3 minuti. */
-  var STATUS_STALE_MS = 180000;
-  var STATUS_LIVE_MS = 15000;
-  var lastChannelStatus = null;
-  var lastStatusRequestAt = 0;
   function sessionInfo() {
-    var dm = G.dmSession;
-    if (dm && (dm.active || dm.starting)) {
-      var players = dm.players ? Object.keys(dm.players)
-        .map(function (k) { return dm.players[k]; })
-        .filter(function (p) { return p && p.hello; }) : [];
-      return { state: dm.active ? "attiva" : "avvio",
-               code: normalizeCode(dm.code || ""),
-               count: players.length, here: true, remote: false };
+    if (typeof G.sessionHostInfo === "function") {
+      var info = G.sessionHostInfo();
+      return { state: info.state, code: normalizeCode(info.code || ""),
+               count: info.count || 0, here: !!info.here,
+               remote: !!info.remote, epoch: info.epoch || 0,
+               etaMs: info.etaMs, invitoValido: !!info.invitoValido,
+               avviaAbilitato: !!info.avviaAbilitato };
     }
-    if (lastChannelStatus &&
-        Date.now() - lastChannelStatus.ts < STATUS_LIVE_MS &&
-        (lastChannelStatus.state === "attiva" ||
-         lastChannelStatus.state === "avvio"))
-      return { state: lastChannelStatus.state,
-               code: normalizeCode(lastChannelStatus.code || ""),
-               count: lastChannelStatus.count || 0,
-               here: false, remote: true, live: true };
-    try {
-      var st = JSON.parse(window.localStorage.getItem(
-        SESSION_STATUS_KEY) || "null");
-      if (st && st.active && Date.now() - (+st.ts || 0) < STATUS_STALE_MS)
-        return { state: "attiva", code: normalizeCode(st.code || ""),
-                 count: +st.count || 0, here: false, remote: true };
-      if (st && st.active)
-        return { state: "incerta", code: normalizeCode(st.code || ""),
-                 count: +st.count || 0, here: false, remote: true,
-                 stale: true };
-    } catch (e) {}
-    return { state: "chiusa", code: "", count: 0,
-             here: false, remote: false };
+    /* Tracker assente (caricamento parziale): Chiusa onesta con
+       Avvia raggiungibile, mai codice da record persistito. */
+    return { state: "chiusa", code: "", count: 0, here: false,
+             remote: false, epoch: 0, etaMs: null,
+             invitoValido: false, avviaAbilitato: true };
   }
-  function requestSessionStatus(force) {
-    if (!inviteChannel) return;
-    var dm = G.dmSession;
-    if (dm && (dm.active || dm.starting)) return; /* è qui il proprietario */
-    var now = Date.now();
-    if (!force && now - lastStatusRequestAt < 2000) return;
-    lastStatusRequestAt = now;
-    try { inviteChannel.postMessage({ type: "g30-stato-richiesta" }); }
-    catch (e) {}
+  function requestSessionStatus() {
+    if (typeof G.sessionRequestAck === "function")
+      G.sessionRequestAck();
+  }
+  function statoTesto(info) {
+    var core = G.BraciereSessionCore;
+    if (core && core.statoHostTesto)
+      return core.statoHostTesto(info.state, info.etaMs);
+    return info.state;
   }
   function copyText(text, okMsg) {
     function done() { toast(okMsg || "Copiato."); }
@@ -947,29 +907,27 @@
   function broadcastInvite() {
     if (!inviteChannel || isInvitePanel) return;
     var info = sessionInfo();
-    var sig = info.state + ":" + info.code + ":" + info.count +
-      ":" + inviteRelayEndpoint();
+    var sig = info.state + ":" + info.code + ":" + info.count + ":" +
+      info.epoch;
     if (sig === lastBroadcastSig) return;
     lastBroadcastSig = sig;
     try {
       inviteChannel.postMessage({ type: "g30-invito", state: info.state,
-        code: info.code, count: info.count,
-        relay: inviteRelayEndpoint(), ts: Date.now() });
+        code: info.invitoValido ? info.code : "", count: info.count,
+        epoch: info.epoch, ts: Date.now() });
     } catch (e) {}
   }
-  var inviteFromChannel = null;
   if (inviteChannel) {
     inviteChannel.addEventListener("message", function (e) {
       var d = e.data || {};
       if (d.type === "g30-invito" && isInvitePanel) {
-        inviteFromChannel = { state: d.state, code: normalizeCode(d.code),
-                              count: +d.count || 0,
-                              relay: typeof d.relay === "string" ? d.relay : "",
-                              ts: +d.ts || Date.now() };
+        /* Solo un invito a rileggere lo stato unico (ack host):
+           il payload da solo non espone mai un codice. */
+        requestSessionStatus();
         renderInviteSlots(true);
       } else if (d.type === "g30-rigenera" && !isInvitePanel) {
         var btn = $("#sessionRegenBtn");
-        if (btn && sessionInfo().here) {
+        if (btn && sessionInfo().here && sessionInfo().invitoValido) {
           toast("Rigenerazione codice richiesta dalla finestra invito: " +
                 "conferma qui.");
           btn.click(); /* conferma esistente, in questa finestra */
@@ -977,33 +935,7 @@
       } else if (d.type === "g30-invito-richiesta" && !isInvitePanel) {
         lastBroadcastSig = "";
         broadcastInvite();
-      } else if (d.type === "g30-stato-richiesta") {
-        /* risponde solo la finestra che ospita davvero la sessione */
-        var dm2 = G.dmSession;
-        if (dm2 && (dm2.active || dm2.starting) && inviteChannel) {
-          var pl = dm2.players ? Object.keys(dm2.players)
-            .map(function (k) { return dm2.players[k]; })
-            .filter(function (p) { return p && p.hello; }) : [];
-          try {
-            inviteChannel.postMessage({
-              type: "g30-stato",
-              state: dm2.active ? "attiva" : "avvio",
-              code: normalizeCode(dm2.code || ""),
-              count: pl.length, ts: Date.now()
-            });
-          } catch (e) {}
-        }
-      } else if (d.type === "g30-stato") {
-        lastChannelStatus = {
-          state: d.state === "avvio" ? "avvio" : "attiva",
-          code: normalizeCode(d.code || ""),
-          count: +d.count || 0,
-          ts: +d.ts || Date.now()
-        };
-        if (isInvitePanel)
-          inviteFromChannel = { state: lastChannelStatus.state,
-            code: lastChannelStatus.code,
-            count: lastChannelStatus.count, ts: lastChannelStatus.ts };
+      } else if (d.type === "braciere-host-ack") {
         try { renderInviteSlots(true); } catch (e1) {}
         try { renderPartita(true); } catch (e2) {}
       }
@@ -1038,30 +970,20 @@
           'aperta. Mandalo solo al gruppo, non pubblicarlo. Se è ' +
           'trapelato, <b>rigenera il codice</b>: quello vecchio smette ' +
           'subito di funzionare (i collegati dovranno rientrare). ' +
-          'Il QR contiene solo il link col codice (e l\'indirizzo ' +
-          'pubblico del relay, se impostato: nessuna chiave): nessun ' +
-          'dato della campagna, nessuna nota del DM.</div>' +
+          'Il QR contiene solo il link col codice: nessun dato ' +
+          'della campagna, nessuna nota del DM, nessuna chiave.</div>' +
       '</div></div>';
   }
   var lastInviteSig = "";
   function renderInviteSlots(force) {
     var info = sessionInfo();
-    if (isInvitePanel && inviteFromChannel &&
-        Date.now() - inviteFromChannel.ts < 15000 &&
-        inviteFromChannel.code) {
-      info = { state: inviteFromChannel.state,
-               code: inviteFromChannel.code,
-               count: inviteFromChannel.count,
-               relay: inviteFromChannel.relay,
-               here: false, remote: true };
-    }
     var sig = info.state + ":" + info.code + ":" + info.count +
-      ":" + (info.here ? "qui" : "altrove") + ":" +
-      (info.relay || inviteRelayEndpoint());
+      ":" + (info.here ? "qui" : "altrove") + ":" + info.epoch;
     if (!force && sig === lastInviteSig) return;
     var prevCode = lastInviteSig.split(":")[1] || "";
     lastInviteSig = sig;
-    var link = info.code ? inviteLink(info.code, info.relay) : "";
+    var link = info.invitoValido && info.code
+      ? inviteLink(info.code) : "";
     $$("[data-g30-invite]").forEach(function (slot) {
       var qrBox = slot.querySelector("[data-g30-qr]");
       var status = slot.querySelector("[data-g30-invite-status]");
@@ -1075,9 +997,9 @@
              'per un QR: copia il link invito qui sotto e mandalo ' +
              'al gruppo.</div>')
           : '<div style="padding:28px 18px;color:#333;max-width:320px;' +
-            'line-height:1.45;text-align:center">Nessuna sessione ' +
-            'attiva: avvia la sessione giocatori e qui compare il QR ' +
-            'da far inquadrare.</div>';
+            'line-height:1.45;text-align:center">' +
+            esc(statoTesto(info)) + ' Avvia la sessione giocatori ' +
+            'e qui compare il QR da far inquadrare.</div>';
       }
       if (status) {
         status.textContent =
@@ -1087,19 +1009,21 @@
                                 : " giocatori collegati") +
               (info.remote && !isInvitePanel
                 ? " (gestita da un'altra finestra)" : "")
-            : info.state === "avvio" ? "Sessione in avvio…"
-            : info.state === "incerta"
-              ? "Sessione forse chiusa (la finestra del DM non " +
-                "risponde): il codice potrebbe non funzionare più."
-              : "Sessione non attiva.";
+            : statoTesto(info) +
+              (info.state === "degradata"
+                ? " · " + info.count + " collegati" : "");
       }
       if (codeEl) codeEl.textContent = info.code ? formatCode(info.code) : "";
       if (linkEl) linkEl.textContent = link;
       $$("[data-g30-act]", slot).forEach(function (b) {
         var act = b.getAttribute("data-g30-act");
-        if (act === "start") b.hidden = info.state !== "chiusa";
-        else if (act === "regen") b.disabled = !info.here ||
-          info.state === "chiusa";
+        if (act === "start") {
+          b.hidden = !info.avviaAbilitato;
+          b.disabled = !info.avviaAbilitato;
+        } else if (act === "regen") b.disabled = !info.here ||
+          !info.invitoValido;
+        else if (act === "regen-request")
+          b.disabled = !info.invitoValido;
         else if (act !== "detach")
           b.disabled = !link;
       });
@@ -1110,12 +1034,10 @@
   }
   function printInvite() {
     var info = sessionInfo();
-    if (isInvitePanel && inviteFromChannel && inviteFromChannel.code)
-      info = { code: inviteFromChannel.code, count: inviteFromChannel.count,
-               relay: inviteFromChannel.relay,
-               state: inviteFromChannel.state };
-    if (!info.code) { toast("Nessuna sessione attiva da stampare.", true); return; }
-    var link = inviteLink(info.code, info.relay);
+    if (!info.invitoValido || !info.code) {
+      toast("Nessuna sessione attiva da stampare.", true); return;
+    }
+    var link = inviteLink(info.code);
     var root = document.createElement("div");
     root.className = "g30-print-root";
     root.innerHTML = "<h1>Entra nella partita di Braciere</h1>" +
@@ -1133,11 +1055,8 @@
   }
   function inviteAction(act) {
     var info = sessionInfo();
-    if (isInvitePanel && inviteFromChannel && inviteFromChannel.code)
-      info = { code: inviteFromChannel.code, count: inviteFromChannel.count,
-               relay: inviteFromChannel.relay,
-               state: inviteFromChannel.state, here: false };
-    var link = info.code ? inviteLink(info.code, info.relay) : "";
+    var link = info.invitoValido && info.code
+      ? inviteLink(info.code) : "";
     if (act === "copy-link" && link)
       copyText(link, "Link invito copiato: mandalo al gruppo.");
     else if (act === "copy-code" && info.code)
@@ -1244,7 +1163,7 @@
       try {
         inviteChannel.postMessage({ type: "g30-invito-richiesta" });
       } catch (e) {}
-      requestSessionStatus(true);
+      requestSessionStatus();
     }
     renderInviteSlots(true);
   }
@@ -1339,6 +1258,18 @@
       '</div>' +
       '<div data-g30-invite="partita">' + inviteCardHTML(false, false) +
       '</div>' +
+      /* Richieste ingresso giocatori: qui in Partita (Sessione),
+         non in Archivio. Stessi id/controlli di prima, renderizzati
+         da renderDmSession; visibili a sessione avviata/attiva. */
+      '<div data-g30-ingresso hidden>' +
+        '<h4 style="margin:16px 0 4px">Ingresso giocatori</h4>' +
+        '<div id="v22CharPickMode"></div>' +
+        '<div id="v22CharPickRequests" hidden></div>' +
+        '<p class="g30-note">Scegli come i giocatori ottengono il ' +
+        'personaggio: lo assegni tu, lo scelgono con la tua conferma, ' +
+        'o lo scelgono liberamente all\'ingresso. In ogni caso puoi ' +
+        'sempre correggere, bloccare o espellere qui sotto.</p>' +
+      '</div>' +
       '<div data-g30-roster></div>' +
       '<div data-g30-bans></div>' +
       '<h4 style="margin:16px 0 4px">Handout rapido</h4>' +
@@ -1391,6 +1322,10 @@
     card.addEventListener("click", partitaClick);
     card.addEventListener("change", partitaChange);
     renderPartita(true);
+    /* Modalita'/richieste ingresso hanno casa qui: primo render. */
+    if (typeof G.renderDmSession === "function") {
+      try { G.renderDmSession(); } catch (e) {}
+    }
     renderInviteSlots(true);
     renderHistory();
   }
@@ -1428,6 +1363,7 @@
     var editing = active && card.contains(active) &&
       /SELECT|INPUT|TEXTAREA/.test(active.tagName);
     var sig = JSON.stringify([info.state, info.code, info.count,
+      info.epoch, info.avviaAbilitato, info.invitoValido,
       list.map(function (p) {
         var pref = prefs.players[playerKey(p)] || {};
         return [p.connId, p.name, p.hello, p.charId, p.locked,
@@ -1445,36 +1381,52 @@
     $$("[data-g30-act]", card).forEach(function (b) {
       if (b.closest("[data-g30-invite]")) return; /* gestiti dal QR */
       var act = b.getAttribute("data-g30-act");
-      if (act === "start") b.disabled = info.state !== "chiusa";
+      /* Avvia sempre raggiungibile da questa scheda: abilitato in
+         Chiusa/Degradata/Recupero (con sonda host), disabilitato
+         solo con host vivo Attiva/Avvio. */
+      if (act === "start") b.disabled = !info.avviaAbilitato;
       else if (act === "regen")
-        b.disabled = !info.here || info.state === "chiusa";
-      else if (act === "copy-link") b.disabled = !info.code;
+        b.disabled = !info.here || !info.invitoValido;
+      else if (act === "copy-link")
+        b.disabled = !info.invitoValido || !info.code;
     });
     var stopBtn = card.querySelector('[data-g30-pact="stop"]');
     if (stopBtn) stopBtn.disabled = !info.here ||
       info.state === "chiusa";
+    var ingresso = card.querySelector("[data-g30-ingresso]");
+    if (ingresso) ingresso.hidden = !(info.here &&
+      (info.state === "attiva" || info.state === "degradata" ||
+       info.state === "avvio"));
     var status = card.querySelector("[data-g30-partita-status]");
     if (status) {
       status.textContent =
-        info.state === "attiva"
-          ? "Sessione attiva" + (info.code
+        info.state === "attiva" || info.state === "degradata"
+          ? statoTesto(info) + (info.code
               ? " · codice " + formatCode(info.code) : "") +
-            " · " + list.filter(function (p) { return p.hello; }).length +
-            " collegati" +
+            " · " + (info.here
+              ? list.filter(function (p) { return p.hello; }).length
+              : info.count) + " collegati" +
             (info.remote ? " · gestita da un'altra finestra: " +
               "l'elenco qui può non aggiornarsi, gestiscila da lì" : "")
-          : info.state === "avvio" ? "Sessione in avvio…"
-          : info.state === "incerta"
-            ? "Sessione forse chiusa (finestra del DM non risponde)."
-            : "Sessione non attiva: avviala per far entrare il gruppo " +
-              "col QR o col codice.";
+          : info.state === "chiusa"
+            ? "Sessione chiusa: avviala per far entrare il gruppo " +
+              "col QR o col codice."
+            : statoTesto(info);
     }
     var chars = characters();
     var rosterEl = card.querySelector("[data-g30-roster]");
     if (rosterEl) {
+      var dmBadge = info.state === "attiva" ? "Sessione aperta"
+        : info.state === "degradata" ? "Sessione degradata"
+        : info.state === "avvio" ? "Sessione in avvio"
+        : info.state === "recupero" ? "Host non raggiungibile"
+        : info.state === "chiusura" ? "Sessione in chiusura"
+        : "Sessione chiusa";
       var dmCard = '<article class="g30-player"><h4>Tu · DM</h4>' +
-        '<div class="g30-badges"><span class="g30-badge g30-ok">' +
-        (info.state === "attiva" ? "Sessione aperta" : "Sessione chiusa") +
+        '<div class="g30-badges"><span class="g30-badge' +
+        (info.state === "attiva" ? " g30-ok"
+         : info.state === "degradata" || info.state === "recupero"
+           ? " g30-bad" : "") + '">' + dmBadge +
         '</span><span class="g30-badge">ruolo: DM</span></div>' +
         '<p class="g30-note">Tieni aperta questa finestra finché ' +
         'giocate: se la chiudi, la sessione finisce per tutti.</p></article>';
@@ -1505,7 +1457,7 @@
             (p.since ? '<span class="g30-badge">dalle ' +
               esc(fmtTime(p.since)) + "</span>" : "") +
             (p.pending ? '<span class="g30-badge">vuole un ' +
-              "personaggio: vedi richieste in Archivio › Sessione</span>"
+              "personaggio: vedi richieste qui sopra, in Partita</span>"
               : "") +
             (p.voice ? '<span class="g30-badge">vocale: ' +
               (p.voiceMuted ? "muto" : "microfono aperto") + "</span>"
@@ -1760,7 +1712,7 @@
         if (!ok) return;
         if (!p.raw) {
           toast("Senza dmSession l'espulsione morbida non è " +
-                "possibile: usa la lista in Archivio › Sessione.", true);
+                "possibile: usa la lista giocatori in Archivio.", true);
           return;
         }
         suppressLeave[connId] = true;
@@ -1848,7 +1800,7 @@
         existing.dispatchEvent(new Event("change", { bubbles: true }));
       } else {
         toast("Controllo di assegnazione esistente non trovato: " +
-              "assegna da Archivio › Sessione.", true);
+              "assegna dalla lista giocatori in Archivio.", true);
       }
       setTimeout(function () { renderPartita(true); }, 80);
     }
@@ -1939,11 +1891,11 @@
       try { ensureGroups(); } catch (e) {}
       try { initInviteCard(); initPartita(); } catch (e) {}
       try { installInboundWrapper(); applyBansToSession(); } catch (e) {}
-      try { requestSessionStatus(false); } catch (e) {}
+      try { requestSessionStatus(); } catch (e) {}
       try { renderInviteSlots(false); } catch (e) {}
       try { renderPartita(false); } catch (e) {}
     }, 1000);
-    try { requestSessionStatus(true); } catch (e) {}
+    try { requestSessionStatus(); } catch (e) {}
     window.addEventListener("storage", function (e) {
       if (e.key === SESSION_STATUS_KEY) {
         renderInviteSlots(true); renderPartita(true);
