@@ -43,7 +43,25 @@ function attr(text, name) {
   return m ? m[1] : null;
 }
 
+function escapeXmlAttr(value) {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function assertXmlCommentsValid(text) {
+  // Nei commenti XML la sequenza "--" è vietata: un semplice
+  // "--ci" nel commento rende il manifest non ben formato e
+  // ManifestMerger2 fallisce con "Error parsing AndroidManifest".
+  for (const m of text.matchAll(/<!--([\s\S]*?)-->/g)) {
+    if (m[1].includes("--")) {
+      fail('commento XML con "--" vietato: ' +
+        JSON.stringify(m[1].trim().slice(0, 80)));
+    }
+  }
+}
+
 function applyManifest(canonical, generated) {
+  assertXmlCommentsValid(canonical);
   if (!generated.includes("MainActivity")) {
     fail("manifest generato senza MainActivity: template cambiato?");
   }
@@ -55,9 +73,11 @@ function applyManifest(canonical, generated) {
       "(theme=" + theme + ", label=" + label + ")");
   }
   const out = canonical
-    .split("__TAURI_THEME__").join(theme)
-    .split("__TAURI_LABEL__").join(label)
-    .split("__TAURI_CONFIG_CHANGES__").join(configChanges);
+    .split("__TAURI_THEME__").join(escapeXmlAttr(theme))
+    .split("__TAURI_LABEL__").join(escapeXmlAttr(label))
+    .split("__TAURI_CONFIG_CHANGES__")
+    .join(escapeXmlAttr(configChanges));
+  assertXmlCommentsValid(out);
   if (out.includes("__TAURI_")) fail("segnaposto non sostituiti nel manifest");
   for (const needle of [
     "android.permission.INTERNET",
@@ -186,4 +206,5 @@ function main(canonicalPath) {
 }
 
 if (require.main === module) main(process.argv[2]);
-module.exports = { applyManifest, transformGradle, IDENTIFIER };
+module.exports = { applyManifest, transformGradle, IDENTIFIER,
+  assertXmlCommentsValid, escapeXmlAttr };

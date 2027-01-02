@@ -198,6 +198,19 @@ test("overlay Android: manifest canonico e gradle con asserzioni", () => {
   const out = overlay.applyManifest(canonical, generated);
   assert.ok(out.includes("@style/Theme.braciere_sessioni"));
   assert.ok(!out.includes("__TAURI_"));
+  // Regressione run #5: "--ci" dentro un commento XML rendeva il
+  // manifest non ben formato (ManifestMerger2: Error parsing).
+  // Il manifest finale deve parsare come XML vero.
+  const { execFileSync } = require("node:child_process");
+  execFileSync("python3", ["-c",
+    "import sys, xml.etree.ElementTree as ET; " +
+    "ET.fromstring(sys.stdin.read())"],
+    { input: out, encoding: "utf8" });
+  assert.throws(() => overlay.applyManifest(
+    canonical.replace("flag ci", "--ci"), generated),
+    /commento XML/);
+  assert.equal(overlay.escapeXmlAttr('a&"<b>'),
+    "a&amp;&quot;&lt;b&gt;");
   assert.throws(() => overlay.applyManifest(canonical, "<manifest/>"),
     /MainActivity/);
 

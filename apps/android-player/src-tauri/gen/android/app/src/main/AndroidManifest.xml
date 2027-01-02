@@ -2,7 +2,7 @@
 <!--
   Manifest canonico di Braciere Sessioni (app SOLO giocatori).
   È l'unico file di gen/android committato: il resto del progetto
-  Android lo genera la CI con `cargo tauri android init --ci`, poi
+  Android lo genera la CI con cargo tauri android init (flag ci), poi
   apps/android-player/android-overlay.js installa QUESTO manifest
   sostituendo i segnaposto con i valori del template
   generato (tema/label/configChanges) e verificando le assunzioni.

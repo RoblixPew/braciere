@@ -14,7 +14,7 @@ verifiche:
   - node --test tests/release.test.js
   - node apps/android-player/build-frontend.js
   - cargo check (crate giocatori, host)
-scope_hash: sha256:3abc96e376d550329d1f68923898e72c7f2eb9be85954983bc2200f7be3dfbdf
+scope_hash: sha256:b6382493389cc5ed419f6a9f1214317ec35856ee71c48ab7ef8c3f8e836f3902
 ---
 
 # APK Android giocatori
@@ -42,6 +42,13 @@ significa: corretto nel codice, verifica CI/telefono ancora pendente.
   inietta la firma da keystore.properties in forma condizionale
   (senza file, build non firmata compila lo stesso), con fixture
   template attuale + idempotenza in tests/release.test.js.
+  Run #5 (2027-01-02) superato l'overlay ma fallita in Gradle
+  `processUniversalReleaseMainManifest` (ManifestMerger2: Error
+  parsing AndroidManifest.xml): causa il commento del manifest
+  canonico con `--ci` — nei commenti XML `--` è vietato, manifest
+  non ben formato (riprodotto con parser XML locale). Fix: commento
+  riscritto, overlay valida i commenti XML e fa escaping dei valori
+  sostituiti, test con parse XML vero del manifest finale.
   Rerun CI da verificare.
 - **APK-04** [chiuso-codice] Firma effimera verde senza secret anche
   in release: ora su tag i 4 secret `ANDROID_KEYSTORE_*` sono
