@@ -19,6 +19,9 @@
   (function () {
     var frame = document.createElement("iframe");
     frame.title = "Braciere";
+    /* Vocale (microfono/camera) e audio devono passare nell'iframe:
+       senza allow, getUserMedia/autoplay vengono negati in silenzio. */
+    frame.allow = "microphone; camera; autoplay";
     frame.src = "braciere.html" + window.location.search + window.location.hash;
     document.body.appendChild(frame);
   })();
